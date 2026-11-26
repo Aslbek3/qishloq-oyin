@@ -9,9 +9,21 @@ var _placed: Array = []               # [Vector2 pos, float radius]
 var _road_segments: Array = []        # [Vector2 a, Vector2 b]
 var _road_mat: StandardMaterial3D
 
+# 2-bosqich
+var clock: GameClock
+var colony: Colony
+var nature: VillageNature
+var hud: Hud
+
 
 func _ready() -> void:
 	rng.seed = GameConfig.WORLD_SEED
+	clock = GameClock.new()
+	clock.name = "Clock"
+	add_child(clock)
+	var atmo := get_node_or_null("WorldEnvironment")
+	if atmo != null:
+		atmo.clock = clock
 	_build_terrain()
 	_build_ground_skirt()
 	_build_plaza_and_well()
@@ -19,6 +31,7 @@ func _ready() -> void:
 	_build_roads()
 	_build_nature()
 	_setup_camera()
+	_start_colony()
 
 
 func _build_terrain() -> void:
@@ -176,7 +189,7 @@ func _add_road_joint(p: Vector2, width: float) -> void:
 
 
 func _build_nature() -> void:
-	var nature := VillageNature.new()
+	nature = VillageNature.new()
 	nature.name = "Nature"
 	nature.terrain = terrain
 	for p in _placed:
@@ -191,3 +204,42 @@ func _setup_camera() -> void:
 	var rig := get_node_or_null("CameraRig") as CameraRig
 	if rig != null:
 		rig.height_func = terrain.height_at
+
+
+## Navigatsiyani yasaydi, aholini yaratadi va interfeysni ulaydi (2-bosqich).
+func _start_colony() -> void:
+	var polygons: Array = []
+	for b in buildings:
+		var hw := b.footprint.x * 0.5 + 0.8
+		var back := b.footprint.y * 0.5 + 0.8
+		var front := b.footprint.y * 0.5 + maxf(b.door_clearance - 0.4, 0.8)
+		var poly := PackedVector2Array()
+		for c in [Vector3(-hw, 0, -back), Vector3(hw, 0, -back), Vector3(hw, 0, front), Vector3(-hw, 0, front)]:
+			var w: Vector3 = b.global_transform * (c as Vector3)
+			poly.append(Vector2(w.x, w.z))
+		polygons.append(poly)
+
+	var circles: Array = [Vector3(0, 0, 1.9)]   # quduq
+	for r in nature.tree_records:
+		var tp: Vector3 = r["pos"]
+		circles.append(Vector3(tp.x, tp.z, GameConfig.TREE_NAV_RADIUS))
+	circles.append_array(nature.rock_obstacles)
+
+	var nav := VillageNavigation.new()
+	nav.name = "Navigation"
+	add_child(nav)
+	nav.bake(terrain, polygons, circles)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var map := nav.get_navigation_map()
+	NavigationServer3D.map_force_update(map)
+
+	colony = Colony.new()
+	colony.name = "Colony"
+	add_child(colony)
+	colony.setup(clock, nature, terrain, map, buildings, self)
+
+	hud = Hud.new()
+	hud.name = "Hud"
+	add_child(hud)
+	hud.setup(colony)

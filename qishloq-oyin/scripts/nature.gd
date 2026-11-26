@@ -8,6 +8,14 @@ var rng := RandomNumberGenerator.new()
 var avoid_circles: Array = []
 var avoid_segments: Array = []
 
+# --- O'yin mexanikasi uchun ma'lumotlar (2-bosqich) ---
+var tree_records: Array = []          # {pos, alive, claimed, bad, trunk_idx, foliage_idx, conifer}
+var bush_positions: Array[Vector3] = []
+var rock_obstacles: Array = []        # Vector3(x, z, radius)
+var _trunk_mm: MultiMesh
+var _conifer_mm: MultiMesh
+var _round_mm: MultiMesh
+
 
 func build() -> void:
 	rng.seed = GameConfig.WORLD_SEED + 101
@@ -71,6 +79,10 @@ func _build_trees() -> void:
 		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(wscale, s, wscale))
 		var pos := Vector3(p.x, terrain.height_at(p.x, p.y) - 0.1, p.y)
 		var xf := Transform3D(basis, pos)
+		var rec := {"pos": Vector3(p.x, pos.y + 0.1, p.y), "alive": true, "claimed": -1, "bad": false,
+			"trunk_idx": all_trunks.size(), "conifer": is_conifer,
+			"foliage_idx": conifers.size() if is_conifer else rounds.size()}
+		tree_records.append(rec)
 		var col: Color
 		if is_conifer:
 			col = GameConfig.NEEDLE_COLOR.lerp(GameConfig.NEEDLE_ALT_COLOR, rng.randf())
@@ -85,9 +97,46 @@ func _build_trees() -> void:
 	trunk_mat.roughness = 1.0
 	var foliage_mat := _vertex_color_material()
 
-	add_child(_make_multimesh(_make_trunk_mesh(), trunk_mat, all_trunks, false))
-	add_child(_make_multimesh(_make_conifer_mesh(), foliage_mat, conifers, true))
-	add_child(_make_multimesh(_make_round_mesh(), foliage_mat, rounds, true))
+	var trunk_node := _make_multimesh(_make_trunk_mesh(), trunk_mat, all_trunks, false)
+	var conifer_node := _make_multimesh(_make_conifer_mesh(), foliage_mat, conifers, true)
+	var round_node := _make_multimesh(_make_round_mesh(), foliage_mat, rounds, true)
+	_trunk_mm = trunk_node.multimesh
+	_conifer_mm = conifer_node.multimesh
+	_round_mm = round_node.multimesh
+	add_child(trunk_node)
+	add_child(conifer_node)
+	add_child(round_node)
+
+
+## Eng yaqin tirik, band qilinmagan daraxt indeksi (yo'q bo'lsa -1).
+func find_nearest_tree(from: Vector3) -> int:
+	var best := -1
+	var best_d := INF
+	for i in range(tree_records.size()):
+		var r: Dictionary = tree_records[i]
+		if not r["alive"] or r["claimed"] != -1 or r["bad"]:
+			continue
+		var rp: Vector3 = r["pos"]
+		var d := Vector2(rp.x - from.x, rp.z - from.z).length_squared()
+		if d < best_d:
+			best_d = d
+			best = i
+	return best
+
+
+## Daraxtni kesadi (yo'qoladi).
+func cut_tree(i: int) -> void:
+	var r: Dictionary = tree_records[i]
+	if not r["alive"]:
+		return
+	r["alive"] = false
+	r["claimed"] = -1
+	var zero := Transform3D(Basis.from_scale(Vector3.ZERO), r["pos"])
+	_trunk_mm.set_instance_transform(r["trunk_idx"], zero)
+	if r["conifer"]:
+		_conifer_mm.set_instance_transform(r["foliage_idx"], zero)
+	else:
+		_round_mm.set_instance_transform(r["foliage_idx"], zero)
 
 
 func _make_trunk_mesh() -> Mesh:
@@ -152,6 +201,7 @@ func _build_rocks() -> void:
 		var shade := rng.randf_range(0.8, 1.15)
 		var col: Color = GameConfig.ROCK_COLOR
 		items.append({"xform": Transform3D(basis, pos), "color": Color(col.r * shade, col.g * shade, col.b * shade)})
+		rock_obstacles.append(Vector3(p.x, p.y, maxf(sc.x, sc.z) * 0.5 + 0.4))
 	var mesh := SphereMesh.new()
 	mesh.radius = 0.5
 	mesh.height = 1.0
@@ -174,6 +224,7 @@ func _build_bushes() -> void:
 		var pos := Vector3(p.x, terrain.height_at(p.x, p.y) + sc.y * 0.2, p.y)
 		var col: Color = GameConfig.BUSH_COLOR.lerp(GameConfig.LEAF_COLOR, rng.randf() * 0.6)
 		items.append({"xform": Transform3D(basis, pos), "color": col})
+		bush_positions.append(Vector3(p.x, pos.y, p.y))
 	var mesh := SphereMesh.new()
 	mesh.radius = 0.5
 	mesh.height = 1.0

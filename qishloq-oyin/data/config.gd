@@ -122,3 +122,50 @@ const CAM_DRAG_FACTOR := 0.0016       # o'rta tugma bilan tortish sezgirligi
 const CAM_EDGE_MARGIN := 12.0         # ekran chetidan necha piksel
 const CAM_SMOOTHING := 10.0
 const CAM_BOUNDS := 80.0              # kamera fokusi shu chegaradan chiqmaydi
+
+# ============================================================
+# 2-BOSQICH: ODAMLAR, ISH, VAQT
+# ============================================================
+# Aholi
+const FAMILY_COUNT := 5
+const CHILD_AGE := 14                 # shu yoshdan kichiklar ishlamaydi
+const VILLAGER_SCALE := 1.3           # odam o'lchami
+const WALK_SPEED := 2.2               # metr/sekund (o'yin vaqtida)
+const IDLE_WAIT_MIN := 2.0            # aylanib yurishda to'xtash (sekund)
+const IDLE_WAIT_MAX := 6.0
+const IDLE_WANDER_RADIUS := 7.0       # maydonda aylanish radiusi
+const HOME_WANDER_RADIUS := 4.5       # uy oldida aylanish radiusi
+const PICK_RADIUS_PX := 34.0          # odamni bosganda tanlash masofasi (piksel)
+
+# Ish
+const CHOP_TIME := 8.0                # bitta daraxtni kesish (sekund)
+const GATHER_TIME := 6.0              # bir marta rezavor terish
+const WOOD_PER_TREE := 5              # bitta daraxtdan o'tin
+const FOOD_PER_TRIP := 3              # bir safar terilgan ovqat
+const TREE_NAV_RADIUS := 0.7          # daraxt atrofida yurib bo'lmaydigan doira
+
+# Vaqt (0..1: 0 = yarim tun, 0.25 = tong, 0.5 = tush, 0.75 = shom)
+const DAY_LENGTH_SECONDS := 120.0     # 1 o'yin kuni = 2 daqiqa (1x tezlikda)
+const START_TIME := 0.30
+const NIGHT_START := 0.78             # shu paytdan hamma uyiga qaytadi
+const NIGHT_END := 0.24
+const SUN_MAX_ELEVATION := 62.0
+
+# Kasb kiyim ranglari
+const SKIN_COLOR := Color("c4a07e")
+const CLOTHES_IDLE := Color("66707a")
+const CLOTHES_WOODCUTTER := Color("7a4a2a")
+const CLOTHES_GATHERER := Color("5d6e38")
+const CLOTHES_CHILD := Color("93743e")
+const HAIR_MALE_COLOR := Color("3a2b20")
+const HEAD_COVER_FEMALE_COLOR := Color("b3a690")
+const SELECTION_COLOR := Color("e8c14a")
+
+# Kechasi osmon/yorug'lik
+const DAWN_SUN_COLOR := Color("ff9d5c")
+const AMBIENT_DAY_COLOR := Color("98a8b2")
+const AMBIENT_NIGHT_COLOR := Color("2c3b58")
+const AMBIENT_NIGHT_ENERGY := 0.6
+const NIGHT_SKY_TOP_COLOR := Color("0a111e")
+const NIGHT_SKY_HORIZON_COLOR := Color("1c2733")
+const NIGHT_FOG_COLOR := Color("121a25")

@@ -77,3 +77,26 @@ func build() -> void:
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	material_override = mat
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Navigatsiya bake uchun uchburchaklar (GPU'dan o'qimaslik uchun koddan beriladi).
+func get_nav_faces() -> PackedVector3Array:
+	var cells: int = GameConfig.TERRAIN_CELLS
+	var step: float = GameConfig.WORLD_SIZE / cells
+	var half: float = GameConfig.WORLD_SIZE * 0.5
+	var hs: Array[float] = []
+	hs.resize((cells + 1) * (cells + 1))
+	for j in range(cells + 1):
+		for i in range(cells + 1):
+			hs[j * (cells + 1) + i] = height_at(-half + i * step, -half + j * step)
+	var faces := PackedVector3Array()
+	for j in range(cells):
+		for i in range(cells):
+			var x0 := -half + i * step
+			var z0 := -half + j * step
+			var a := Vector3(x0, hs[j * (cells + 1) + i], z0)
+			var b := Vector3(x0 + step, hs[j * (cells + 1) + i + 1], z0)
+			var c := Vector3(x0, hs[(j + 1) * (cells + 1) + i], z0 + step)
+			var d := Vector3(x0 + step, hs[(j + 1) * (cells + 1) + i + 1], z0 + step)
+			faces.append_array(PackedVector3Array([a, b, d, a, d, c]))
+	return faces
