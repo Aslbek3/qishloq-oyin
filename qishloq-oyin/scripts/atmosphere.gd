@@ -92,6 +92,17 @@ func _moon_factor(hour: float) -> float:
 
 func _apply_hour(hour: float) -> void:
 	var k := _sample(hour)
+	# fasl modulyatsiyasi (5-bosqich A): rang tinti, tuman zichligi, quyosh kuchi/balandligi
+	var ph := clock.season_phase if clock != null else 1.5
+	var tint := SeasonVisuals.mix_color(GameConfig.SEASON_SKY_TINT, ph)
+	var sun_mul := SeasonVisuals.mix_float(GameConfig.SEASON_SUN_ENERGY_MUL, ph)
+	var elev_mul := SeasonVisuals.mix_float(GameConfig.SEASON_SUN_ELEVATION_MUL, ph)
+	k["sky_top"] = (k["sky_top"] as Color) * tint
+	k["sky_hor"] = (k["sky_hor"] as Color) * tint
+	k["fog"] = (k["fog"] as Color) * tint
+	k["amb_c"] = (k["amb_c"] as Color) * tint
+	k["sun_c"] = (k["sun_c"] as Color) * tint
+	_env.fog_density = GameConfig.FOG_DENSITY * SeasonVisuals.mix_float(GameConfig.SEASON_FOG_DENSITY_MUL, ph)
 	_sky_mat.sky_top_color = k["sky_top"]
 	_sky_mat.sky_horizon_color = k["sky_hor"]
 	_sky_mat.ground_horizon_color = k["sky_hor"]
@@ -101,11 +112,11 @@ func _apply_hour(hour: float) -> void:
 	_env.ambient_light_energy = k["amb_e"]
 
 	if _sun != null:
-		var energy := GameConfig.SUN_ENERGY * float(k["sun"])
+		var energy := GameConfig.SUN_ENERGY * float(k["sun"]) * sun_mul
 		var day_len := GameConfig.SUNSET_HOUR - GameConfig.SUNRISE_HOUR
 		var elev := -10.0
 		if hour >= GameConfig.SUNRISE_HOUR and hour <= GameConfig.SUNSET_HOUR:
-			elev = sin(PI * (hour - GameConfig.SUNRISE_HOUR) / day_len) * GameConfig.SUN_MAX_ELEVATION
+			elev = sin(PI * (hour - GameConfig.SUNRISE_HOUR) / day_len) * GameConfig.SUN_MAX_ELEVATION * elev_mul
 		var hc := clampf(hour, GameConfig.SUNRISE_HOUR, GameConfig.SUNSET_HOUR)
 		var yaw := GameConfig.SUN_ROTATION_DEG.y + (hc - 12.75) * (150.0 / 14.5)
 		_sun.rotation_degrees = Vector3(-elev, yaw, 0.0)

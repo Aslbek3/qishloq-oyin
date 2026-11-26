@@ -299,6 +299,50 @@ const START_SEASON := 0               # boshlang'ich fasl (0 = bahor)
 # 5-BOSQICH A: FASLLAR VIZUALI (yer, daraxt, osmon, qor) — SeasonVisuals shu blokni ishlatadi
 # ============================================================
 # (bu blok faqat fasl ko'rinishi uchun)
+# Massivlar [bahor, yoz, kuz, qish] tartibida; qiymatlar fasl O'RTASIDA (phase = i + 0.5) to'liq bo'ladi,
+# oralig'ida silliq (cheksiz) interpolatsiya qilinadi.
+
+# --- Yer ---
+const SEASON_GROUND_COLORS := [Color("66883a"), Color("4b5a32"), Color("75592f"), Color("7d8588")]
+const SEASON_GROUND_K := [0.75, 0.0, 0.8, 0.85]        # yer asl ranglari o'rniga fasl rangi ulushi (yoz = asl)
+const SEASON_SKIRT_K := [0.75, 0.0, 0.8, 0.85]
+
+# --- Qor (phase bo'yicha: 0..4) ---
+const SNOW_START_PHASE := 2.85        # kuz oxirida qor boshlanadi
+const SNOW_FULL_PHASE := 3.25         # qishda to'liq qor
+const SNOW_MELT_START_PHASE := 0.0    # bahor boshida erishni boshlaydi
+const SNOW_MELT_END_PHASE := 0.5      # bahor o'rtasida butunlay yo'qoladi
+const SNOW_COLOR := Color("e9eff3")
+const SNOW_ROAD_AMOUNT := 0.85        # yo'l/maydonga qor ulushi (1 = yer bilan teng)
+const SNOW_PLAZA_AMOUNT := 0.7
+const SNOW_ROCK_AMOUNT := 0.6
+const SNOW_BUSH_AMOUNT := 0.7
+const SNOW_ROOF_THICKNESS := 0.13     # tom qori qalinligi (metr)
+const SNOW_ROOF_MIN := 0.12           # shundan kam qorda tom qori ko'rinmaydi
+
+# --- Barglar ---
+const LEAF_GROW_START_PHASE := 0.1    # bahorda barglar chiqa boshlaydi
+const LEAF_GROW_END_PHASE := 0.7
+const LEAF_FALL_START_PHASE := 2.4    # kuzda barglar to'kila boshlaydi
+const LEAF_FALL_END_PHASE := 3.1      # qishda butunlay yalang'och
+const SEASON_LEAF_SPRING := Color("8cb040")
+const SEASON_LEAF_SPRING_K := 0.7     # bahorda asl rangdan shu ulushda yangi yashilga o'tadi
+const SEASON_LEAF_SUMMER := Color("40702a")
+const SEASON_LEAF_SUMMER_K := 0.2
+const SEASON_LEAF_AUTUMN := [Color("cfa52a"), Color("c0661c"), Color("a33e22"), Color("b88a20")]
+const SEASON_BUSH_COLORS := [Color("6f9a3a"), Color("3c4d28"), Color("8a6a2a"), Color("5c5646")]
+const SEASON_BUSH_K := [0.7, 0.0, 0.75, 0.8]
+
+# --- Osmon / tuman / quyosh ko'paytiruvchilari ---
+const SEASON_SKY_TINT := [Color(0.98, 1.03, 1.0), Color(0.97, 1.0, 1.04), Color(1.05, 0.98, 0.9), Color(0.90, 0.98, 1.14)]
+const SEASON_FOG_DENSITY_MUL := [1.0, 0.85, 1.15, 1.7]
+const SEASON_SUN_ENERGY_MUL := [1.0, 1.05, 0.88, 0.7]
+const SEASON_SUN_ELEVATION_MUL := [0.92, 1.0, 0.8, 0.62]
+
+# --- Qor yog'ishi (ixtiyoriy) ---
+const SNOWFALL_ENABLED := true
+const SNOWFALL_MIN_SNOW := 0.5        # shu qor miqdoridan oshganda yog'adi (faqat qish)
+const SNOWFALL_AMOUNT := 900          # zarralar soni (<= 1000)
 
 
 

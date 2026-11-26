@@ -35,6 +35,7 @@ func build() -> void:
 		add_box(Vector3(0.18, post_h, 0.18), Vector3(sx * 1.15, drum_h + post_h * 0.5, 0), wood_mat)
 	var rise := 0.95
 	add_prism(Vector3(3.1, rise, 2.3), Vector3(0, drum_h + post_h + rise * 0.5, 0), roof_mat)
+	add_snow_prism(Vector3(3.1, rise, 2.3), Vector3(0, drum_h + post_h + rise * 0.5, 0))
 
 	# val va chelak
 	var beam := add_cylinder(0.08, 0.08, 2.4, Vector3(0, drum_h + 1.3, 0), dark_mat, 8)

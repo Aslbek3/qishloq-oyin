@@ -20,6 +20,15 @@ var _trunk_mm: MultiMesh
 var _conifer_mm: MultiMesh
 var _round_mm: MultiMesh
 
+# --- Fasllar vizuali uchun (5-bosqich A): asl ranglar va tugunlar. Transformlarga tegilmaydi. ---
+var conifer_node: MultiMeshInstance3D
+var round_node: MultiMeshInstance3D
+var bush_node: MultiMeshInstance3D
+var rock_node: MultiMeshInstance3D
+var round_base_colors := PackedColorArray()   # bargli daraxtlarning asl (yoz) ranglari, foliage_idx bo'yicha
+var bush_base_colors := PackedColorArray()
+var rock_base_colors := PackedColorArray()
+
 
 func build() -> void:
 	rng.seed = GameConfig.WORLD_SEED + 101
@@ -102,14 +111,18 @@ func _build_trees() -> void:
 	var foliage_mat := _vertex_color_material()
 
 	var trunk_node := _make_multimesh(_make_trunk_mesh(), trunk_mat, all_trunks, false)
-	var conifer_node := _make_multimesh(_make_conifer_mesh(), foliage_mat, conifers, true)
-	var round_node := _make_multimesh(_make_round_mesh(), foliage_mat, rounds, true)
+	var conifer_node_ := _make_multimesh(_make_conifer_mesh(), foliage_mat, conifers, true)
+	var round_node_ := _make_multimesh(_make_round_mesh(), foliage_mat, rounds, true)
+	conifer_node = conifer_node_
+	round_node = round_node_
 	_trunk_mm = trunk_node.multimesh
-	_conifer_mm = conifer_node.multimesh
-	_round_mm = round_node.multimesh
+	_conifer_mm = conifer_node_.multimesh
+	_round_mm = round_node_.multimesh
 	add_child(trunk_node)
-	add_child(conifer_node)
-	add_child(round_node)
+	add_child(conifer_node_)
+	add_child(round_node_)
+	for it in rounds:
+		round_base_colors.append(it["color"])
 
 
 ## Eng yaqin tirik, band qilinmagan daraxt indeksi (yo'q bo'lsa -1).
@@ -247,9 +260,11 @@ func _build_rocks() -> void:
 	mesh.height = 1.0
 	mesh.radial_segments = 6
 	mesh.rings = 3
-	var rock_node := _make_multimesh(mesh, _vertex_color_material(), items, true)
+	rock_node = _make_multimesh(mesh, _vertex_color_material(), items, true)
 	_rock_mm = rock_node.multimesh
 	add_child(rock_node)
+	for it in items:
+		rock_base_colors.append(it["color"])
 
 
 func _build_bushes() -> void:
@@ -272,7 +287,10 @@ func _build_bushes() -> void:
 	mesh.height = 1.0
 	mesh.radial_segments = 6
 	mesh.rings = 3
-	add_child(_make_multimesh(mesh, _vertex_color_material(), items, true))
+	bush_node = _make_multimesh(mesh, _vertex_color_material(), items, true)
+	add_child(bush_node)
+	for it in items:
+		bush_base_colors.append(it["color"])
 
 
 # ------------------------------------------------------------
