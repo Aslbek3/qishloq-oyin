@@ -17,6 +17,7 @@ var hud: Hud
 var nav: VillageNavigation
 var build_controller: BuildController
 var lighting: VillageLighting
+var smoke: HouseSmoke
 
 
 func _ready() -> void:
@@ -255,3 +256,8 @@ func _start_colony() -> void:
 	lighting.name = "Lighting"
 	add_child(lighting)
 	lighting.setup(clock, colony, self)
+
+	smoke = HouseSmoke.new()
+	smoke.name = "HouseSmoke"
+	add_child(smoke)
+	smoke.setup(colony)

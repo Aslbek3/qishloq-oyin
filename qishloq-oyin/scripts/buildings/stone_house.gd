@@ -62,3 +62,4 @@ func build() -> void:
 	var top := roof_y_at + 1.0
 	add_box(Vector3(0.9, top, 0.9), Vector3(cx, top * 0.5, cz), dark_mat)
 	add_box(Vector3(1.1, 0.16, 1.1), Vector3(cx, top + 0.08, cz), light_mat)
+	chimney_top = Vector3(cx, top + 0.18, cz)

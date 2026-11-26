@@ -1,0 +1,234 @@
+class_name Field
+extends Node3D
+## Dala: to'rtburchak yer. Dehqon bahorda ekadi, yozda ekin o'sadi (ko'rinishi ham o'sadi),
+## kuzda o'riladi, qishda dala bo'sh (pishmagan ekin nobud bo'ladi).
+
+signal state_changed
+
+enum State { EMPTY, PLANTED, RIPE }
+
+var size: Vector2 = Vector2(8, 8)       # (X bo'yicha, Z bo'yicha)
+var state: int = State.EMPTY
+var growth: float = 0.0                 # 0..1
+var plant_left: float = 0.0             # hali ekilmagan maydon (m²)
+var harvest_left: float = 0.0           # hali o'rilmagan maydon (m²)
+var claimed_plant: float = 0.0          # dehqonlar band qilgan (ekish)
+var claimed_harvest: float = 0.0        # dehqonlar band qilgan (o'rish)
+var stubble: bool = false               # o'rilgan (poxol qoldi)
+
+var _clock: GameClock
+var _soil_mat: StandardMaterial3D
+var _crop_mat: StandardMaterial3D
+var _mm: MultiMesh
+var _count: int = 0
+var _base_y: float = 0.0
+var _last_vis_key: int = -1
+var _last_snow_phase: float = -1.0
+var _rng := RandomNumberGenerator.new()
+
+
+func setup(center: Vector2, p_size: Vector2, y: float, clock: GameClock) -> void:
+	size = p_size
+	_clock = clock
+	position = Vector3(center.x, y, center.y)
+	_base_y = 0.06
+	_rng.seed = int(center.x * 100.0) + int(center.y * 13.0)
+
+	_soil_mat = StandardMaterial3D.new()
+	_soil_mat.albedo_color = GameConfig.FIELD_SOIL_COLOR
+	_soil_mat.roughness = 1.0
+	var soil := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(size.x, 0.1, size.y)
+	soil.mesh = box
+	soil.material_override = _soil_mat
+	soil.position = Vector3(0, 0.0, 0)
+	soil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(soil)
+
+	# ekinlar: qatorlar bo'ylab
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.0
+	cone.bottom_radius = 0.17
+	cone.height = 0.8
+	cone.radial_segments = 5
+	cone.rings = 1
+	_crop_mat = StandardMaterial3D.new()
+	_crop_mat.albedo_color = GameConfig.FIELD_CROP_YOUNG
+	_crop_mat.roughness = 1.0
+	_mm = MultiMesh.new()
+	_mm.transform_format = MultiMesh.TRANSFORM_3D
+	_mm.mesh = cone
+	var nx := int(floor((size.x - 1.0) / 1.1)) + 1
+	var nz := int(floor((size.y - 1.0) / 0.8)) + 1
+	_count = nx * nz
+	_mm.instance_count = _count
+	var i := 0
+	for ix in range(nx):
+		for iz in range(nz):
+			var x := -size.x * 0.5 + 0.5 + ix * 1.1
+			var z := -size.y * 0.5 + 0.5 + iz * 0.8
+			x += _rng.randf_range(-0.08, 0.08)
+			z += _rng.randf_range(-0.08, 0.08)
+			_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(1, 0.001, 1)), Vector3(x, _base_y, z)))
+			i += 1
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = _mm
+	mmi.material_override = _crop_mat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
+
+	_clock.season_changed.connect(_on_season_changed)
+	if _clock.season == 0:
+		plant_left = area()
+	_update_visual(true)
+
+
+func area() -> float:
+	return size.x * size.y
+
+
+func can_plant() -> bool:
+	return state == State.EMPTY and plant_left - claimed_plant > 0.5
+
+
+func can_harvest() -> bool:
+	return state == State.RIPE and harvest_left - claimed_harvest > 0.5
+
+
+## Dehqon bir bo'lak band qiladi (m²). 0 = ish yo'q.
+func claim_chunk(mode: String) -> float:
+	if mode == "plant" and can_plant():
+		var m2 := minf(GameConfig.FIELD_CHUNK_M2, plant_left - claimed_plant)
+		claimed_plant += m2
+		return m2
+	if mode == "harvest" and can_harvest():
+		var m2 := minf(GameConfig.FIELD_CHUNK_M2, harvest_left - claimed_harvest)
+		claimed_harvest += m2
+		return m2
+	return 0.0
+
+
+func release_chunk(mode: String, m2: float) -> void:
+	if mode == "plant":
+		claimed_plant = maxf(0.0, claimed_plant - m2)
+	else:
+		claimed_harvest = maxf(0.0, claimed_harvest - m2)
+
+
+## Ekish tugadi. Hammasi ekilgach ekin o'sa boshlaydi.
+func finish_plant(m2: float) -> void:
+	claimed_plant = maxf(0.0, claimed_plant - m2)
+	plant_left = maxf(0.0, plant_left - m2)
+	stubble = false
+	if plant_left <= 0.01 and state == State.EMPTY:
+		state = State.PLANTED
+		growth = 0.0
+		state_changed.emit()
+	_update_visual(true)
+
+
+## O'rish tugadi: olingan ovqat miqdori qaytadi.
+func finish_harvest(m2: float) -> int:
+	claimed_harvest = maxf(0.0, claimed_harvest - m2)
+	harvest_left = maxf(0.0, harvest_left - m2)
+	var raw := m2 * GameConfig.FIELD_YIELD_PER_M2
+	var amount := int(floor(raw + _rng.randf()))
+	if harvest_left <= 0.01:
+		state = State.EMPTY
+		stubble = true
+		plant_left = 0.0
+		state_changed.emit()
+	_update_visual(true)
+	return amount
+
+
+func random_point(rng: RandomNumberGenerator) -> Vector3:
+	return global_position + Vector3(rng.randf_range(-size.x * 0.5 + 0.8, size.x * 0.5 - 0.8), 0.0, rng.randf_range(-size.y * 0.5 + 0.8, size.y * 0.5 - 0.8))
+
+
+func expected_yield() -> float:
+	match state:
+		State.PLANTED:
+			return area() * GameConfig.FIELD_YIELD_PER_M2
+		State.RIPE:
+			return harvest_left * GameConfig.FIELD_YIELD_PER_M2
+		_:
+			return 0.0
+
+
+func _on_season_changed(season: int) -> void:
+	if season == 0:
+		# bahor: bo'sh dala yana ekishga tayyor
+		if state == State.EMPTY:
+			plant_left = area()
+			stubble = false
+	elif season == 3:
+		# qish: pishmagan yoki o'rilmagan ekin nobud bo'ladi, dala bo'sh
+		if state != State.EMPTY:
+			state = State.EMPTY
+			claimed_harvest = 0.0
+			claimed_plant = 0.0
+			state_changed.emit()
+		plant_left = 0.0
+		stubble = false
+		_update_visual(true)
+
+
+func _process(delta: float) -> void:
+	var dt := delta * _clock.time_scale
+	if dt > 0.0 and state == State.PLANTED and _clock.season != 3:
+		growth = minf(1.0, growth + dt / (GameConfig.DAY_LENGTH_SECONDS * GameConfig.FIELD_GROW_DAYS))
+		if growth >= 1.0:
+			state = State.RIPE
+			harvest_left = area()
+			state_changed.emit()
+	_update_visual(false)
+	_update_snow()
+
+
+func _update_visual(force: bool) -> void:
+	# kalit: holat + o'sish (0.02 qadam) + o'rim ulushi
+	var frac := 1.0
+	if state == State.RIPE and area() > 0.0:
+		frac = harvest_left / area()
+	var key := state * 1000000 + int(growth * 50.0) * 1000 + int(frac * 50.0) + (500000 if stubble else 0)
+	if not force and key == _last_vis_key:
+		return
+	_last_vis_key = key
+
+	var s := 0.001
+	match state:
+		State.EMPTY:
+			s = 0.14 if stubble else 0.001
+			_crop_mat.albedo_color = GameConfig.FIELD_STUBBLE_COLOR
+		State.PLANTED:
+			s = 0.15 + 0.85 * growth
+			if growth < 0.5:
+				_crop_mat.albedo_color = GameConfig.FIELD_CROP_YOUNG.lerp(GameConfig.FIELD_CROP_GREEN, growth * 2.0)
+			else:
+				_crop_mat.albedo_color = GameConfig.FIELD_CROP_GREEN.lerp(GameConfig.FIELD_CROP_RIPE, (growth - 0.5) * 2.0)
+		State.RIPE:
+			s = 1.0
+			_crop_mat.albedo_color = GameConfig.FIELD_CROP_RIPE
+	for i in range(_count):
+		var t := _mm.get_instance_transform(i)
+		t.basis = Basis.from_scale(Vector3(1.0, s, 1.0))
+		t.origin.y = _base_y + 0.4 * s
+		_mm.set_instance_transform(i, t)
+	# o'rim davomida ekinlar oxiridan kamayib boradi
+	_mm.visible_instance_count = _count if state != State.RIPE else int(ceil(_count * frac))
+
+
+## Qishda dala qor bilan oqarib ketadi (tuproq rangi).
+func _update_snow() -> void:
+	var phase := _clock.season_phase
+	if absf(phase - _last_snow_phase) < 0.02:
+		return
+	_last_snow_phase = phase
+	var snow := 0.0
+	if phase >= 2.0:
+		snow = smoothstep(2.9, 3.1, phase)
+	else:
+		snow = 1.0 - smoothstep(0.0, 0.5, phase)
+	_soil_mat.albedo_color = GameConfig.FIELD_SOIL_COLOR.lerp(Color("c9ced4"), snow * 0.9)

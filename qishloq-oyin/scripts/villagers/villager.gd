@@ -4,7 +4,7 @@ extends Node3D
 ## Ma'lumot (ism, yosh, oila) `data: VillagerData` da — bu yerda emas.
 
 enum State { INDOORS, WAITING, MOVING, WORKING }
-enum Goal { NONE, HOME, TREE, BUSH, STORAGE, WANDER, ROCK, PICKUP, DELIVER, BUILD }
+enum Goal { NONE, HOME, TREE, BUSH, STORAGE, WANDER, ROCK, PICKUP, DELIVER, BUILD, FIELD, HUNT }
 enum Cargo { NONE, WOOD, FOOD, STONE }
 
 var data: VillagerData
@@ -21,6 +21,12 @@ var _site_counted: bool = false         # site.assigned ga qo'shilganmi
 var _fetch_kind: String = ""            # omborga olib kelish uchun band qilingan material
 var _fetch_amount: int = 0
 var _target: Vector3 = Vector3.ZERO     # joriy manzil (yo'lni qayta topish uchun)
+var _field: Field = null                # dehqon: biriktirilgan dala
+var _field_mode: String = ""            # "plant" yoki "harvest"
+var _field_m2: float = 0.0              # band qilingan bo'lak (m2)
+var _warm_up: bool = false              # uyda isinish uchun qaytgan
+var _home_hour: float = 19.5            # shaxsiy uyga qaytish vaqti (soat)
+var _wake_hour: float = 6.5             # shaxsiy uyg'onish vaqti (soat)
 var _timer: float = 0.0
 var _path: PackedVector3Array = PackedVector3Array()
 var _path_i: int = 0
@@ -38,13 +44,15 @@ func setup(p_data: VillagerData, p_colony: Colony) -> void:
 	data = p_data
 	colony = p_colony
 	_rng.seed = GameConfig.WORLD_SEED + data.id * 31
+	_home_hour = _rng.randf_range(GameConfig.HOME_RETURN_FROM, GameConfig.HOME_RETURN_TO)
+	_wake_hour = _rng.randf_range(GameConfig.WAKE_FROM, GameConfig.WAKE_TO)
 	name = "%s_%d" % [data.given_name, data.id]
 	_build_visual()
 	colony.navigation_updated.connect(_repath)
 	# boshida hamma uyi oldida, kunduzgi holatda
 	position = _home_door() + Vector3(_rng.randf_range(-1.5, 1.5), 0.0, _rng.randf_range(-1.0, 1.0))
 	position.y = colony.terrain.height_at(position.x, position.z)
-	if colony.clock.is_night():
+	if _should_be_home():
 		_enter_home()
 	else:
 		state = State.WAITING
@@ -131,8 +139,14 @@ func update_clothes() -> void:
 			_body_mat.albedo_color = GameConfig.CLOTHES_BUILDER
 		VillagerData.Profession.STONECUTTER:
 			_body_mat.albedo_color = GameConfig.CLOTHES_STONECUTTER
+		VillagerData.Profession.FARMER:
+			_body_mat.albedo_color = GameConfig.CLOTHES_FARMER
+		VillagerData.Profession.HUNTER:
+			_body_mat.albedo_color = GameConfig.CLOTHES_HUNTER
 		_:
 			_body_mat.albedo_color = GameConfig.CLOTHES_IDLE
+	if data.sick:
+		_body_mat.albedo_color = _body_mat.albedo_color.lerp(GameConfig.SICK_TINT, 0.5)
 
 
 func _update_pack() -> void:
@@ -163,14 +177,33 @@ func _update_anim(dt: float) -> void:
 # ------------------------------------------------------------
 # Asosiy sikl
 # ------------------------------------------------------------
+func _should_be_home() -> bool:
+	var h := colony.clock.hour()
+	return h >= _home_hour or h < _wake_hour
+
+
 func _process(delta: float) -> void:
 	var dt := delta * colony.clock.time_scale
 	if dt <= 0.0:
 		return
+	var perf := data.speed_factor()          # och yoki kasal odam sekin yuradi va sekin ishlaydi
 
-	# kechasi (yuk ko'tarmayotgan) hamma uyiga qaytadi
-	if colony.clock.is_night() and state != State.INDOORS and cargo == Cargo.NONE:
-		if not (state == State.MOVING and goal == Goal.HOME):
+	if state != State.INDOORS:
+		var h := colony.clock.hour()
+		if h >= GameConfig.HARD_HOME_HOUR or h < GameConfig.WAKE_FROM:
+			# 21:00 dan keyin ko'chada hech kim qolmaydi: yukni omborga topshirib uyga ketadi
+			if cargo != Cargo.NONE:
+				_dump_cargo()
+			if not (state == State.MOVING and goal == Goal.HOME):
+				_go_home()
+		elif _should_be_home() and cargo == Cargo.NONE:
+			# shomda (19:00-20:00) har kim o'z vaqtida uyiga qaytadi
+			if not (state == State.MOVING and goal == Goal.HOME):
+				_go_home()
+		elif cargo == Cargo.NONE and not _warm_up and data.warmth < GameConfig.WARMTH_SEEK_HOME \
+				and colony.survival.is_heated(data.home_id) and not (state == State.MOVING and goal == Goal.HOME):
+			# sovqotgan: uyi isiq bo'lsa, isinishga qaytadi
+			_warm_up = true
 			_go_home()
 
 	match state:
@@ -181,21 +214,47 @@ func _process(delta: float) -> void:
 			if _timer <= 0.0:
 				_decide()
 		State.MOVING:
-			_process_moving(dt)
+			_process_moving(dt * perf)
 		State.WORKING:
-			_process_working(dt)
-	_update_anim(dt)
+			_process_working(dt * perf)
+	_update_anim(dt * perf)
 
 
 func _process_indoors(dt: float) -> void:
-	if colony.clock.is_night():
+	if _should_be_home():
 		_timer = -1.0
 		return
+	if _warm_up:
+		# isinayotgan odam isib bo'lguncha (yoki uy isimay qolguncha) chiqmaydi
+		if data.warmth < GameConfig.WARMTH_WARM_ENOUGH and colony.survival.is_heated(data.home_id):
+			return
+		_warm_up = false
 	if _timer < 0.0:
-		_timer = _rng.randf_range(0.0, 8.0)   # ertalab hammasi bir vaqtda chiqmasin
+		_timer = _rng.randf_range(0.0, 1.0)   # ertalab bir zumda emas, navbat bilan chiqadi
 	_timer -= dt
 	if _timer <= 0.0:
 		_exit_home()
+
+
+## Ko'tarilgan yukni darhol omborga hisoblaydi (kechki majburiy qaytishda).
+func _dump_cargo() -> void:
+	if _carrying_for_site and _site != null and is_instance_valid(_site):
+		var k := "wood" if cargo == Cargo.WOOD else "stone"
+		_site.incoming[k] = maxi(0, int(_site.incoming[k]) - cargo_amount)
+	colony.deposit(cargo, cargo_amount)
+	_clear_cargo()
+	_release_site()
+
+
+## O'lim: band qilingan narsalarni bo'shatadi (Colony.kill_villager chaqiradi).
+func on_death() -> void:
+	if cargo != Cargo.NONE and _carrying_for_site and _site != null and is_instance_valid(_site):
+		var k := "wood" if cargo == Cargo.WOOD else "stone"
+		_site.incoming[k] = maxi(0, int(_site.incoming[k]) - cargo_amount)
+	cargo = Cargo.NONE
+	_carrying_for_site = false
+	_release_job()
+	_release_site()
 
 
 func _decide() -> void:
@@ -214,6 +273,10 @@ func _decide() -> void:
 			_seek_rock()
 		VillagerData.Profession.BUILDER:
 			_seek_build()
+		VillagerData.Profession.FARMER:
+			_seek_field()
+		VillagerData.Profession.HUNTER:
+			_seek_hunt()
 		VillagerData.Profession.CHILD:
 			_wander(true)
 		_:
@@ -270,6 +333,60 @@ func _seek_rock() -> void:
 		rec["claimed"] = -1
 		_rock_index = -1
 		_wait(1.0)
+
+
+func _seek_field() -> void:
+	var job := colony.find_field_job(position)
+	if job.is_empty():
+		_wander(false)
+		return
+	var f: Field = job["field"]
+	var mode: String = job["mode"]
+	var m2 := f.claim_chunk(mode)
+	if m2 <= 0.0:
+		_wander(false)
+		return
+	_field = f
+	_field_mode = mode
+	_field_m2 = m2
+	if not _start_move(f.random_point(_rng), Goal.FIELD):
+		_release_field()
+		_wait(1.0)
+
+
+func _release_field() -> void:
+	if _field != null and is_instance_valid(_field) and _field_m2 > 0.0:
+		_field.release_chunk(_field_mode, _field_m2)
+	_field = null
+	_field_m2 = 0.0
+	_field_mode = ""
+
+
+func _seek_hunt() -> void:
+	var lodge := colony.nearest_building_of_kind("hunter", position)
+	if lodge == null:
+		_wander(false)         # ovchi kulbasi yo'q: ish yo'q
+		return
+	var lp := lodge.global_position
+	var cands: Array[Vector3] = []
+	for r in colony.nature.tree_records:
+		if r["alive"]:
+			var tp: Vector3 = r["pos"]
+			if Vector2(tp.x - lp.x, tp.z - lp.z).length() <= GameConfig.HUNT_RANGE:
+				cands.append(tp)
+	if cands.is_empty():
+		_wander(false)
+		return
+	var pick: Vector3 = cands[_rng.randi_range(0, cands.size() - 1)]
+	var dir := Vector3(lp.x - pick.x, 0.0, lp.z - pick.z).normalized()
+	if not _start_move(pick + dir * 2.0, Goal.HUNT):
+		_wait(1.0)
+
+
+## Ko'paytiruvchi (fasl) bilan tasodifiy yaxlitlangan miqdor: 0.3 -> 30% ehtimol bilan 1.
+func _season_amount(base: float, factors: Array) -> int:
+	var v := base * float(factors[colony.clock.season])
+	return int(floor(v + _rng.randf()))
 
 
 func _seek_build() -> void:
@@ -399,6 +516,7 @@ func _release_job() -> void:
 		colony.nature.rock_records[_rock_index]["claimed"] = -1
 		_rock_index = -1
 	_release_fetch()
+	_release_field()
 	if cargo == Cargo.NONE:
 		_release_site()
 
@@ -508,6 +626,13 @@ func _arrived() -> void:
 		Goal.BUSH:
 			state = State.WORKING
 			_timer = GameConfig.GATHER_TIME
+		Goal.FIELD:
+			state = State.WORKING
+			var unit := GameConfig.FIELD_PLANT_TIME if _field_mode == "plant" else GameConfig.FIELD_HARVEST_TIME
+			_timer = unit * _field_m2 / GameConfig.FIELD_CHUNK_M2
+		Goal.HUNT:
+			state = State.WORKING
+			_timer = GameConfig.HUNT_TIME
 		Goal.STORAGE:
 			colony.deposit(cargo, cargo_amount)
 			_clear_cargo()
@@ -595,9 +720,42 @@ func _process_working(dt: float) -> void:
 			_rock_index = -1
 			cargo = Cargo.STONE
 			cargo_amount = got
-		_:
+		Goal.FIELD:
+			var f := _field
+			var m2 := _field_m2
+			var mode := _field_mode
+			_field = null
+			_field_m2 = 0.0
+			_field_mode = ""
+			if f == null or not is_instance_valid(f):
+				_wait(0.5)
+				return
+			if mode == "plant":
+				f.finish_plant(m2)
+				_wait(0.3)
+				return
+			var amount := f.finish_harvest(m2)
+			if amount <= 0:
+				_wait(0.3)
+				return
 			cargo = Cargo.FOOD
-			cargo_amount = GameConfig.FOOD_PER_TRIP
+			cargo_amount = amount
+		Goal.HUNT:
+			var got_meat := 0
+			if _rng.randf() < GameConfig.HUNT_SUCCESS_CHANCE:
+				got_meat = _season_amount(GameConfig.HUNT_YIELD, GameConfig.HUNT_SEASON_FACTOR)
+			if got_meat <= 0:
+				_wait(1.0)           # ov omadsiz bo'ldi
+				return
+			cargo = Cargo.FOOD
+			cargo_amount = got_meat
+		_:
+			var berries := _season_amount(GameConfig.FOOD_PER_TRIP, GameConfig.GATHER_SEASON_FACTOR)
+			if berries <= 0:
+				_wait(1.0)           # qishda deyarli hech narsa topilmaydi
+				return
+			cargo = Cargo.FOOD
+			cargo_amount = berries
 	_update_pack()
 	_go_storage()
 
@@ -620,7 +778,7 @@ func _exit_home() -> void:
 func describe_state() -> String:
 	match state:
 		State.INDOORS:
-			return "Uyda dam olyapti"
+			return "Uyda isinmoqda" if _warm_up else "Uyda dam olyapti"
 		State.WORKING:
 			match goal:
 				Goal.TREE:
@@ -629,6 +787,10 @@ func describe_state() -> String:
 					return "Tosh qazimoqda"
 				Goal.BUILD:
 					return "Qurmoqda (%d%%)" % int(_site.progress * 100.0) if _site_valid() else "Qurmoqda"
+				Goal.FIELD:
+					return "Ekmoqda" if _field_mode == "plant" else "O'rim o'rmoqda"
+				Goal.HUNT:
+					return "Ovda"
 				_:
 					return "Rezavor teryapti"
 		State.MOVING:
@@ -649,6 +811,10 @@ func describe_state() -> String:
 					return "Qurilishga material olib ketyapti"
 				Goal.BUILD:
 					return "Qurilishga ketyapti"
+				Goal.FIELD:
+					return "Dalaga ketyapti"
+				Goal.HUNT:
+					return "Ovga ketyapti"
 				_:
 					return "Aylanib yuribdi"
 		_:

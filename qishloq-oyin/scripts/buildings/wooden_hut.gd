@@ -51,3 +51,4 @@ func build() -> void:
 	var chimney_mat := make_material(GameConfig.STONE_WALL_COLOR)
 	add_box(Vector3(0.75, top, 0.75), Vector3(cx, top * 0.5, cz), chimney_mat)
 	add_box(Vector3(0.95, 0.14, 0.95), Vector3(cx, top + 0.07, cz), stone_mat)
+	chimney_top = Vector3(cx, top + 0.16, cz)

@@ -15,6 +15,7 @@ var _known_buildings: int = 0
 var _lantern_owner: Dictionary = {}     # Villager -> Torch
 var _occupied: Dictionary = {}          # home_id -> bool (uyda hozir kimdir bormi)
 var _occ_timer: float = 0.0
+var _purge_timer: float = 1.0
 
 
 ## Mash'alalar yonish darajasi: shomda (TORCH_ON_HOUR) asta yonadi, tongda (TORCH_OFF_HOUR) asta o'chadi.
@@ -33,6 +34,36 @@ func setup(p_clock: GameClock, p_colony: Colony, p_root: Node3D) -> void:
 	_sync_buildings()
 	for v in colony.villagers:
 		_add_lantern(v)
+	colony.building_removed.connect(_on_building_removed)
+
+
+## Bino buzildi: deraza yozuvlari siljiydi, o'chirilgan binoning mash'alasi tozalanadi.
+func _on_building_removed(idx: int) -> void:
+	var kept: Array = []
+	for w in _windows:
+		var wi: int = w["idx"]
+		if wi == idx:
+			continue
+		if wi > idx:
+			w["idx"] = wi - 1
+		kept.append(w)
+	_windows = kept
+	_known_buildings = colony.building_list.size()
+	_purge.call_deferred()
+
+
+## O'chirilgan (bino buzilgan, odam vafot etgan) mash'ala/fonuslarni ro'yxatdan olib tashlaydi.
+func _purge() -> void:
+	var t2: Array[Torch] = []
+	for t in torches:
+		if is_instance_valid(t) and not t.is_queued_for_deletion():
+			t2.append(t)
+	torches = t2
+	var l2: Array[Torch] = []
+	for l in lanterns:
+		if is_instance_valid(l) and not l.is_queued_for_deletion():
+			l2.append(l)
+	lanterns = l2
 
 
 func _add_well_torches() -> void:
@@ -80,10 +111,16 @@ func _process(delta: float) -> void:
 		_sync_buildings()
 
 	var level := torch_level(clock.time * 24.0)
+	_purge_timer -= delta
+	if _purge_timer <= 0.0:
+		_purge_timer = 1.0
+		_purge()          # vafot etgan odamlarning fonuslari ham tozalanadi
 	for t in torches:
-		t.set_level(level)
+		if is_instance_valid(t):
+			t.set_level(level)
 	for l in lanterns:
-		l.set_level(level)
+		if is_instance_valid(l):
+			l.set_level(level)
 
 	# deraza: uyda odam bo'lsa va kech bo'lsa yonadi
 	_occ_timer -= delta

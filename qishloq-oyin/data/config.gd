@@ -181,8 +181,9 @@ const BUILD_DEFS := {
 	"hut": {"name": "Yog'och kulba", "wood": 25, "stone": 0, "time": 40.0},
 	"stone": {"name": "Tosh uy", "wood": 15, "stone": 30, "time": 70.0},
 	"barn": {"name": "Ombor", "wood": 40, "stone": 0, "time": 55.0},
+	"hunter": {"name": "Ovchi kulbasi", "wood": 30, "stone": 0, "time": 45.0},
 }
-const BUILD_ORDER := ["hut", "stone", "barn"]
+const BUILD_ORDER := ["hut", "stone", "barn", "hunter"]
 const BUILD_CARRY := 10               # quruvchi bir safarda ko'taradigan material
 const BUILD_MAX_WORKERS := 3          # bitta qurilishda bir vaqtda ishlovchilar
 const BUILD_MAX_HEIGHT_DIFF := 0.8    # poydevor ostida ruxsat etilgan balandlik farqi
@@ -192,7 +193,7 @@ const BUILD_EDGE_MARGIN := 14.0       # xarita chetidan qancha ichkarida qurish 
 # Boshlang'ich zaxira
 const START_WOOD := 40
 const START_STONE := 12
-const START_FOOD := 0
+const START_FOOD := 70
 
 # Tosh qazish
 const ROCK_STONE_AMOUNT := 16         # bitta toshdan jami tosh
@@ -313,4 +314,75 @@ const START_SEASON := 0               # boshlang'ich fasl (0 = bahor)
 # ============================================================
 # 5-BOSQICH B: OMON QOLISH (ovqat, sovuq, isitish, dala, ovchi, buzish)
 # ============================================================
-# (bu blok o'yin mexanikasi uchun)
+# Fasl tartibi massivlarda: [bahor, yoz, kuz, qish]
+
+# --- Kun tartibi (soat) ---
+const HOME_RETURN_FROM := 19.0        # shomda uyiga qaytish oralig'i (har kim o'z vaqtida)
+const HOME_RETURN_TO := 20.0
+const HARD_HOME_HOUR := 21.0          # shundan keyin ko'chada hech kim qolmaydi
+const WAKE_FROM := 6.0                # tongda chiqish oralig'i
+const WAKE_TO := 7.0
+
+# --- Ovqat va ochlik ---
+const MEAL_HOUR := 18.0               # kechki ovqat (har kuni bir marta, ombordan)
+const RATION_ADULT := 3               # kattalar kuniga
+const RATION_CHILD := 2               # bolalar kuniga
+const SATIETY_START := 80.0           # boshlang'ich to'qlik (0..100)
+const SATIETY_PER_MEAL := 45.0        # bir ovqatdan to'qlik ortishi
+const SATIETY_DECAY_PER_DAY := 30.0   # kuniga to'qlik kamayishi
+const HUNGER_SLOW_BELOW := 40.0       # shundan past: sekin yuradi va ishlaydi
+const HUNGER_MIN_SPEED := 0.5         # to'qlik 0 bo'lganda tezlik ko'paytiruvchisi
+const STARVE_DEATH_DAYS := 3.0        # to'qlik 0 da shuncha o'yin kuni tursa — o'ladi
+
+# --- Sovuq va isitish ---
+const HEAT_HOUR := 16.0               # uylar o'tin yoqadigan soat
+const HEAT_WOOD_PER_DAY := [0, 0, 1, 3]            # uy kuniga o'tin (bahor, yoz, kuz, qish)
+const WARMTH_HEATED_PER_HOUR := 25.0               # isitilgan uyda issiqlik ortishi (soatiga)
+const WARMTH_OUTDOOR_PER_HOUR := [10.0, 10.0, -1.5, -6.0]    # ko'chada (soatiga)
+const WARMTH_COLD_HOME_PER_HOUR := [10.0, 10.0, -1.0, -3.5]  # isitilmagan uyda (soatiga)
+const WARMTH_SEEK_HOME := 30.0        # shundan past bo'lsa va uyi isiq bo'lsa — isinishga qaytadi
+const WARMTH_WARM_ENOUGH := 85.0      # shuncha bo'lgach yana ishga chiqadi
+const SICK_RECOVER_ABOVE := 60.0      # issiqlik shundan oshsa sog'ayadi
+const SICK_SPEED := 0.6               # kasal odam tezligi
+const SICK_DEATH_CHANCE_PER_DAY := 0.35   # kasal va juda sovuq bo'lsa kuniga o'lish ehtimoli
+const SICK_DEATH_WARMTH := 15.0       # shundan past issiqlikda o'lish xavfi bor
+
+# --- Mavsumiy mahsulot ---
+const GATHER_SEASON_FACTOR := [0.9, 1.3, 1.5, 0.05]   # teruvchi hosili ko'paytiruvchisi (qishda deyarli yo'q)
+const HUNT_SEASON_FACTOR := [1.0, 1.0, 1.0, 0.8]
+
+# --- Dala (dehqon: bahorda ekadi, yozda o'sadi, kuzda o'radi) ---
+const FIELD_COST_WOOD := 10           # dala narxi (o'tin, darhol to'lanadi)
+const FIELD_MIN_SIDE := 5.0           # dala tomonlari chegarasi (metr)
+const FIELD_MAX_SIDE := 16.0
+const FIELD_MAX_HEIGHT_DIFF := 0.7    # dala ostida ruxsat etilgan qiyalik
+const FIELD_GROW_DAYS := 9.0          # ekilgandan pishgunga qadar (o'yin kuni)
+const FIELD_CHUNK_M2 := 12.0          # dehqon bir safarda ishlaydigan maydon
+const FIELD_PLANT_TIME := 6.0         # bir bo'lakni ekish (sekund)
+const FIELD_HARVEST_TIME := 7.0       # bir bo'lakni o'rish (sekund)
+const FIELD_YIELD_PER_M2 := 0.8       # 1 m² dan hosil (ovqat)
+const FIELD_SOIL_COLOR := Color("4a3a28")
+const FIELD_CROP_YOUNG := Color("7da04a")
+const FIELD_CROP_GREEN := Color("5f8a38")
+const FIELD_CROP_RIPE := Color("c9a640")
+const FIELD_STUBBLE_COLOR := Color("8a7a4a")
+
+# --- Ovchi ---
+const HUNT_TIME := 14.0               # bir ov (sekund)
+const HUNT_SUCCESS_CHANCE := 0.7
+const HUNT_YIELD := 5                 # muvaffaqiyatli ovda go'sht (ovqat)
+const HUNT_RANGE := 28.0              # ovchi kulbasidan ov joyigacha masofa
+const HUNTER_FOREST_RADIUS := 16.0    # ovchi kulbasi qurilishi uchun o'rmon radiusi
+const HUNTER_MIN_TREES := 10          # shu radiusda kamida shuncha daraxt bo'lishi kerak
+
+# --- Buzish va ogohlantirish ---
+const DEMOLISH_REFUND := 0.5          # buzilganda materialning qaytariladigan ulushi
+const FORECAST_START_PHASE := 1.6     # yozning oxiridan boshlab qishga yetarlilik bashorati (season_phase)
+
+# --- Kiyim ranglari (yangi kasblar) ---
+const CLOTHES_FARMER := Color("9a8240")
+const CLOTHES_HUNTER := Color("3f5a3a")
+const SICK_TINT := Color("8ea07a")      # kasal odam rangi
+
+# --- Tutun ---
+const SMOKE_COLOR := Color(0.62, 0.62, 0.65, 0.5)

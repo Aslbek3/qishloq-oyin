@@ -1,13 +1,21 @@
 class_name Colony
 extends Node
-## Koloniya: aholi ma'lumotlari, oilalar, resurslar, qurilish. Vizual emas — "miya".
+## Koloniya: aholi ma'lumotlari, oilalar, resurslar, qurilish, omon qolish. Vizual emas — "miya".
 
 signal resources_changed
 signal population_changed
+signal professions_changed
 signal selection_changed(villager: Villager)
+signal building_selection_changed(target: Node)   # Building yoki ConstructionSite; null = tanlov yo'q
 signal navigation_updated          # navigatsiya qayta yasaldi: yurayotganlar yo'lini yangidan topadi
 signal sites_changed
-signal message(text: String)       # interfeysga xabar (masalan, yangi uy qurildi)
+signal building_removed(idx: int)  # bino buzildi (building_list indekslari siljiydi)
+signal message(text: String)       # interfeysga xabar (qurilish, o'lim va h.k.)
+
+const MANAGED_PROFESSIONS := [
+	VillagerData.Profession.BUILDER, VillagerData.Profession.WOODCUTTER, VillagerData.Profession.GATHERER,
+	VillagerData.Profession.STONECUTTER, VillagerData.Profession.FARMER, VillagerData.Profession.HUNTER,
+]
 
 var clock: GameClock
 var nature: VillageNature
@@ -15,17 +23,20 @@ var terrain: VillageTerrain
 var nav: VillageNavigation
 var nav_map: RID
 var world_root: Node3D
+var survival: SurvivalSystem
 var road_segments: Array = []             # [Vector2 a, Vector2 b] — qurilish tekshiruvi uchun
 var building_list: Array[Building] = []   # barcha tayyor binolar (home_id shu ro'yxatga indeks)
 var storages: Array[Building] = []        # omborlar
+var fields: Array[Field] = []             # dalalar
 
-# MA'LUMOT (vizualdan ajratilgan)
+# MA'LUMOT (vizualdan ajratilgan). people — o'liklar ham qoladi (alive=false), indeks = id.
 var people: Array[VillagerData] = []
 var families: Array[FamilyData] = []
 
-# VIZUAL / AI tugunlari
+# VIZUAL / AI tugunlari (faqat tirik odamlar)
 var villagers: Array[Villager] = []
 var selected: Villager
+var selected_building: Node = null
 
 # Resurslar
 var wood: int = GameConfig.START_WOOD
@@ -35,7 +46,8 @@ var reserved: Dictionary = {"wood": 0, "stone": 0}   # quruvchilar olib ketayotg
 
 # Qurilish
 var sites: Array[ConstructionSite] = []
-var build_warning: String = ""
+var build_warning: String = ""            # qizil: qurilish muammolari
+var forecast_warning: String = ""         # sariq: qishga yetmaslik bashorati
 var build_mode: bool = false              # qurilish rejimi yoqilganda odam tanlash o'chadi
 
 var _villagers_root: Node3D
@@ -68,6 +80,11 @@ func setup(p_clock: GameClock, p_nature: VillageNature, p_terrain: VillageTerrai
 	families = gen["families"]
 	_assign_homes()
 
+	survival = SurvivalSystem.new()
+	survival.name = "Survival"
+	add_child(survival)
+	survival.setup(self)
+
 	_villagers_root = Node3D.new()
 	_villagers_root.name = "Villagers"
 	root.add_child(_villagers_root)
@@ -92,7 +109,7 @@ func _process(delta: float) -> void:
 func _assign_homes() -> void:
 	var houses: Array[int] = []
 	for i in range(building_list.size()):
-		if not (building_list[i] is Barn):
+		if is_house(i):
 			houses.append(i)
 	houses.sort_custom(func(a: int, b: int) -> bool:
 		var fa := building_list[a].footprint
@@ -114,6 +131,10 @@ func get_person(id: int) -> VillagerData:
 	return people[id]
 
 
+func alive_count() -> int:
+	return villagers.size()
+
+
 func nearest_storage(from: Vector3) -> Building:
 	var best: Building = null
 	var best_d := INF
@@ -123,6 +144,37 @@ func nearest_storage(from: Vector3) -> Building:
 			best_d = d
 			best = s
 	return best
+
+
+func nearest_building_of_kind(kind: String, from: Vector3) -> Building:
+	var best: Building = null
+	var best_d := INF
+	for b in building_list:
+		if b.get_meta("kind", "") == kind:
+			var d := from.distance_squared_to(b.global_position)
+			if d < best_d:
+				best_d = d
+				best = b
+	return best
+
+
+func is_house(idx: int) -> bool:
+	if idx < 0 or idx >= building_list.size():
+		return false
+	var k: String = building_list[idx].get_meta("kind", "")
+	return k == "hut" or k == "stone"
+
+
+## Hozir kamida bitta tirik odam yashaydigan uylar (indekslar).
+func occupied_houses() -> Array[int]:
+	var seen: Dictionary = {}
+	for v in villagers:
+		if is_house(v.data.home_id):
+			seen[v.data.home_id] = true
+	var out: Array[int] = []
+	for k in seen:
+		out.append(int(k))
+	return out
 
 
 # ------------------------------------------------------------
@@ -172,12 +224,84 @@ func deposit(cargo: int, amount: int) -> void:
 	resources_changed.emit()
 
 
+# ------------------------------------------------------------
+# Kasblar
+# ------------------------------------------------------------
 func set_profession(v: Villager, prof: int) -> void:
 	if v.data.is_child() or v.data.profession == prof:
 		return
 	v.data.profession = prof
 	v.on_profession_changed()
 	selection_changed.emit(selected)
+	professions_changed.emit()
+
+
+## {kasb: son} (faqat tirik kattalar) + "idle_total".
+func profession_counts() -> Dictionary:
+	var counts: Dictionary = {}
+	for p in MANAGED_PROFESSIONS:
+		counts[p] = 0
+	counts[VillagerData.Profession.IDLE] = 0
+	for v in villagers:
+		if v.data.is_child():
+			continue
+		counts[v.data.profession] = int(counts.get(v.data.profession, 0)) + 1
+	return counts
+
+
+## +1: bo'sh (Bekor) kattalardan birini shu kasbga o'tkazadi; -1: shu kasbdan birini bo'shatadi.
+func adjust_profession(prof: int, delta: int) -> bool:
+	if delta > 0:
+		for v in villagers:
+			if not v.data.is_child() and v.data.profession == VillagerData.Profession.IDLE:
+				set_profession(v, prof)
+				return true
+		return false
+	var pick: Villager = null
+	for v in villagers:
+		if v.data.profession == prof:
+			if pick == null or (pick.cargo != Villager.Cargo.NONE and v.cargo == Villager.Cargo.NONE):
+				pick = v
+	if pick == null:
+		return false
+	set_profession(pick, VillagerData.Profession.IDLE)
+	return true
+
+
+# ------------------------------------------------------------
+# O'lim
+# ------------------------------------------------------------
+func kill_villager(v: Villager, cause: String) -> void:
+	var d := v.data
+	if not d.alive:
+		return
+	d.alive = false
+	d.death_cause = cause
+	v.on_death()
+	villagers.erase(v)
+	if selected == v:
+		select(null)
+	if d.family_id >= 0 and d.family_id < families.size():
+		var fam := families[d.family_id]
+		fam.member_ids.erase(d.id)
+		_refresh_family(fam)
+	v.queue_free()
+	message.emit("%s %s vafot etdi" % [d.given_name, cause])
+	population_changed.emit()
+	professions_changed.emit()
+
+
+## Oila yangilanadi: boshliq vafot etsa, tirik eng katta a'zo yangi boshliq bo'ladi.
+func _refresh_family(fam: FamilyData) -> void:
+	var head: VillagerData = null
+	for mid in fam.member_ids:
+		var p := people[mid]
+		if not p.alive:
+			continue
+		if head == null or p.age > head.age:
+			head = p
+	if head != null:
+		fam.display_name = "%s oilasi" % head.given_name
 
 
 # ------------------------------------------------------------
@@ -223,6 +347,7 @@ func _update_warning() -> void:
 	if active > 0 and builders == 0:
 		texts.append("Qurilish uchun Quruvchi yo'q (kasbni odam oynasidan o'zgartiring)")
 	build_warning = "\n".join(texts)
+	forecast_warning = "\n".join(survival.forecast_warnings())
 
 
 ## Qurilish maydonini qo'yadi (material hali yo'q — quruvchilar olib keladi).
@@ -250,6 +375,8 @@ func demolish_site(site: ConstructionSite) -> void:
 	add_stock("wood", int(site.delivered["wood"]))
 	add_stock("stone", int(site.delivered["stone"]))
 	sites.erase(site)
+	if selected_building == site:
+		select_building(null)
 	site.queue_free()
 	nav.request_rebake()
 	sites_changed.emit()
@@ -262,29 +389,30 @@ func _on_site_completed(site: ConstructionSite) -> void:
 	if b is Barn:
 		storages.append(b)
 	var text := "%s qurildi." % b.building_name
-	if not (b is Barn):
+	if is_house(building_list.size() - 1):
 		text += " " + _move_new_family(building_list.size() - 1)
 	message.emit(text.strip_edges())
 	sites_changed.emit()
 	population_changed.emit()
 
 
-## Eng ko'p odamli uydan katta bola (va uning juftligi) yangi uyga ko'chadi — yangi oila.
+## Eng ko'p odamli uydan eng katta voyaga yetgan bola (va uning juftligi) yangi uyga ko'chadi — yangi oila.
 func _move_new_family(new_home: int) -> String:
 	var counts: Dictionary = {}
-	for p in people:
-		counts[p.home_id] = int(counts.get(p.home_id, 0)) + 1
+	for v in villagers:
+		counts[v.data.home_id] = int(counts.get(v.data.home_id, 0)) + 1
 	var best_home := -1
 	var best_n := 0
 	for h in counts:
 		var hi: int = h
-		if hi != new_home and int(counts[h]) > best_n:
+		if hi != new_home and is_house(hi) and int(counts[h]) > best_n:
 			best_n = int(counts[h])
 			best_home = hi
 	if best_home < 0:
 		return ""
 	var cand: VillagerData = null
-	for p in people:
+	for v in villagers:
+		var p := v.data
 		if p.home_id == best_home and not p.is_child() and p.father_id >= 0:
 			if cand == null or p.age > cand.age:
 				cand = p
@@ -292,7 +420,7 @@ func _move_new_family(new_home: int) -> String:
 		return "Uy bo'sh turibdi (ko'chadigan katta bola yo'q)."
 	var movers: Array[VillagerData] = [cand]
 	var spouse := get_person(cand.spouse_id)
-	if spouse != null and spouse.home_id == best_home:
+	if spouse != null and spouse.alive and spouse.home_id == best_home:
 		movers.append(spouse)
 
 	var fam := FamilyData.new()
@@ -315,14 +443,236 @@ func _move_new_family(new_home: int) -> String:
 
 func occupants_of(home_id: int) -> int:
 	var n := 0
-	for p in people:
-		if p.home_id == home_id:
+	for v in villagers:
+		if v.data.home_id == home_id:
 			n += 1
 	return n
 
 
 # ------------------------------------------------------------
-# Joylashtirish tekshiruvi
+# Binoni tanlash va buzish
+# ------------------------------------------------------------
+func _in_footprint(b: Building, p: Vector2) -> bool:
+	var local := b.global_transform.affine_inverse() * Vector3(p.x, b.global_position.y, p.y)
+	return absf(local.x) <= b.footprint.x * 0.5 + 0.3 and absf(local.z) <= b.footprint.y * 0.5 + 0.3
+
+
+## Yerdagi nuqta ostidagi bino (Building) yoki qurilish maydoni (ConstructionSite); yo'q bo'lsa null.
+func pick_building_at(p: Vector2) -> Node:
+	for b in building_list:
+		if _in_footprint(b, p):
+			return b
+	for s in sites:
+		if is_instance_valid(s) and s.building != null and _in_footprint(s.building, p):
+			return s
+	return null
+
+
+func select_building(target: Node) -> void:
+	selected_building = target
+	if target != null and selected != null:
+		select(null)
+	building_selection_changed.emit(target)
+
+
+func building_kind_of(b: Building) -> String:
+	return b.get_meta("kind", "")
+
+
+## Qaytariladigan material (BUILD_DEFS narxining DEMOLISH_REFUND ulushi).
+func refund_for(kind: String) -> Dictionary:
+	var def: Dictionary = GameConfig.BUILD_DEFS.get(kind, {"wood": 0, "stone": 0})
+	return {
+		"wood": int(floor(float(def["wood"]) * GameConfig.DEMOLISH_REFUND)),
+		"stone": int(floor(float(def["stone"]) * GameConfig.DEMOLISH_REFUND)),
+	}
+
+
+## Tayyor binoni buzadi: material yarmi qaytadi, odamlar boshqa uyga ko'chadi. Xato bo'lsa sababi, aks holda "".
+func demolish_building(b: Building) -> String:
+	var idx := building_list.find(b)
+	if idx < 0:
+		return "Bino topilmadi"
+	var kind := building_kind_of(b)
+	if b is Barn and storages.size() <= 1:
+		return "Oxirgi omborni buzib bo'lmaydi"
+	if is_house(idx):
+		var err := _rehome_residents(idx)
+		if err != "":
+			return err
+
+	var refund := refund_for(kind)
+	building_list.remove_at(idx)
+	storages.erase(b)
+	# indekslarni siljitamiz
+	for p in people:
+		if p.home_id == idx:
+			p.home_id = -1
+		elif p.home_id > idx:
+			p.home_id -= 1
+	for f in families:
+		if f.home_id == idx:
+			f.home_id = -1
+		elif f.home_id > idx:
+			f.home_id -= 1
+	var holder: Node = b.get_parent()
+	if selected_building == b or selected_building == holder:
+		select_building(null)
+	if holder is ConstructionSite:
+		holder.queue_free()
+	else:
+		b.queue_free()
+	add_stock("wood", int(refund["wood"]))
+	add_stock("stone", int(refund["stone"]))
+	building_removed.emit(idx)
+	nav.request_rebake()
+	message.emit("%s buzildi (qaytarildi: %d o'tin, %d tosh)" % [b.building_name, refund["wood"], refund["stone"]])
+	return ""
+
+
+## Buziladigan uyning aholisini eng kam odamli boshqa uylarga joylaydi.
+func _rehome_residents(idx: int) -> String:
+	var residents: Array[VillagerData] = []
+	for v in villagers:
+		if v.data.home_id == idx:
+			residents.append(v.data)
+	if residents.is_empty():
+		return ""
+	var targets: Array[int] = []
+	for i in range(building_list.size()):
+		if i != idx and is_house(i):
+			targets.append(i)
+	if targets.is_empty():
+		return "Odamlar uchun boshqa uy yo'q"
+	for r in residents:
+		var best := targets[0]
+		for t in targets:
+			if occupants_of(t) < occupants_of(best):
+				best = t
+		r.home_id = best
+	return ""
+
+
+# ------------------------------------------------------------
+# Dalalar
+# ------------------------------------------------------------
+func _rect_polygon(center: Vector2, half: Vector2) -> PackedVector2Array:
+	return PackedVector2Array([
+		Vector2(center.x - half.x, center.y - half.y), Vector2(center.x + half.x, center.y - half.y),
+		Vector2(center.x + half.x, center.y + half.y), Vector2(center.x - half.x, center.y + half.y)])
+
+
+func _overlaps_roads(poly: PackedVector2Array) -> bool:
+	for seg in road_segments:
+		var a: Vector2 = seg[0]
+		var b: Vector2 = seg[1]
+		var d := b - a
+		var road_poly := Building.oriented_rect(a, atan2(d.x, d.y), GameConfig.ROAD_WIDTH * 0.5 + 1.3, 0.0, d.length())
+		if not Geometry2D.intersect_polygons(poly, road_poly).is_empty():
+			return true
+	return false
+
+
+func field_height(center: Vector2, size: Vector2) -> float:
+	var m := 1000.0
+	for ix in [-1.0, 0.0, 1.0]:
+		for iz in [-1.0, 0.0, 1.0]:
+			m = minf(m, terrain.height_at(center.x + ix * size.x * 0.5, center.y + iz * size.y * 0.5))
+	return m
+
+
+## Dala qo'yish mumkinmi? Bo'sh matn = mumkin; aks holda sababi.
+func validate_field(center: Vector2, size: Vector2) -> String:
+	if size.x < GameConfig.FIELD_MIN_SIDE or size.y < GameConfig.FIELD_MIN_SIDE:
+		return "Dala juda kichik"
+	var half := size * 0.5
+	var lim := GameConfig.WORLD_SIZE * 0.5 - GameConfig.BUILD_EDGE_MARGIN
+	if absf(center.x) + half.x > lim or absf(center.y) + half.y > lim:
+		return "Xarita chegarasi"
+	var nearest := Vector2(clampf(0.0, center.x - half.x, center.x + half.x), clampf(0.0, center.y - half.y, center.y + half.y))
+	if nearest.length() < GameConfig.PLAZA_RADIUS + 1.0:
+		return "Maydon ustida"
+	var poly := _rect_polygon(center, half)
+	for b in building_list:
+		if not Geometry2D.intersect_polygons(poly, b.get_nav_polygon()).is_empty():
+			return "Boshqa bino"
+	for s in sites:
+		if not Geometry2D.intersect_polygons(poly, s.building.get_nav_polygon()).is_empty():
+			return "Boshqa qurilish"
+	if _overlaps_roads(poly):
+		return "Yo'l ustida"
+	for f in fields:
+		if absf(center.x - f.position.x) < half.x + f.size.x * 0.5 + 0.5 and absf(center.y - f.position.z) < half.y + f.size.y * 0.5 + 0.5:
+			return "Boshqa dala"
+	for r in nature.tree_records:
+		if r["alive"]:
+			var tp: Vector3 = r["pos"]
+			if absf(tp.x - center.x) < half.x + 0.9 and absf(tp.z - center.y) < half.y + 0.9:
+				return "Daraxt"
+	for r in nature.rock_records:
+		if r["alive"]:
+			var rp: Vector3 = r["pos"]
+			var rad: float = r["radius"]
+			if absf(rp.x - center.x) < half.x + rad and absf(rp.z - center.y) < half.y + rad:
+				return "Tosh"
+	var hs: Array[float] = []
+	for ix in [-1.0, 0.0, 1.0]:
+		for iz in [-1.0, 0.0, 1.0]:
+			hs.append(terrain.height_at(center.x + ix * half.x, center.y + iz * half.y))
+	if hs.max() - hs.min() > GameConfig.FIELD_MAX_HEIGHT_DIFF:
+		return "Yer juda qiya"
+	if wood < GameConfig.FIELD_COST_WOOD:
+		return "Material yetmaydi (%d o'tin kerak)" % GameConfig.FIELD_COST_WOOD
+	return ""
+
+
+func place_field(center: Vector2, size: Vector2) -> Field:
+	if wood < GameConfig.FIELD_COST_WOOD:
+		return null
+	wood -= GameConfig.FIELD_COST_WOOD
+	resources_changed.emit()
+	var f := Field.new()
+	f.name = "Field_%d" % fields.size()
+	world_root.add_child(f)
+	f.setup(center, size, field_height(center, size) + 0.04, clock)
+	fields.append(f)
+	return f
+
+
+## Dehqonga ish: bahorda eng yaqin ekilmagan dala, kuzda eng yaqin pishgan dala.
+func find_field_job(from: Vector3) -> Dictionary:
+	var mode := ""
+	if clock.season == GameClock.Season.SPRING:
+		mode = "plant"
+	elif clock.season == GameClock.Season.AUTUMN:
+		mode = "harvest"
+	else:
+		return {}
+	var best: Field = null
+	var best_d := INF
+	for f in fields:
+		var ok := f.can_plant() if mode == "plant" else f.can_harvest()
+		if not ok:
+			continue
+		var d := from.distance_squared_to(f.global_position)
+		if d < best_d:
+			best_d = d
+			best = f
+	if best == null:
+		return {}
+	return {"field": best, "mode": mode}
+
+
+## Hali yig'ilmagan hosil (bashorat uchun).
+func expected_harvest() -> float:
+	var total := 0.0
+	for f in fields:
+		total += f.expected_yield()
+	return total
+
+
+# ------------------------------------------------------------
+# Joylashtirish tekshiruvi (binolar)
 # ------------------------------------------------------------
 func _sample_heights(fp: Vector2, pos: Vector2, rot_y: float) -> Array[float]:
 	var out: Array[float] = []
@@ -374,14 +724,12 @@ func validate_placement(kind: String, pos: Vector2, rot_y: float) -> String:
 	for s in sites:
 		if not Geometry2D.intersect_polygons(poly, s.building.get_nav_polygon()).is_empty():
 			return "Boshqa qurilish"
-
-	for seg in road_segments:
-		var a: Vector2 = seg[0]
-		var b2: Vector2 = seg[1]
-		var d := b2 - a
-		var road_poly := Building.oriented_rect(a, atan2(d.x, d.y), GameConfig.ROAD_WIDTH * 0.5 + 1.3, 0.0, d.length())   # yo'l biroz qiyshiq chizilgani uchun zaxira
-		if not Geometry2D.intersect_polygons(poly, road_poly).is_empty():
-			return "Yo'l ustida"
+	if _overlaps_roads(poly):
+		return "Yo'l ustida"
+	for f in fields:
+		var fpoly := _rect_polygon(Vector2(f.position.x, f.position.z), f.size * 0.5)
+		if not Geometry2D.intersect_polygons(poly, fpoly).is_empty():
+			return "Dala ustida"
 
 	for r in nature.tree_records:
 		if r["alive"]:
@@ -397,6 +745,17 @@ func validate_placement(kind: String, pos: Vector2, rot_y: float) -> String:
 	var hs := _sample_heights(fp, pos, rot_y)
 	if hs.max() - hs.min() > GameConfig.BUILD_MAX_HEIGHT_DIFF:
 		return "Yer juda qiya"
+
+	# ovchi kulbasi o'rmon yonida bo'lishi kerak
+	if kind == "hunter":
+		var near_trees := 0
+		for r in nature.tree_records:
+			if r["alive"]:
+				var tp2: Vector3 = r["pos"]
+				if Vector2(tp2.x - pos.x, tp2.z - pos.y).length() <= GameConfig.HUNTER_FOREST_RADIUS:
+					near_trees += 1
+		if near_trees < GameConfig.HUNTER_MIN_TREES:
+			return "O'rmon yaqinida emas"
 	return ""
 
 
@@ -426,6 +785,9 @@ func select(v: Villager) -> void:
 		_ring.get_parent().remove_child(_ring)
 	if v != null:
 		v.add_child(_ring)
+		if selected_building != null:
+			selected_building = null
+			building_selection_changed.emit(null)
 	selection_changed.emit(v)
 
 
@@ -449,22 +811,30 @@ func pick_villager(cam: Camera3D, screen_pos: Vector2) -> Villager:
 # ------------------------------------------------------------
 # Interfeys uchun matnlar
 # ------------------------------------------------------------
+func _name_with_state(id: int) -> String:
+	var p := get_person(id)
+	if p == null:
+		return "?"
+	return p.given_name if p.alive else "%s (vafot etgan)" % p.given_name
+
+
 func describe_family(d: VillagerData) -> String:
 	var lines: Array[String] = []
 	if d.father_id >= 0:
-		lines.append("Ota: %s" % get_person(d.father_id).given_name)
-		lines.append("Ona: %s" % get_person(d.mother_id).given_name)
+		lines.append("Ota: %s" % _name_with_state(d.father_id))
+		lines.append("Ona: %s" % _name_with_state(d.mother_id))
 	if d.spouse_id >= 0:
-		lines.append("%s: %s" % ["Er" if d.female else "Xotin", get_person(d.spouse_id).given_name])
+		lines.append("%s: %s" % ["Er" if d.female else "Xotin", _name_with_state(d.spouse_id)])
 	if not d.children_ids.is_empty():
 		var names: Array[String] = []
 		for cid in d.children_ids:
-			names.append("%s (%d)" % [get_person(cid).given_name, get_person(cid).age])
+			var c := get_person(cid)
+			names.append("%s (%d)%s" % [c.given_name, c.age, "" if c.alive else " †"])
 		lines.append("Bolalar: %s" % ", ".join(names))
 	if d.father_id >= 0:
 		var sibs: Array[String] = []
 		for sid in get_person(d.father_id).children_ids:
-			if sid != d.id:
+			if sid != d.id and get_person(sid).alive:
 				sibs.append(get_person(sid).given_name)
 		if not sibs.is_empty():
 			lines.append("Aka-uka/opa-singil: %s" % ", ".join(sibs))
@@ -472,6 +842,15 @@ func describe_family(d: VillagerData) -> String:
 
 
 func home_text(d: VillagerData) -> String:
-	if d.home_id < 0:
+	if d.home_id < 0 or d.home_id >= building_list.size():
 		return "Uysiz"
 	return "%s (#%d)" % [building_list[d.home_id].building_name, d.home_id + 1]
+
+
+## Uyda yashovchilar ismlari (bino oynasi uchun).
+func residents_text(idx: int) -> String:
+	var names: Array[String] = []
+	for v in villagers:
+		if v.data.home_id == idx:
+			names.append(v.data.given_name)
+	return ", ".join(names)

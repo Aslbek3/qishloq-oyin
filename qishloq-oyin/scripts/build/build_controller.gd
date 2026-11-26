@@ -2,9 +2,13 @@ class_name BuildController
 extends Node3D
 ## Qurilish rejimi: sichqoncha ortidan arvoh bino (yashil = mumkin, qizil = yo'q).
 ## R — burish, chap tugma — joylashtirish, o'ng tugma yoki Esc — bekor qilish.
+## "field" rejimi: chap tugmani bosib tortib to'rtburchak dala chiziladi, qo'yib yuborilganda qo'yiladi.
 
 signal mode_changed(kind: String)       # "" = rejim o'chiq
 signal placed(site: ConstructionSite)
+signal field_placed(field: Field)
+
+const FIELD_KIND := "field"
 
 var colony: Colony
 var terrain: VillageTerrain
@@ -12,11 +16,17 @@ var terrain: VillageTerrain
 var active_kind: String = ""
 var status: String = ""                  # bo'sh = joylashtirish mumkin, aks holda sabab
 var _ghost: Building
-var _pad: MeshInstance3D                 # yer ustidagi yarim shaffof maydon (eshik tomonini ham ko'rsatadi)
+var _pad: MeshInstance3D                 # yer ustidagi yarim shaffof maydon
 var _ghost_mat: StandardMaterial3D
 var _rot_offset: float = 0.0
 var _pos := Vector2.ZERO
 var _has_pos: bool = false
+
+# dala chizish
+var _dragging: bool = false
+var _drag_start := Vector2.ZERO
+var _field_center := Vector2.ZERO
+var _field_size := Vector2.ZERO
 
 
 func setup(c: Colony, t: VillageTerrain) -> void:
@@ -32,14 +42,22 @@ func is_active() -> bool:
 	return active_kind != ""
 
 
-## Qurilish rejimini yoqadi (bino turi kaliti) yoki o'chiradi ("").
+func is_field_mode() -> bool:
+	return active_kind == FIELD_KIND
+
+
+## Qurilish rejimini yoqadi (bino turi kaliti yoki "field") yoki o'chiradi ("").
 func start(kind: String) -> void:
 	_clear_ghost()
 	active_kind = kind
 	colony.build_mode = kind != ""
 	_rot_offset = 0.0
 	_has_pos = false
-	if kind != "":
+	_dragging = false
+	status = ""
+	if kind == FIELD_KIND:
+		_make_field_pad()
+	elif kind != "":
 		_ghost = BuildingFactory.create(kind, 1)
 		add_child(_ghost)
 		for mi in _all_meshes(_ghost):
@@ -89,26 +107,43 @@ func _make_pad(kind: String) -> void:
 	add_child(_pad)
 
 
+func _make_field_pad() -> void:
+	var box := BoxMesh.new()
+	box.size = Vector3(2.0, 0.08, 2.0)
+	_pad = MeshInstance3D.new()
+	_pad.mesh = box
+	_pad.material_override = _ghost_mat
+	_pad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_pad.visible = false
+	add_child(_pad)
+
+
 # ------------------------------------------------------------
 # Har kadr: arvohni sichqoncha ostiga qo'yish
 # ------------------------------------------------------------
 func _process(_delta: float) -> void:
-	if _ghost == null:
+	if _pad == null:
 		return
 	var vp := get_viewport()
-	if vp.gui_get_hovered_control() != null:
-		_ghost.visible = false
+	if vp.gui_get_hovered_control() != null and not _dragging:
+		if _ghost != null:
+			_ghost.visible = false
 		_pad.visible = false
 		return
 	var cam := vp.get_camera_3d()
 	if cam == null:
 		return
-	var hit: Variant = _ground_point(cam, vp.get_mouse_position())
+	var hit: Variant = ground_point(cam, vp.get_mouse_position())
 	if hit == null:
-		_ghost.visible = false
+		if _ghost != null:
+			_ghost.visible = false
 		_pad.visible = false
 		return
 	var p: Vector3 = hit
+	if is_field_mode():
+		_update_field_pad(p)
+		return
+
 	_pos = Vector2(p.x, p.z)
 	_has_pos = true
 	var rot := _current_rotation()
@@ -124,6 +159,34 @@ func _process(_delta: float) -> void:
 	_ghost_mat.albedo_color = GameConfig.GHOST_OK_COLOR if status == "" else GameConfig.GHOST_BAD_COLOR
 
 
+func _update_field_pad(p: Vector3) -> void:
+	var cur := Vector2(roundf(p.x), roundf(p.z))
+	_pos = cur
+	_has_pos = true
+	if _dragging:
+		# tomonlar chegaralanadi
+		var d := cur - _drag_start
+		d.x = clampf(d.x, -GameConfig.FIELD_MAX_SIDE, GameConfig.FIELD_MAX_SIDE)
+		d.y = clampf(d.y, -GameConfig.FIELD_MAX_SIDE, GameConfig.FIELD_MAX_SIDE)
+		var end := _drag_start + d
+		_field_center = (_drag_start + end) * 0.5
+		_field_size = Vector2(absf(d.x), absf(d.y))
+	else:
+		_field_center = cur
+		_field_size = Vector2(2.0, 2.0)
+	var big_enough := _field_size.x >= GameConfig.FIELD_MIN_SIDE and _field_size.y >= GameConfig.FIELD_MIN_SIDE
+	if _dragging:
+		status = colony.validate_field(_field_center, _field_size)
+	else:
+		status = ""
+	var y := colony.field_height(_field_center, _field_size) + 0.1
+	(_pad.mesh as BoxMesh).size = Vector3(maxf(_field_size.x, 0.5), 0.08, maxf(_field_size.y, 0.5))
+	_pad.position = Vector3(_field_center.x, y, _field_center.y)
+	_pad.visible = true
+	var ok := (not _dragging) or (status == "" and big_enough)
+	_ghost_mat.albedo_color = GameConfig.GHOST_OK_COLOR if ok else GameConfig.GHOST_BAD_COLOR
+
+
 ## Eshik markazga qaragan holat + R bilan qo'shilgan burilish.
 func _current_rotation() -> float:
 	var base := 0.0
@@ -136,25 +199,56 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not is_active():
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.physical_keycode == KEY_R:
+		if event.physical_keycode == KEY_R and not is_field_mode():
 			_rot_offset += deg_to_rad(GameConfig.BUILD_ROTATE_STEP_DEG)
 			get_viewport().set_input_as_handled()
 		elif event.keycode == KEY_ESCAPE:
+			if _dragging:
+				_dragging = false
+			else:
+				cancel()
+			get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton:
+		if is_field_mode():
+			_field_mouse(event)
+		elif event.pressed:
+			if event.button_index == MOUSE_BUTTON_LEFT:
+				if _has_pos and _ghost != null and _ghost.visible and status == "":
+					var site := colony.place_site(active_kind, _pos, _current_rotation())
+					placed.emit(site)
+				get_viewport().set_input_as_handled()
+			elif event.button_index == MOUSE_BUTTON_RIGHT:
+				cancel()
+				get_viewport().set_input_as_handled()
+
+
+func _field_mouse(event: InputEventMouseButton) -> void:
+	if event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			if _has_pos:
+				_dragging = true
+				_drag_start = _pos
+				_field_center = _pos
+				_field_size = Vector2.ZERO
+			get_viewport().set_input_as_handled()
+		elif _dragging:
+			_dragging = false
+			var ok := _field_size.x >= GameConfig.FIELD_MIN_SIDE and _field_size.y >= GameConfig.FIELD_MIN_SIDE
+			if ok and colony.validate_field(_field_center, _field_size) == "":
+				var f := colony.place_field(_field_center, _field_size)
+				if f != null:
+					field_placed.emit(f)
+			get_viewport().set_input_as_handled()
+	elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+		if _dragging:
+			_dragging = false
+		else:
 			cancel()
-			get_viewport().set_input_as_handled()
-	elif event is InputEventMouseButton and event.pressed:
-		if event.button_index == MOUSE_BUTTON_LEFT:
-			if _has_pos and _ghost != null and _ghost.visible and status == "":
-				var site := colony.place_site(active_kind, _pos, _current_rotation())
-				placed.emit(site)
-			get_viewport().set_input_as_handled()
-		elif event.button_index == MOUSE_BUTTON_RIGHT:
-			cancel()
-			get_viewport().set_input_as_handled()
+		get_viewport().set_input_as_handled()
 
 
 ## Kamera nuri yer bilan kesishgan nuqta (null = topilmadi).
-func _ground_point(cam: Camera3D, screen: Vector2) -> Variant:
+func ground_point(cam: Camera3D, screen: Vector2) -> Variant:
 	var origin := cam.project_ray_origin(screen)
 	var dir := cam.project_ray_normal(screen)
 	var prev_t := 0.0

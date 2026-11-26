@@ -1,6 +1,7 @@
 class_name Hud
 extends CanvasLayer
-## Yuqori panel, qurilish paneli (pastda), ogohlantirishlar va odam haqida oyna.
+## Yuqori panel (fasl, resurslar, tezlik), qurilish paneli (pastda), ogohlantirishlar,
+## odam oynasi, bino oynasi ("Buzish") va kasblar oynasi (K).
 
 var colony: Colony
 var builder: BuildController
@@ -9,14 +10,17 @@ var _pop: Label
 var _wood: Label
 var _food: Label
 var _stone: Label
+var _season: Label
 var _day: Label
 var _speed_buttons: Array[Button] = []
 
 var _warn_panel: PanelContainer
 var _warn_label: Label
+var _forecast_panel: PanelContainer
+var _forecast_label: Label
 var _msg_panel: PanelContainer
 var _msg_label: Label
-var _msg_timer: float = 0.0
+var _messages: Array = []               # [{"text": String, "t": float}]
 
 var _build_buttons: Dictionary = {}     # kind -> Button
 var _build_status: Label
@@ -24,12 +28,26 @@ var _build_status: Label
 var _info: PanelContainer
 var _title: Label
 var _details: Label
+var _vitals: Label
 var _state: Label
 var _family: Label
 var _job_row: HBoxContainer
 var _job_option: OptionButton
 var _job_fixed: Label
 var _refresh_t: float = 0.0
+
+var _bld_panel: PanelContainer
+var _bld_title: Label
+var _bld_info: Label
+var _bld_button: Button
+var _bld_refresh: float = 0.0
+
+var _prof_panel: PanelContainer
+var _prof_counts: Dictionary = {}       # kasb -> Label
+var _prof_plus: Dictionary = {}         # kasb -> Button
+var _prof_minus: Dictionary = {}        # kasb -> Button
+var _prof_idle: Label
+var _prof_refresh: float = 0.0
 
 
 func setup(c: Colony, b: BuildController) -> void:
@@ -39,14 +57,19 @@ func setup(c: Colony, b: BuildController) -> void:
 	_build_notice_area()
 	_build_build_panel()
 	_build_info_window()
+	_build_building_window()
+	_build_prof_window()
 	colony.resources_changed.connect(_refresh_top)
 	colony.population_changed.connect(_refresh_top)
+	colony.professions_changed.connect(_refresh_prof)
 	colony.clock.speed_changed.connect(_refresh_top)
 	colony.clock.day_changed.connect(func(_d: int) -> void: _refresh_top())
 	colony.selection_changed.connect(_on_selection_changed)
+	colony.building_selection_changed.connect(_on_building_selection_changed)
 	colony.message.connect(_show_message)
 	builder.mode_changed.connect(_on_build_mode_changed)
 	_refresh_top()
+	_refresh_prof()
 
 
 # ------------------------------------------------------------
@@ -79,23 +102,31 @@ func _build_top_bar() -> void:
 	panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	add_child(panel)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 28)
+	row.add_theme_constant_override("separation", 22)
 	panel.add_child(row)
 
 	_pop = _label("")
 	_wood = _label("")
 	_stone = _label("")
 	_food = _label("")
+	_season = _label("")
 	_day = _label("")
 	row.add_child(_pop)
 	row.add_child(_wood)
 	row.add_child(_stone)
 	row.add_child(_food)
+	row.add_child(_season)
 	row.add_child(_day)
 
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(spacer)
+
+	var prof_btn := Button.new()
+	prof_btn.text = "Kasblar (K)"
+	prof_btn.focus_mode = Control.FOCUS_NONE
+	prof_btn.pressed.connect(_toggle_prof_window)
+	row.add_child(prof_btn)
 
 	var labels := ["II", "1x", "2x", "3x"]
 	for i in range(labels.size()):
@@ -109,7 +140,7 @@ func _build_top_bar() -> void:
 		_speed_buttons.append(btn)
 
 
-## Yuqori o'rtada: qurilish ogohlantirishi (qizil) va xabarlar (sariq).
+## Yuqori o'rtada: qizil (qurilish), sariq (qishga bashorat) ogohlantirishlar va xabarlar.
 func _build_notice_area() -> void:
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -126,6 +157,15 @@ func _build_notice_area() -> void:
 	_warn_panel.add_child(_warn_label)
 	_warn_panel.visible = false
 	box.add_child(_warn_panel)
+
+	_forecast_panel = PanelContainer.new()
+	_forecast_panel.add_theme_stylebox_override("panel", _style(Color(0.33, 0.27, 0.04, 0.92), Color(0.9, 0.75, 0.2)))
+	_forecast_label = _label("", 15)
+	_forecast_label.add_theme_color_override("font_color", Color(1.0, 0.95, 0.6))
+	_forecast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_forecast_panel.add_child(_forecast_label)
+	_forecast_panel.visible = false
+	box.add_child(_forecast_panel)
 
 	_msg_panel = PanelContainer.new()
 	_msg_panel.add_theme_stylebox_override("panel", _style(Color(0.2, 0.17, 0.07, 0.9), Color(0.75, 0.62, 0.25)))
@@ -159,15 +199,24 @@ func _build_build_panel() -> void:
 	row.add_child(_label("Qurilish:", 15))
 	for kind in GameConfig.BUILD_ORDER:
 		var def: Dictionary = GameConfig.BUILD_DEFS[kind]
-		var btn := Button.new()
-		btn.toggle_mode = true
-		btn.focus_mode = Control.FOCUS_NONE
-		btn.add_theme_font_size_override("font_size", 14)
-		btn.text = "%s\n%s" % [def["name"], _cost_text(def)]
-		btn.tooltip_text = "Qurilish vaqti: %d sekund (bitta quruvchi)" % int(def["time"])
+		var btn := _make_build_button("%s\n%s" % [def["name"], _cost_text(def)], "Qurilish vaqti: %d sekund (bitta quruvchi)" % int(def["time"]))
 		btn.pressed.connect(_on_build_pressed.bind(kind))
 		row.add_child(btn)
 		_build_buttons[kind] = btn
+	var field_btn := _make_build_button("Dala\n%d o'tin" % GameConfig.FIELD_COST_WOOD, "Chap tugmani bosib tortib to'rtburchak chizing. Dehqon bahorda ekadi, kuzda o'radi.")
+	field_btn.pressed.connect(_on_build_pressed.bind(BuildController.FIELD_KIND))
+	row.add_child(field_btn)
+	_build_buttons[BuildController.FIELD_KIND] = field_btn
+
+
+func _make_build_button(text: String, tip: String) -> Button:
+	var btn := Button.new()
+	btn.toggle_mode = true
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.add_theme_font_size_override("font_size", 14)
+	btn.text = text
+	btn.tooltip_text = tip
+	return btn
 
 
 func _cost_text(def: Dictionary) -> String:
@@ -184,6 +233,7 @@ func _on_build_pressed(kind: String) -> void:
 		builder.cancel()
 	else:
 		colony.select(null)
+		colony.select_building(null)
 		builder.start(kind)
 
 
@@ -222,6 +272,8 @@ func _build_info_window() -> void:
 
 	_details = _label("", 15)
 	box.add_child(_details)
+	_vitals = _label("", 15)
+	box.add_child(_vitals)
 
 	_job_row = HBoxContainer.new()
 	box.add_child(_job_row)
@@ -229,7 +281,8 @@ func _build_info_window() -> void:
 	_job_option = OptionButton.new()
 	_job_option.focus_mode = Control.FOCUS_NONE
 	for prof in [VillagerData.Profession.IDLE, VillagerData.Profession.WOODCUTTER, VillagerData.Profession.GATHERER,
-			VillagerData.Profession.BUILDER, VillagerData.Profession.STONECUTTER]:
+			VillagerData.Profession.BUILDER, VillagerData.Profession.STONECUTTER, VillagerData.Profession.FARMER,
+			VillagerData.Profession.HUNTER]:
 		_job_option.add_item(VillagerData.profession_text(prof), prof)
 	_job_option.item_selected.connect(_on_job_selected)
 	_job_row.add_child(_job_option)
@@ -244,46 +297,200 @@ func _build_info_window() -> void:
 	box.add_child(_family)
 
 
+## Bino (yoki qurilish maydoni) oynasi: ma'lumot va "Buzish" tugmasi.
+func _build_building_window() -> void:
+	_bld_panel = PanelContainer.new()
+	_bld_panel.add_theme_stylebox_override("panel", _style())
+	_bld_panel.custom_minimum_size = Vector2(300, 0)
+	_bld_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_bld_panel.offset_left = 12
+	_bld_panel.offset_right = 12
+	_bld_panel.offset_top = -12
+	_bld_panel.offset_bottom = -12
+	_bld_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_bld_panel.visible = false
+	add_child(_bld_panel)
+
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	_bld_panel.add_child(box)
+	var head := HBoxContainer.new()
+	box.add_child(head)
+	_bld_title = _label("", 20)
+	_bld_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(_bld_title)
+	var close := Button.new()
+	close.text = "X"
+	close.focus_mode = Control.FOCUS_NONE
+	close.pressed.connect(func() -> void: colony.select_building(null))
+	head.add_child(close)
+
+	_bld_info = _label("", 15)
+	_bld_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_bld_info.custom_minimum_size = Vector2(276, 0)
+	box.add_child(_bld_info)
+
+	_bld_button = Button.new()
+	_bld_button.focus_mode = Control.FOCUS_NONE
+	_bld_button.add_theme_color_override("font_color", Color(1.0, 0.7, 0.65))
+	_bld_button.pressed.connect(_on_demolish_pressed)
+	box.add_child(_bld_button)
+
+
+## Kasblar oynasi (K): har kasb yonida soni va +/- tugmalari.
+func _build_prof_window() -> void:
+	_prof_panel = PanelContainer.new()
+	_prof_panel.add_theme_stylebox_override("panel", _style())
+	_prof_panel.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	_prof_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_prof_panel.offset_right = -12
+	_prof_panel.offset_left = -12
+	_prof_panel.visible = false
+	add_child(_prof_panel)
+
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	_prof_panel.add_child(col)
+	var head := HBoxContainer.new()
+	col.add_child(head)
+	var t := _label("Kasblar", 20)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(t)
+	var close := Button.new()
+	close.text = "X"
+	close.focus_mode = Control.FOCUS_NONE
+	close.pressed.connect(_toggle_prof_window)
+	head.add_child(close)
+
+	for prof in Colony.MANAGED_PROFESSIONS:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		col.add_child(row)
+		var name_l := _label(VillagerData.profession_text(prof), 16)
+		name_l.custom_minimum_size = Vector2(110, 0)
+		row.add_child(name_l)
+		var minus := Button.new()
+		minus.text = "-"
+		minus.focus_mode = Control.FOCUS_NONE
+		minus.custom_minimum_size = Vector2(32, 0)
+		minus.pressed.connect(_on_prof_adjust.bind(prof, -1))
+		row.add_child(minus)
+		var cnt := _label("0", 16)
+		cnt.custom_minimum_size = Vector2(28, 0)
+		cnt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		row.add_child(cnt)
+		var plus := Button.new()
+		plus.text = "+"
+		plus.focus_mode = Control.FOCUS_NONE
+		plus.custom_minimum_size = Vector2(32, 0)
+		plus.pressed.connect(_on_prof_adjust.bind(prof, 1))
+		row.add_child(plus)
+		_prof_counts[prof] = cnt
+		_prof_plus[prof] = plus
+		_prof_minus[prof] = minus
+	col.add_child(HSeparator.new())
+	_prof_idle = _label("", 15)
+	col.add_child(_prof_idle)
+
+
+func _toggle_prof_window() -> void:
+	_prof_panel.visible = not _prof_panel.visible
+	_refresh_prof()
+
+
+func _on_prof_adjust(prof: int, delta: int) -> void:
+	colony.adjust_profession(prof, delta)
+	_refresh_prof()
+
+
+func _refresh_prof() -> void:
+	if colony == null:
+		return
+	var counts := colony.profession_counts()
+	var idle: int = counts[VillagerData.Profession.IDLE]
+	for prof in Colony.MANAGED_PROFESSIONS:
+		var n: int = counts[prof]
+		(_prof_counts[prof] as Label).text = str(n)
+		(_prof_plus[prof] as Button).disabled = idle <= 0
+		(_prof_minus[prof] as Button).disabled = n <= 0
+	var kids := 0
+	for v in colony.villagers:
+		if v.data.is_child():
+			kids += 1
+	_prof_idle.text = "Bekor (bo'sh): %d    Bolalar: %d" % [idle, kids]
+
+
 # ------------------------------------------------------------
 # Yangilash
 # ------------------------------------------------------------
 func _refresh_top() -> void:
-	_pop.text = "Aholi: %d" % colony.people.size()
+	_pop.text = "Aholi: %d" % colony.alive_count()
 	_wood.text = "O'tin: %d" % colony.wood
 	_stone.text = "Tosh: %d" % colony.stone
 	_food.text = "Ovqat: %d" % colony.food
-	var clock := colony.clock
-	_day.text = "Kun %d  %s" % [clock.day, clock.time_text()]
-	var active := 0 if clock.paused else clock.speed
+	_update_clock_labels()
+	var active := 0 if colony.clock.paused else colony.clock.speed
 	for i in range(_speed_buttons.size()):
 		_speed_buttons[i].set_pressed_no_signal(i == active)
 	# yetmaydigan narxlar qizil
 	for kind in _build_buttons:
-		var def: Dictionary = GameConfig.BUILD_DEFS[kind]
-		var enough: bool = colony.wood >= int(def["wood"]) and colony.stone >= int(def["stone"])
+		var enough := true
+		if kind == BuildController.FIELD_KIND:
+			enough = colony.wood >= GameConfig.FIELD_COST_WOOD
+		else:
+			var def: Dictionary = GameConfig.BUILD_DEFS[kind]
+			enough = colony.wood >= int(def["wood"]) and colony.stone >= int(def["stone"])
 		(_build_buttons[kind] as Button).add_theme_color_override("font_color", Color(0.9, 0.87, 0.8) if enough else Color(0.95, 0.55, 0.5))
 
 
+func _update_clock_labels() -> void:
+	var clock := colony.clock
+	_season.text = "%s, %d-yil (%d/%d)" % [clock.season_name(), clock.year, clock.season_day + 1, GameConfig.SEASON_DAYS]
+	_day.text = "Kun %d  %s" % [clock.day, clock.time_text()]
+
+
 func _show_message(text: String) -> void:
-	_msg_label.text = text
-	_msg_panel.visible = true
-	_msg_timer = 8.0
+	_messages.append({"text": text, "t": 9.0})
+	while _messages.size() > 4:
+		_messages.pop_front()
+	_render_messages()
+
+
+func _render_messages() -> void:
+	var lines: Array[String] = []
+	for m in _messages:
+		lines.append(m["text"])
+	_msg_label.text = "\n".join(lines)
+	_msg_panel.visible = not lines.is_empty()
 
 
 func _process(delta: float) -> void:
 	if colony == null:
 		return
-	_day.text = "Kun %d  %s" % [colony.clock.day, colony.clock.time_text()]
+	_update_clock_labels()
 
 	_warn_label.text = colony.build_warning
 	_warn_panel.visible = colony.build_warning != ""
-	if _msg_timer > 0.0:
-		_msg_timer -= delta
-		if _msg_timer <= 0.0:
-			_msg_panel.visible = false
+	_forecast_label.text = colony.forecast_warning
+	_forecast_panel.visible = colony.forecast_warning != ""
+
+	if not _messages.is_empty():
+		var changed := false
+		for m in _messages.duplicate():
+			m["t"] = float(m["t"]) - delta
+			if float(m["t"]) <= 0.0:
+				_messages.erase(m)
+				changed = true
+		if changed:
+			_render_messages()
 
 	if builder.is_active():
-		if builder.status == "":
+		if builder.is_field_mode():
+			if builder.status == "":
+				_build_status.text = "Chap tugmani bosib torting: dala chizish  |  O'ng tugma / Esc: bekor"
+			else:
+				_build_status.text = "Bu yerga dala qo'yib bo'lmaydi: %s" % builder.status
+		elif builder.status == "":
 			_build_status.text = "Chap tugma: qo'yish  |  R: burish  |  O'ng tugma / Esc: bekor"
 		else:
 			_build_status.text = "Bu yerga qurib bo'lmaydi: %s" % builder.status
@@ -296,6 +503,16 @@ func _process(delta: float) -> void:
 		if _refresh_t <= 0.0:
 			_refresh_t = 0.2
 			_refresh_info()
+	if _bld_panel.visible:
+		_bld_refresh -= delta
+		if _bld_refresh <= 0.0:
+			_bld_refresh = 0.3
+			_refresh_building()
+	if _prof_panel.visible:
+		_prof_refresh -= delta
+		if _prof_refresh <= 0.0:
+			_prof_refresh = 0.5
+			_refresh_prof()
 
 
 func _on_speed_pressed(i: int) -> void:
@@ -314,11 +531,18 @@ func _on_selection_changed(v: Villager) -> void:
 
 func _refresh_info() -> void:
 	var v := colony.selected
-	if v == null:
+	if v == null or not is_instance_valid(v):
+		_info.visible = false
 		return
 	var d := v.data
 	_title.text = d.given_name
 	_details.text = "Yosh: %d    Jins: %s\nUy: %s" % [d.age, d.gender_text(), colony.home_text(d)]
+	var vit := "To'qlik: %d%%    Issiqlik: %d%%" % [int(d.satiety), int(d.warmth)]
+	if d.sick:
+		vit += "\nKasal (sovuqdan)"
+	if d.satiety <= 0.0:
+		vit += "\nOch! (%.1f kun)" % d.starving_days
+	_vitals.text = vit
 	_state.text = "Holat: %s" % v.describe_state()
 	_family.text = colony.describe_family(d)
 	var is_child := d.is_child()
@@ -333,11 +557,75 @@ func _on_job_selected(index: int) -> void:
 		colony.set_profession(colony.selected, _job_option.get_item_id(index))
 
 
+# --- bino oynasi ---
+func _on_building_selection_changed(target: Node) -> void:
+	_bld_panel.visible = target != null
+	if target != null:
+		_refresh_building()
+
+
+func _refresh_building() -> void:
+	var t := colony.selected_building
+	if t == null or not is_instance_valid(t):
+		_bld_panel.visible = false
+		return
+	if t is ConstructionSite:
+		var s: ConstructionSite = t
+		var def: Dictionary = GameConfig.BUILD_DEFS[s.kind]
+		_bld_title.text = "Qurilish: %s" % def["name"]
+		_bld_info.text = "Tayyorlik: %d%%\nO'tin: %d/%d    Tosh: %d/%d" % [int(s.progress * 100.0),
+			int(s.delivered["wood"]), int(s.cost["wood"]), int(s.delivered["stone"]), int(s.cost["stone"])]
+		_bld_button.text = "Qurilishni bekor qilish (yetkazilgan material qaytadi)"
+		return
+	var b: Building = t
+	var kind := colony.building_kind_of(b)
+	var idx := colony.building_list.find(b)
+	_bld_title.text = b.building_name
+	var lines: Array[String] = []
+	if colony.is_house(idx):
+		var res := colony.residents_text(idx)
+		lines.append("Yashovchilar: %s" % (res if res != "" else "yo'q"))
+		lines.append("Isitilmoqda: %s" % ("ha" if colony.survival.is_heated(idx) else "yo'q"))
+	elif b is Barn:
+		lines.append("Ombor (resurslar umumiy)")
+	var r := colony.refund_for(kind)
+	lines.append("Buzilsa qaytadi: %d o'tin, %d tosh" % [r["wood"], r["stone"]])
+	_bld_info.text = "\n".join(lines)
+	_bld_button.text = "Buzish"
+
+
+func _on_demolish_pressed() -> void:
+	var t := colony.selected_building
+	if t == null or not is_instance_valid(t):
+		return
+	if t is ConstructionSite:
+		colony.demolish_site(t)
+		return
+	var err := colony.demolish_building(t)
+	if err != "":
+		_show_message("Buzib bo'lmaydi: %s" % err)
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if colony == null or colony.build_mode:
+	if colony == null:
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_K:
+		_toggle_prof_window()
+		return
+	if colony.build_mode:
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var cam := get_viewport().get_camera_3d()
 		if cam == null:
 			return
-		colony.select(colony.pick_villager(cam, event.position))
+		var v := colony.pick_villager(cam, event.position)
+		if v != null:
+			colony.select(v)
+			return
+		colony.select(null)
+		var hit: Variant = builder.ground_point(cam, event.position)
+		if hit == null:
+			colony.select_building(null)
+		else:
+			var p: Vector3 = hit
+			colony.select_building(colony.pick_building_at(Vector2(p.x, p.z)))

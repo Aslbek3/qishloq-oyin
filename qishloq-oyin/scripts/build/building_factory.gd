@@ -12,9 +12,12 @@ static func create(kind: String, seed_value: int) -> Building:
 			b = WoodenHut.new()
 		"stone":
 			b = StoneHouse.new()
+		"hunter":
+			b = HunterLodge.new()
 		_:
 			b = Barn.new()
 	b.building_seed = seed_value
+	b.set_meta("kind", kind)       # bino turi kaliti (buzish, isitish va h.k. uchun)
 	return b
 
 
