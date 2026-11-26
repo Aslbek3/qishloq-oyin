@@ -34,6 +34,7 @@ func _ready() -> void:
 	_place_buildings()
 	_build_roads()
 	_build_nature()
+	_build_season_visuals()
 	_setup_camera()
 	_start_colony()
 
@@ -261,3 +262,11 @@ func _start_colony() -> void:
 	smoke.name = "HouseSmoke"
 	add_child(smoke)
 	smoke.setup(colony)
+
+
+## Fasl vizuali (5-bosqich A): yer, daraxt, tom qori, qor yog'ishi faslga qarab o'zgaradi.
+func _build_season_visuals() -> void:
+	var sv := SeasonVisuals.new()
+	sv.name = "SeasonVisuals"
+	add_child(sv)
+	sv.setup(clock, terrain, nature, self)

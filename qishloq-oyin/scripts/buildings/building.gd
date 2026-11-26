@@ -13,6 +13,11 @@ var glass_materials: Array = []          # deraza oynalari (kechasi yorug'lik uc
 var chimney_top: Vector3 = Vector3.INF   # mo'ri tepasi (lokal koordinata); INF = mo'ri yo'q (tutun uchun)
 var _tint: float = 1.0
 
+## Hozirgi qor miqdori (0..1): SeasonVisuals yangilaydi; keyin qurilgan binolar ham shuni oladi.
+static var season_snow: float = 0.0
+const SNOW_GROUP := "roof_snow"
+static var _snow_mat: StandardMaterial3D
+
 
 func _ready() -> void:
 	rng.seed = building_seed
@@ -119,11 +124,40 @@ func add_gabled_roof(w: float, d: float, rise: float, base_y: float, overhang: f
 			var g := add_prism(Vector3(rd, rise, 0.06), Vector3(sgn * (rw * 0.5 + 0.03), cy, 0), gable_mat)
 			g.rotation.y = PI * 0.5
 		add_box(Vector3(rw + 0.1, 0.14, 0.22), Vector3(0, base_y + rise + 0.02, 0), ridge_mat)
+		add_snow_prism(Vector3(rd, rise, rw), Vector3(0, cy, 0), PI * 0.5)
 	else:
 		add_prism(Vector3(rw, rise, rd), Vector3(0, cy, 0), roof_mat)
 		for sgn in [-1.0, 1.0]:
 			add_prism(Vector3(rw, rise, 0.06), Vector3(0, cy, sgn * (rd * 0.5 + 0.03)), gable_mat)
 		add_box(Vector3(0.22, 0.14, rd + 0.1), Vector3(0, base_y + rise + 0.02, 0), ridge_mat)
+		add_snow_prism(Vector3(rw, rise, rd), Vector3(0, cy, 0))
+
+
+## Tom qori: tom prizmasidan sal kattaroq oq prizma. `visible`ga tayanmaydi (qurilish maydoni uni
+## boshqaradi), balki scale bilan yashiriladi; guruh orqali SeasonVisuals yangilaydi.
+func add_snow_prism(size: Vector3, pos: Vector3, rot_y: float = 0.0) -> MeshInstance3D:
+	if _snow_mat == null:
+		_snow_mat = StandardMaterial3D.new()
+		_snow_mat.albedo_color = GameConfig.SNOW_COLOR
+		_snow_mat.roughness = 0.9
+	var t: float = GameConfig.SNOW_ROOF_THICKNESS
+	var mi := add_prism(size + Vector3(t * 0.6, 0.0, t * 0.6), pos + Vector3(0, t, 0), _snow_mat)
+	mi.rotation.y = rot_y
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.set_meta("snow_base_y", mi.position.y)
+	mi.add_to_group(SNOW_GROUP)
+	Building.apply_snow(mi, season_snow)
+	return mi
+
+
+## Bitta tom qori tugunini qor miqdoriga moslaydi (scale bilan: 0 = yo'q).
+static func apply_snow(mi: Node3D, snow: float) -> void:
+	if snow < GameConfig.SNOW_ROOF_MIN:
+		mi.scale = Vector3.ZERO
+		return
+	mi.scale = Vector3.ONE
+	var by: float = mi.get_meta("snow_base_y", mi.position.y)
+	mi.position.y = by - GameConfig.SNOW_ROOF_THICKNESS * 0.7 * (1.0 - smoothstep(GameConfig.SNOW_ROOF_MIN, 1.0, snow))
 
 
 ## Eshik. pos — eshik pastki markazi (devor yuzasida), rot_y — qaysi tomonga qaraydi.
