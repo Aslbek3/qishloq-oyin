@@ -10,6 +10,7 @@ var footprint: Vector2 = Vector2(4, 4)   # (kenglik X, chuqurlik Z)
 var door_clearance: float = 1.5          # eshik oldidagi bo'sh joy (yo'l shu yerda tugaydi)
 var rng := RandomNumberGenerator.new()
 var glass_materials: Array = []          # deraza oynalari (kechasi yorug'lik uchun, VillageLighting ishlatadi)
+var chimney_top: Vector3 = Vector3.INF   # mo'ri tepasi (lokal koordinata); INF = mo'ri yo'q (tutun uchun)
 var _tint: float = 1.0
 
 

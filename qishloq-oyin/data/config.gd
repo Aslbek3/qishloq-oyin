@@ -287,3 +287,30 @@ const WINDOW_GLOW_ENERGY := 2.4
 const WINDOW_FADE_SPEED := 1.5        # yonish/o'chish tezligi (1/sekund)
 
 const GLOW_INTENSITY := 0.5           # yorqin nuqtalar (olov, deraza) atrofidagi yarqirash
+
+# ============================================================
+# 5-BOSQICH: FASLLAR (umumiy taqvim)
+# ============================================================
+const SEASON_DAYS := 6                # har bir fasl necha o'yin kuni (1 yil = 4 fasl)
+const SEASON_NAMES := ["Bahor", "Yoz", "Kuz", "Qish"]
+const START_SEASON := 0               # boshlang'ich fasl (0 = bahor)
+
+# ============================================================
+# 5-BOSQICH A: FASLLAR VIZUALI (yer, daraxt, osmon, qor) — SeasonVisuals shu blokni ishlatadi
+# ============================================================
+# (bu blok faqat fasl ko'rinishi uchun)
+
+
+
+
+# ------------------------------------------------------------------
+# (bloklar orasidagi bo'sh joy: ikki tomon bir-biriga xalaqit bermasligi uchun)
+# ------------------------------------------------------------------
+
+
+
+
+# ============================================================
+# 5-BOSQICH B: OMON QOLISH (ovqat, sovuq, isitish, dala, ovchi, buzish)
+# ============================================================
+# (bu blok o'yin mexanikasi uchun)
