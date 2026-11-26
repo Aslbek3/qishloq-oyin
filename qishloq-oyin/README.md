@@ -4,6 +4,7 @@ Godot 4 (GDScript).
 - **1-bosqich (vizual):** qishloq, 3 xil uy, o'rmon, yorug'lik, strategiya kamerasi.
 - **2-bosqich (odamlar va ish):** 5 oila (18 kishi), kasblar, kun-tun sikli, resurslar, interfeys.
 - **3-bosqich (qurilish):** bino qurish rejimi, Quruvchi va Toshkesar kasblari, tosh resursi, navigatsiyani fonda yangilash, yangi uyga yangi oila.
+- **4-bosqich (yorug'lik):** kun jadvali (tong, kun, shom, tun), oy, mash'alalar, deraza nuri, odam fonuslari.
 Tashqi asset ishlatilmagan: hamma narsa kod orqali primitiv shakllardan (Box, Prism, Cylinder, Sphere, Torus) yasalgan.
 
 ## Ochish va ishga tushirish
@@ -68,6 +69,9 @@ qishloq-oyin/
     ├── atmosphere.gd        ← osmon, tuman, ambient, quyosh sozlamalari
     ├── camera_rig.gd        ← strategiya kamerasi
     ├── navigation_builder.gd ← navigatsiya: boshida sinxron, keyin FONDA qayta yasaladi
+    ├── lighting/
+    │   ├── torch.gd              ← mash'ala / qo'l fonusi (OmniLight3D, soyasiz, miltillaydi)
+    │   └── village_lighting.gd   ← mash'alalar, deraza nuri, fonuslar; yonish/o'chish jadvali
     ├── build/
     │   ├── building_factory.gd   ← bino turi bo'yicha bino yaratadi, o'lchamlarini beradi
     │   ├── construction_site.gd  ← qurilish maydoni: poydevor + karkas, foiz bilan o'sadi
@@ -118,6 +122,31 @@ qishloq-oyin/
 **Navigatsiya:** daraxt kesilganda, tosh tugaganda, bino qo'yilganda yoki qurilish bekor qilinganda navigatsiya mesh'i FONDA qayta yasaladi (`NAV_REBAKE_DELAY` soniya kutib, bir nechta o'zgarish birlashadi, o'yin qotmaydi). Tugagach yurayotgan odamlar yo'lini yangidan topadi; kesilgan daraxt o'rnida to'siq qolmaydi.
 
 **Cheklovlar:** tayyor binoni buzish hali yo'q (faqat tugallanmagan qurilishni `Colony.demolish_site()` bilan bekor qilish mumkin, interfeysda tugma yo'q). Daraxt ustiga qurib bo'lmaydi ("joyni tozalash" keyingi bosqichda).
+
+## Kun-tun va yorug'lik (4-bosqich)
+
+| Vaqt | Nima bo'ladi |
+|---|---|
+| 05:00-07:00 tong | osmon asta yorishadi, iliq pushti-to'q sariq rang |
+| 07:00-18:00 kun | oddiy kunduzgi yorug'lik |
+| 18:00-20:30 shom | quyosh botadi: to'q sariq -> ko'kimtir, keskin qorong'ilashmaydi |
+| 20:30-00:00 tun boshi | qorong'i, lekin binolar va yo'llar xira ko'rinadi (ambient + mash'alalar) |
+| 00:00-05:00 oy | oy ko'tariladi: sovuq ko'kimtir-kumush yorug'lik, yumshoq soya |
+
+- **Silliq o'tish:** `GameConfig.LIGHT_KEYS` — kalit soatlar jadvali (rang va kuch); orasi chiziqli interpolatsiya qilinadi (`atmosphere.gd`). Ekran hech qachon to'liq qora bo'lmaydi.
+- **Mash'alalar:** har bir tayyor uy va ombor eshigi yonida bittadan, quduq atrofida `WELL_TORCH_COUNT` ta. Shomda (`TORCH_ON_HOUR`, 18:30) asta yonadi, tongda (`TORCH_OFF_HOUR`, 06:00) asta o'chadi, biroz miltillaydi. Yangi qurilgan binoga avtomatik qo'shiladi.
+- **Derazalar:** kechasi uyda odam bo'lsa iliq sariq nur chiqaradi (emissive), uy bo'sh bo'lsa qorong'i.
+- **Fonuslar:** kechasi ko'chada yurgan odam qo'lida kichik fonus bo'ladi.
+- **Tezlik:** mash'ala va fonuslarda soya yo'q (faqat quyosh va oyda). `OmniLight3D` larda distance fade: kamera `TORCH_FADE_BEGIN` dan uzoqlashsa so'nadi. 13 mash'ala + 18 fonus bilan 3x tezlikda FPS 60 turdi.
+
+**O'zingiz sozlaydigan asosiy qiymatlar** (`data/config.gd`):
+- `AMBIENT_NIGHT_ENERGY`, `AMBIENT_NIGHT_COLOR` — tungi umumiy yorug'lik (alohida)
+- `MOON_ENERGY`, `MOON_COLOR` — oy yorug'ligi (alohida); oy soatlari `MOON_RISE_HOUR` ... `MOON_SET_HOUR`
+- `LIGHT_KEYS` va `DAWN_*`, `DUSK_*`, `BLUE_*` ranglari — tong/shom/tun jadvali
+- `TORCH_COLOR`, `TORCH_ENERGY`, `TORCH_RADIUS`, `TORCH_FLICKER`, `TORCH_*_HOUR`
+- `LANTERN_*` (fonus), `WINDOW_GLOW_*` (deraza), `GLOW_INTENSITY` (yarqirash)
+
+Eslatma: o'yin mexanikasi (odamlar uyga qaytishi) eski `NIGHT_START`/`NIGHT_END` bo'yicha ishlaydi, yorug'lik jadvalidan alohida.
 
 ## Keyingi bosqichlar uchun tayyor joylar
 

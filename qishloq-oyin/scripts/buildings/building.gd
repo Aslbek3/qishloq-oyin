@@ -9,6 +9,7 @@ var building_name: String = "Bino"
 var footprint: Vector2 = Vector2(4, 4)   # (kenglik X, chuqurlik Z)
 var door_clearance: float = 1.5          # eshik oldidagi bo'sh joy (yo'l shu yerda tugaydi)
 var rng := RandomNumberGenerator.new()
+var glass_materials: Array = []          # deraza oynalari (kechasi yorug'lik uchun, VillageLighting ishlatadi)
 var _tint: float = 1.0
 
 
@@ -30,6 +31,11 @@ func get_door_position() -> Vector3:
 
 func get_radius() -> float:
 	return footprint.length() * 0.5
+
+
+## Mash'ala o'rni (binoning lokal koordinatasida): eshik yonida.
+func get_torch_offset() -> Vector3:
+	return Vector3(footprint.x * 0.5 - 0.2, 0.0, footprint.y * 0.5 + 0.7)
 
 
 ## Navigatsiya to'siqi (dunyo XZ koordinatasida). Old tomoni eshik oldigacha cho'ziladi.
@@ -136,6 +142,8 @@ func add_window(pos: Vector3, rot_y: float, size: Vector2, frame_mat: Material, 
 	pivot.position = pos
 	pivot.rotation.y = rot_y
 	add_child(pivot)
+	if not glass_materials.has(glass_mat):
+		glass_materials.append(glass_mat)
 	add_box(Vector3(size.x + 0.16, size.y + 0.16, 0.1), Vector3.ZERO, frame_mat, pivot)
 	add_box(Vector3(size.x, size.y, 0.14), Vector3.ZERO, glass_mat, pivot)
 	add_box(Vector3(0.05, size.y, 0.16), Vector3.ZERO, frame_mat, pivot)

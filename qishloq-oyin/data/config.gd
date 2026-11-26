@@ -164,11 +164,14 @@ const SELECTION_COLOR := Color("e8c14a")
 # Kechasi osmon/yorug'lik
 const DAWN_SUN_COLOR := Color("ff9d5c")
 const AMBIENT_DAY_COLOR := Color("98a8b2")
-const AMBIENT_NIGHT_COLOR := Color("2c3b58")
-const AMBIENT_NIGHT_ENERGY := 0.6
-const NIGHT_SKY_TOP_COLOR := Color("0a111e")
-const NIGHT_SKY_HORIZON_COLOR := Color("1c2733")
-const NIGHT_FOG_COLOR := Color("121a25")
+# --- TUNGI YORUG'LIK: ENG KERAKLI SOZLAMALAR (o'zingiz sozlang) ---
+const AMBIENT_NIGHT_COLOR := Color("4c6592")   # tungi umumiy yorug'lik rangi
+const AMBIENT_NIGHT_ENERGY := 1.35             # tungi ambient KUCHI (kattaroq = yorqinroq tun)
+const MOON_ENERGY := 0.4                       # oy yorug'ligi KUCHI (0 = oy o'chiq)
+const MOON_COLOR := Color("a8bcec")            # sovuq ko'kimtir-kumush
+const NIGHT_SKY_TOP_COLOR := Color("101a30")
+const NIGHT_SKY_HORIZON_COLOR := Color("27354a")
+const NIGHT_FOG_COLOR := Color("17202e")
 
 # ============================================================
 # 3-BOSQICH: QURILISH, TOSH, YANGI OILALAR
@@ -208,3 +211,79 @@ const GHOST_OK_COLOR := Color(0.25, 0.85, 0.3, 0.5)
 const GHOST_BAD_COLOR := Color(0.9, 0.2, 0.2, 0.5)
 const SITE_FOUNDATION_COLOR := Color("6a6558")
 const SITE_FRAME_COLOR := Color("8a6a46")
+
+# ============================================================
+# 4-BOSQICH: KUN JADVALI, OY, MASH'ALALAR, FONUSLAR, DERAZALAR
+# (hamma soatlar 0..24 formatida, masalan 18.5 = 18:30)
+# ============================================================
+# --- Kun jadvali: yorug'lik kalit nuqtalari (oralig'i silliq interpolatsiya qilinadi) ---
+# 05-07 tong | 07-18 kun | 18-20:30 shom | 20:30-24 tun boshi | 00-05 oy
+const DAWN_PRE_SKY_TOP := Color("1a2540")
+const DAWN_PRE_SKY_HORIZON := Color("58546b")
+const DAWN_PRE_FOG := Color("2c3446")
+const DAWN_PRE_AMBIENT := Color("4a5a80")
+const DAWN_SKY_TOP := Color("55698c")
+const DAWN_SKY_HORIZON := Color("dca283")          # pushti-to'q sariq
+const DAWN_FOG := Color("b99d90")
+const DAWN_AMBIENT := Color("9c8f95")
+const DUSK_SKY_TOP := Color("4f6285")
+const DUSK_SKY_HORIZON := Color("d9965f")          # to'q sariq
+const DUSK_FOG := Color("b29480")
+const DUSK_AMBIENT := Color("9a8d8e")
+const BLUE_SKY_TOP := Color("2c3b5e")
+const BLUE_SKY_HORIZON := Color("7e6a7c")          # ko'kimtir
+const BLUE_FOG := Color("4f5468")
+const BLUE_AMBIENT := Color("566588")
+const BLUE_SUN_COLOR := Color("e8703c")
+
+# hour, sun (0..1: SUN_ENERGY ko'paytiruvchisi), sun_c, sky_top, sky_hor, fog, amb_c, amb_e
+const LIGHT_KEYS := [
+	{"hour": 0.0, "sun": 0.0, "sun_c": DAWN_SUN_COLOR, "sky_top": NIGHT_SKY_TOP_COLOR, "sky_hor": NIGHT_SKY_HORIZON_COLOR, "fog": NIGHT_FOG_COLOR, "amb_c": AMBIENT_NIGHT_COLOR, "amb_e": AMBIENT_NIGHT_ENERGY},
+	{"hour": 4.5, "sun": 0.0, "sun_c": DAWN_SUN_COLOR, "sky_top": NIGHT_SKY_TOP_COLOR, "sky_hor": NIGHT_SKY_HORIZON_COLOR, "fog": NIGHT_FOG_COLOR, "amb_c": AMBIENT_NIGHT_COLOR, "amb_e": AMBIENT_NIGHT_ENERGY},
+	{"hour": 5.2, "sun": 0.0, "sun_c": DAWN_SUN_COLOR, "sky_top": DAWN_PRE_SKY_TOP, "sky_hor": DAWN_PRE_SKY_HORIZON, "fog": DAWN_PRE_FOG, "amb_c": DAWN_PRE_AMBIENT, "amb_e": 0.8},
+	{"hour": 6.0, "sun": 0.3, "sun_c": DAWN_SUN_COLOR, "sky_top": DAWN_SKY_TOP, "sky_hor": DAWN_SKY_HORIZON, "fog": DAWN_FOG, "amb_c": DAWN_AMBIENT, "amb_e": 0.85},
+	{"hour": 7.0, "sun": 1.0, "sun_c": SUN_COLOR, "sky_top": SKY_TOP_COLOR, "sky_hor": SKY_HORIZON_COLOR, "fog": FOG_COLOR, "amb_c": AMBIENT_DAY_COLOR, "amb_e": AMBIENT_ENERGY},
+	{"hour": 18.0, "sun": 1.0, "sun_c": SUN_COLOR, "sky_top": SKY_TOP_COLOR, "sky_hor": SKY_HORIZON_COLOR, "fog": FOG_COLOR, "amb_c": AMBIENT_DAY_COLOR, "amb_e": AMBIENT_ENERGY},
+	{"hour": 19.0, "sun": 0.55, "sun_c": DAWN_SUN_COLOR, "sky_top": DUSK_SKY_TOP, "sky_hor": DUSK_SKY_HORIZON, "fog": DUSK_FOG, "amb_c": DUSK_AMBIENT, "amb_e": 0.85},
+	{"hour": 19.8, "sun": 0.12, "sun_c": BLUE_SUN_COLOR, "sky_top": BLUE_SKY_TOP, "sky_hor": BLUE_SKY_HORIZON, "fog": BLUE_FOG, "amb_c": BLUE_AMBIENT, "amb_e": 0.85},
+	{"hour": 20.1, "sun": 0.0, "sun_c": BLUE_SUN_COLOR, "sky_top": BLUE_SKY_TOP, "sky_hor": BLUE_SKY_HORIZON, "fog": BLUE_FOG, "amb_c": BLUE_AMBIENT, "amb_e": 0.85},
+	{"hour": 20.5, "sun": 0.0, "sun_c": BLUE_SUN_COLOR, "sky_top": NIGHT_SKY_TOP_COLOR, "sky_hor": NIGHT_SKY_HORIZON_COLOR, "fog": NIGHT_FOG_COLOR, "amb_c": AMBIENT_NIGHT_COLOR, "amb_e": AMBIENT_NIGHT_ENERGY},
+	{"hour": 24.0, "sun": 0.0, "sun_c": DAWN_SUN_COLOR, "sky_top": NIGHT_SKY_TOP_COLOR, "sky_hor": NIGHT_SKY_HORIZON_COLOR, "fog": NIGHT_FOG_COLOR, "amb_c": AMBIENT_NIGHT_COLOR, "amb_e": AMBIENT_NIGHT_ENERGY},
+]
+const SUNRISE_HOUR := 5.5             # quyosh ufqdan chiqadi (faqat yo'nalish uchun)
+const SUNSET_HOUR := 20.0             # quyosh ufqqa botadi
+
+# --- Oy (00:00-05:00 da ko'tariladi) ---
+const MOON_RISE_HOUR := 23.0          # oy ko'tarila boshlaydi
+const MOON_FULL_FROM_HOUR := 1.0      # to'liq kuchga kiradi
+const MOON_FULL_UNTIL_HOUR := 4.5     # susaya boshlaydi
+const MOON_SET_HOUR := 6.0            # butunlay o'chadi
+const MOON_MAX_ELEVATION := 55.0
+const MOON_YAW_DEG := 130.0
+const MOON_SHADOW_BLUR := 2.5
+
+# --- Mash'alalar ---
+const TORCH_ON_HOUR := 18.5           # shomda yonadi (asta-sekin)
+const TORCH_OFF_HOUR := 6.0           # tongda o'chadi (asta-sekin)
+const TORCH_FADE_HOURS := 1.0         # yonish/o'chish davomiyligi (soat)
+const TORCH_COLOR := Color("ff9340")  # iliq to'q sariq
+const TORCH_ENERGY := 2.6             # yorug'lik kuchi
+const TORCH_RADIUS := 6.5             # yorug'lik radiusi (metr)
+const TORCH_FLICKER := 0.22           # miltillash kuchi (0 = miltillamaydi)
+const TORCH_FADE_BEGIN := 90.0        # kameradan shu masofadan keyin so'na boshlaydi
+const TORCH_FADE_LENGTH := 30.0       # va shuncha masofada butunlay o'chadi
+const WELL_TORCH_COUNT := 3           # quduq atrofida (2..4)
+const WELL_TORCH_RADIUS := 2.3
+
+# --- Odam fonusi (kechasi ko'chada yurganda) ---
+const LANTERN_ENERGY := 0.9
+const LANTERN_RADIUS := 3.5
+const LANTERN_FADE_BEGIN := 60.0
+const LANTERN_FADE_LENGTH := 20.0
+
+# --- Derazalar (uyda odam bo'lsa kechasi yonadi) ---
+const WINDOW_GLOW_COLOR := Color("ffb45a")
+const WINDOW_GLOW_ENERGY := 2.4
+const WINDOW_FADE_SPEED := 1.5        # yonish/o'chish tezligi (1/sekund)
+
+const GLOW_INTENSITY := 0.5           # yorqin nuqtalar (olov, deraza) atrofidagi yarqirash

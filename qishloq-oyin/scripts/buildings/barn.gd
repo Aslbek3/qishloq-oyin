@@ -9,6 +9,11 @@ func _init() -> void:
 	door_clearance = 2.0
 
 
+## Mash'ala darvoza yonida (yashik va pichandan ichkarida).
+func get_torch_offset() -> Vector3:
+	return Vector3(2.9, 0.0, GameConfig.BARN_SIZE.z * 0.5 + 0.9)
+
+
 func build() -> void:
 	var w := GameConfig.BARN_SIZE.x
 	var h := GameConfig.BARN_SIZE.y

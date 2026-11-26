@@ -1,11 +1,13 @@
 extends WorldEnvironment
-## Osmon, tuman, ambient yorug'lik va quyosh. 2-bosqichdan: kun-tun siklida dinamik o'zgaradi.
+## Osmon, tuman, ambient yorug'lik, quyosh va OY. Kun jadvali GameConfig.LIGHT_KEYS da:
+## kalit nuqtalar orasida hamma narsa (rang va kuch) silliq interpolatsiya qilinadi.
 
 var clock: GameClock          # village.gd o'rnatadi
 
 var _sky_mat: ProceduralSkyMaterial
 var _env: Environment
 var _sun: DirectionalLight3D
+var _moon: DirectionalLight3D
 
 
 func _ready() -> void:
@@ -26,39 +28,97 @@ func _ready() -> void:
 	_env.adjustment_enabled = true
 	_env.adjustment_saturation = GameConfig.SATURATION
 	_env.adjustment_contrast = GameConfig.CONTRAST
+	_env.glow_enabled = true                      # olov va deraza nuri atrofida yarqirash
+	_env.glow_intensity = GameConfig.GLOW_INTENSITY
+	_env.glow_hdr_threshold = 1.2
 	environment = _env
 
 	_sun = get_node_or_null("../Sun") as DirectionalLight3D
 	if _sun != null:
-		_sun.light_color = GameConfig.SUN_COLOR
 		_sun.shadow_enabled = true
 		_sun.shadow_blur = GameConfig.SUN_SHADOW_BLUR
 		_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 		_sun.directional_shadow_max_distance = 220.0
-	_apply_time(GameConfig.START_TIME)
+
+	_moon = DirectionalLight3D.new()
+	_moon.name = "Moon"
+	_moon.light_color = GameConfig.MOON_COLOR
+	_moon.shadow_blur = GameConfig.MOON_SHADOW_BLUR
+	_moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	_moon.directional_shadow_max_distance = 160.0
+	_moon.visible = false
+	add_child(_moon)
+
+	_apply_hour(GameConfig.START_TIME * 24.0)
 
 
 func _process(_delta: float) -> void:
 	if clock != null:
-		_apply_time(clock.time)
+		_apply_hour(clock.time * 24.0)
 
 
-func _apply_time(t: float) -> void:
-	var s := sin((t - 0.25) * TAU)                 # quyosh balandligi: -1..1
-	var day := smoothstep(-0.08, 0.35, s)          # 0 = tun, 1 = kunduz
+## Kalit nuqtalar orasida chiziqli interpolatsiya.
+func _sample(hour: float) -> Dictionary:
+	var keys: Array = GameConfig.LIGHT_KEYS
+	var a: Dictionary = keys[0]
+	var b: Dictionary = keys[keys.size() - 1]
+	for i in range(keys.size() - 1):
+		if hour >= float(keys[i]["hour"]) and hour <= float(keys[i + 1]["hour"]):
+			a = keys[i]
+			b = keys[i + 1]
+			break
+	var span := float(b["hour"]) - float(a["hour"])
+	var f := 0.0 if span <= 0.0 else clampf((hour - float(a["hour"])) / span, 0.0, 1.0)
+	return {
+		"sun": lerpf(float(a["sun"]), float(b["sun"]), f),
+		"sun_c": (a["sun_c"] as Color).lerp(b["sun_c"], f),
+		"sky_top": (a["sky_top"] as Color).lerp(b["sky_top"], f),
+		"sky_hor": (a["sky_hor"] as Color).lerp(b["sky_hor"], f),
+		"fog": (a["fog"] as Color).lerp(b["fog"], f),
+		"amb_c": (a["amb_c"] as Color).lerp(b["amb_c"], f),
+		"amb_e": lerpf(float(a["amb_e"]), float(b["amb_e"]), f),
+	}
 
-	_sky_mat.sky_top_color = GameConfig.NIGHT_SKY_TOP_COLOR.lerp(GameConfig.SKY_TOP_COLOR, day)
-	_sky_mat.sky_horizon_color = GameConfig.NIGHT_SKY_HORIZON_COLOR.lerp(GameConfig.SKY_HORIZON_COLOR, day)
-	_sky_mat.ground_horizon_color = _sky_mat.sky_horizon_color
-	_sky_mat.ground_bottom_color = GameConfig.NIGHT_FOG_COLOR.lerp(GameConfig.SKY_GROUND_COLOR, day)
-	_env.fog_light_color = GameConfig.NIGHT_FOG_COLOR.lerp(GameConfig.FOG_COLOR, day)
-	_env.ambient_light_color = GameConfig.AMBIENT_NIGHT_COLOR.lerp(GameConfig.AMBIENT_DAY_COLOR, day)
-	_env.ambient_light_energy = lerpf(GameConfig.AMBIENT_NIGHT_ENERGY, GameConfig.AMBIENT_ENERGY, day)
+
+## Oy kuchi 0..1: MOON_RISE_HOUR dan ko'tarilib, MOON_FULL_FROM..UNTIL to'liq, MOON_SET_HOUR gacha so'nadi.
+func _moon_factor(hour: float) -> float:
+	var h := hour if hour >= 12.0 else hour + 24.0
+	var rise := GameConfig.MOON_RISE_HOUR
+	var full_from := GameConfig.MOON_FULL_FROM_HOUR + 24.0
+	var full_until := GameConfig.MOON_FULL_UNTIL_HOUR + 24.0
+	var set_h := GameConfig.MOON_SET_HOUR + 24.0
+	return smoothstep(rise, full_from, h) * (1.0 - smoothstep(full_until, set_h, h))
+
+
+func _apply_hour(hour: float) -> void:
+	var k := _sample(hour)
+	_sky_mat.sky_top_color = k["sky_top"]
+	_sky_mat.sky_horizon_color = k["sky_hor"]
+	_sky_mat.ground_horizon_color = k["sky_hor"]
+	_sky_mat.ground_bottom_color = (k["fog"] as Color).darkened(0.25)
+	_env.fog_light_color = k["fog"]
+	_env.ambient_light_color = k["amb_c"]
+	_env.ambient_light_energy = k["amb_e"]
 
 	if _sun != null:
-		var elev := s * GameConfig.SUN_MAX_ELEVATION
-		var yaw := GameConfig.SUN_ROTATION_DEG.y + (t - 0.5) * 150.0
+		var energy := GameConfig.SUN_ENERGY * float(k["sun"])
+		var day_len := GameConfig.SUNSET_HOUR - GameConfig.SUNRISE_HOUR
+		var elev := -10.0
+		if hour >= GameConfig.SUNRISE_HOUR and hour <= GameConfig.SUNSET_HOUR:
+			elev = sin(PI * (hour - GameConfig.SUNRISE_HOUR) / day_len) * GameConfig.SUN_MAX_ELEVATION
+		var hc := clampf(hour, GameConfig.SUNRISE_HOUR, GameConfig.SUNSET_HOUR)
+		var yaw := GameConfig.SUN_ROTATION_DEG.y + (hc - 12.75) * (150.0 / 14.5)
 		_sun.rotation_degrees = Vector3(-elev, yaw, 0.0)
-		_sun.light_energy = GameConfig.SUN_ENERGY * smoothstep(0.0, 0.25, s)
-		_sun.light_color = GameConfig.DAWN_SUN_COLOR.lerp(GameConfig.SUN_COLOR, smoothstep(0.05, 0.5, s))
-		_sun.shadow_enabled = s > 0.02
+		_sun.light_energy = energy
+		_sun.light_color = k["sun_c"]
+		_sun.visible = energy > 0.005
+		_sun.shadow_enabled = energy > 0.03
+
+	var mf := _moon_factor(hour)
+	var moon_energy := GameConfig.MOON_ENERGY * mf
+	var hh := hour if hour >= 12.0 else hour + 24.0
+	var phase := clampf((hh - 22.0) / 9.0, 0.0, 1.0)
+	_moon.rotation_degrees = Vector3(-(5.0 + sin(phase * PI) * GameConfig.MOON_MAX_ELEVATION), GameConfig.MOON_YAW_DEG + phase * 80.0, 0.0)
+	_moon.light_energy = moon_energy
+	_moon.visible = moon_energy > 0.005
+	_moon.shadow_enabled = moon_energy > 0.03

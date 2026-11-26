@@ -16,6 +16,7 @@ var nature: VillageNature
 var hud: Hud
 var nav: VillageNavigation
 var build_controller: BuildController
+var lighting: VillageLighting
 
 
 func _ready() -> void:
@@ -249,3 +250,8 @@ func _start_colony() -> void:
 	hud.name = "Hud"
 	add_child(hud)
 	hud.setup(colony, build_controller)
+
+	lighting = VillageLighting.new()
+	lighting.name = "Lighting"
+	add_child(lighting)
+	lighting.setup(clock, colony, self)
