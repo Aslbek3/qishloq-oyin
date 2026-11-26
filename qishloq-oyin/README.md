@@ -5,6 +5,7 @@ Godot 4 (GDScript).
 - **2-bosqich (odamlar va ish):** 5 oila (18 kishi), kasblar, kun-tun sikli, resurslar, interfeys.
 - **3-bosqich (qurilish):** bino qurish rejimi, Quruvchi va Toshkesar kasblari, tosh resursi, navigatsiyani fonda yangilash, yangi uyga yangi oila.
 - **4-bosqich (yorug'lik):** kun jadvali (tong, kun, shom, tun), oy, mash'alalar, deraza nuri, odam fonuslari.
+- **5-bosqich (omon qolish):** to'rt fasl va yil, ovqat va ochlik, sovuq va isitish, kasallik va o'lim, dala, ovchi, binoni buzish, kasblar oynasi, qishga bashorat.
 Tashqi asset ishlatilmagan: hamma narsa kod orqali primitiv shakllardan (Box, Prism, Cylinder, Sphere, Torus) yasalgan.
 
 ## Ochish va ishga tushirish
@@ -39,6 +40,14 @@ Xatolarni tekshirish (oynasiz): `godot --headless --path qishloq-oyin --quit-aft
 
 Yuqori panel: aholi soni, o'tin, tosh, ovqat, kun raqami va vaqt, tezlik tugmalari. 1 o'yin kuni = 2 daqiqa (1x).
 
+### Omon qolish bosqichidagi qo'shimcha boshqaruv (5-bosqich)
+
+| Amal | Tugma |
+|---|---|
+| Kasblar oynasi | `K` (yoki yuqoridagi "Kasblar" tugmasi): har kasb yonida soni va `+` / `-` |
+| Binoni tanlash | bino ustiga chap tugma -> pastda oyna: yashovchilar, isitilishi, **Buzish** tugmasi |
+| Dala chizish | pastdagi "Dala" tugmasi, so'ng chap tugmani bosib tortib to'rtburchak chizish (qo'yib yuborilganda qo'yiladi) |
+
 ### Qurilish (3-bosqich)
 
 | Amal | Tugma |
@@ -69,10 +78,18 @@ qishloq-oyin/
     ├── atmosphere.gd        ← osmon, tuman, ambient, quyosh sozlamalari
     ├── camera_rig.gd        ← strategiya kamerasi
     ├── navigation_builder.gd ← navigatsiya: boshida sinxron, keyin FONDA qayta yasaladi
+    ├── seasons/
+    │   ├── season_visuals.gd      ← faslga qarab yer, daraxt, tom qori, qor yog'ishi (5-bosqich A)
+    │   ├── terrain_season.gdshader
+    │   └── foliage_season.gdshader
+    ├── survival/
+    │   ├── survival_system.gd     ← ovqat, ochlik, sovuq, isitish, kasallik, o'lim, bashorat
+    │   └── house_smoke.gd         ← isitilayotgan uylar mo'risidan tutun
     ├── lighting/
     │   ├── torch.gd              ← mash'ala / qo'l fonusi (OmniLight3D, soyasiz, miltillaydi)
     │   └── village_lighting.gd   ← mash'alalar, deraza nuri, fonuslar; yonish/o'chish jadvali
     ├── build/
+    │   ├── field.gd              ← dala: ekish, o'sish, o'rim (ekin ko'rinishi o'sib boradi)
     │   ├── building_factory.gd   ← bino turi bo'yicha bino yaratadi, o'lchamlarini beradi
     │   ├── construction_site.gd  ← qurilish maydoni: poydevor + karkas, foiz bilan o'sadi
     │   └── build_controller.gd   ← qurilish rejimi, arvoh bino, R / chap / o'ng tugma
@@ -147,6 +164,41 @@ qishloq-oyin/
 - `LANTERN_*` (fonus), `WINDOW_GLOW_*` (deraza), `GLOW_INTENSITY` (yarqirash)
 
 Eslatma: o'yin mexanikasi (odamlar uyga qaytishi) eski `NIGHT_START`/`NIGHT_END` bo'yicha ishlaydi, yorug'lik jadvalidan alohida.
+
+## Omon qolish (5-bosqich)
+
+**Fasllar.** 1 yil = 4 fasl (`SEASON_DAYS` kundan, boshlang'ich 6), bahor -> yoz -> kuz -> qish. Yuqori panelda fasl, yil va fasl ichidagi kun ko'rinadi. Yer, daraxt barglari, osmon va tuman rangi faslga qarab silliq o'zgaradi; qishda yer va tomlarda qor, bargli daraxtlar yalang'och, ignabarglilar qorli, yengil qor yog'adi. O'yin bahorning 3-kunidan boshlanadi (`START_SEASON_DAY`), qor erib bo'lishi uchun.
+
+**Kun tartibi.** Har kim shomda 19:00-20:00 oralig'ida uyiga yetib boradi (uzoqdagi ertaroq yo'lga chiqadi), 21:00 dan keyin ko'chada hech kim qolmaydi, tongda 06:00-07:00 da chiqadi.
+
+**Ovqat va ochlik.**
+- Har kuni `MEAL_HOUR` (18:00) da har bir odam ombordan ovqat yeydi: kattalar `RATION_ADULT`, bolalar `RATION_CHILD`.
+- Har odamda "to'qlik" (0-100). Ovqat bo'lmasa kamayadi; `HUNGER_SLOW_BELOW` dan past bo'lsa sekin yuradi va sekin ishlaydi; nolga yetib `STARVE_DEATH_DAYS` kun tursa — o'ladi.
+- O'lim: yuqorida xabar ("Salima ochlikdan vafot etdi"), odam va uning yuki/ishi bo'shatiladi, oila a'zolari ro'yxati va oila boshlig'i yangilanadi, kasblar soni qayta hisoblanadi. Ma'lumot (`VillagerData.alive = false`) saqlanadi — keyingi bosqichlarda avlod/meros tizimi shunga tayanadi.
+
+**Sovuq va isitish.**
+- Kuzda va qishda har bir yashaydigan uy kuniga `HEAT_WOOD_PER_DAY` o'tin yoqadi (ombordan, `HEAT_HOUR` da). O'tin bo'lmasa uy sovuq qoladi.
+- Odamda "issiqlik" (0-100): isitilgan uyda ortadi, sovuq uyda va qishda ko'chada ishlaganda kamayadi. `WARMTH_SEEK_HOME` dan past bo'lsa va uyi isiq bo'lsa isinish uchun qaytadi. Nolga yetsa kasal bo'ladi (sekinroq), juda sovuq va kasal bo'lsa o'lishi mumkin.
+- Isitilayotgan uyning mo'risidan tutun chiqadi.
+
+**Dala, ovchi, teruvchi.**
+- **Dala:** "Dala" tugmasi, to'rtburchak chizing (`FIELD_COST_WOOD` o'tin). Dehqon bahorda ekadi, yozda ekin o'sadi (ko'rinishi ham o'sadi), kuzda o'radi, qishda dala bo'sh (pishmagan ekin nobud bo'ladi).
+- **Ovchi kulbasi:** o'rmon yonida (kamida `HUNTER_MIN_TREES` daraxt) quriladi. Ovchi yil bo'yi ov qiladi, lekin kam (`HUNT_YIELD`, `HUNT_SUCCESS_CHANCE`).
+- **Teruvchi** qishda deyarli hech narsa topmaydi (`GATHER_SEASON_FACTOR`).
+
+**Buzish.** Binoni tanlab "Buzish": materialning yarmi qaytadi (`DEMOLISH_REFUND`). Uyda yashovchilar boshqa uylarga ko'chiriladi; boshqa uy yo'q bo'lsa yoki oxirgi ombor bo'lsa buzib bo'lmaydi. Tugallanmagan qurilish "bekor qilish" bilan butunlay qaytariladi.
+
+**Ogohlantirish.** Yoz oxiridan boshlab zaxira va kutilayotgan hosil qish oxirigacha yetmasa, yuqorida sariq ogohlantirish chiqadi ("Qishga ovqat yetmaydi", "Qishga o'tin yetmaydi"); ovqat bir kundan kam qolsa "Ovqat tugab bormoqda!".
+
+**Sinov natijalari** (headless, 1 to'liq yil, 3x, boshlang'ich 18 kishi):
+
+| Holat | Kasblar | Natija |
+|---|---|---|
+| (a) yetarli | 3 o'tinchi, 4 teruvchi, 3 dehqon (3 ta 12x12 dala), 1 ovchi, 1 quruvchi | 18/18 omon qoldi, kuzda hosil 200+ ovqat to'pladi |
+| (b) dehqonsiz va ovchisiz | 5 o'tinchi, 3 teruvchi, 1 quruvchi, 1 toshkesar | ovqat kuzda tugadi, kuz oxiridan qish oxirigacha hamma ochlikdan vafot etdi (0/18) |
+| (c) o'tinsiz | 9 teruvchi, o'tinchi yo'q, o'tin 0 | ovqat mo'l, lekin qishda sovuq va kasallikdan 11 kishi vafot etdi (7/18) |
+
+Muvozanat `data/config.gd` dagi "5-BOSQICH B" blokida (ratsion, hosildorlik, issiqlik tezliklari, narxlar).
 
 ## Keyingi bosqichlar uchun tayyor joylar
 

@@ -217,7 +217,12 @@ func _update_visual(force: bool) -> void:
 		t.origin.y = _base_y + 0.4 * s
 		_mm.set_instance_transform(i, t)
 	# o'rim davomida ekinlar oxiridan kamayib boradi
-	_mm.visible_instance_count = _count if state != State.RIPE else int(ceil(_count * frac))
+	if state == State.EMPTY and not stubble:
+		_mm.visible_instance_count = 0                    # bo'sh dala: ekin umuman ko'rinmaydi
+	elif state == State.RIPE:
+		_mm.visible_instance_count = int(ceil(_count * frac))
+	else:
+		_mm.visible_instance_count = _count
 
 
 ## Qishda dala qor bilan oqarib ketadi (tuproq rangi).

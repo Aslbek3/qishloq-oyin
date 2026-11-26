@@ -130,7 +130,7 @@ const CAM_BOUNDS := 80.0              # kamera fokusi shu chegaradan chiqmaydi
 const FAMILY_COUNT := 5
 const CHILD_AGE := 14                 # shu yoshdan kichiklar ishlamaydi
 const VILLAGER_SCALE := 1.3           # odam o'lchami
-const WALK_SPEED := 2.2               # metr/sekund (o'yin vaqtida)
+const WALK_SPEED := 2.8               # metr/sekund (o'yin vaqtida)
 const IDLE_WAIT_MIN := 2.0            # aylanib yurishda to'xtash (sekund)
 const IDLE_WAIT_MAX := 6.0
 const IDLE_WANDER_RADIUS := 7.0       # maydonda aylanish radiusi
@@ -193,7 +193,7 @@ const BUILD_EDGE_MARGIN := 14.0       # xarita chetidan qancha ichkarida qurish 
 # Boshlang'ich zaxira
 const START_WOOD := 40
 const START_STONE := 12
-const START_FOOD := 70
+const START_FOOD := 100
 
 # Tosh qazish
 const ROCK_STONE_AMOUNT := 16         # bitta toshdan jami tosh
@@ -295,6 +295,7 @@ const GLOW_INTENSITY := 0.5           # yorqin nuqtalar (olov, deraza) atrofidag
 const SEASON_DAYS := 6                # har bir fasl necha o'yin kuni (1 yil = 4 fasl)
 const SEASON_NAMES := ["Bahor", "Yoz", "Kuz", "Qish"]
 const START_SEASON := 0               # boshlang'ich fasl (0 = bahor)
+const START_SEASON_DAY := 2             # boshlang'ich fasl ichida o'yin shu kundan boshlanadi (0-asosli); qor erib bo'lishi uchun
 
 # ============================================================
 # 5-BOSQICH A: FASLLAR VIZUALI (yer, daraxt, osmon, qor) — SeasonVisuals shu blokni ishlatadi
@@ -369,8 +370,8 @@ const WAKE_TO := 7.0
 
 # --- Ovqat va ochlik ---
 const MEAL_HOUR := 18.0               # kechki ovqat (har kuni bir marta, ombordan)
-const RATION_ADULT := 3               # kattalar kuniga
-const RATION_CHILD := 2               # bolalar kuniga
+const RATION_ADULT := 2               # kattalar kuniga
+const RATION_CHILD := 1               # bolalar kuniga
 const SATIETY_START := 80.0           # boshlang'ich to'qlik (0..100)
 const SATIETY_PER_MEAL := 45.0        # bir ovqatdan to'qlik ortishi
 const SATIETY_DECAY_PER_DAY := 30.0   # kuniga to'qlik kamayishi
@@ -382,17 +383,17 @@ const STARVE_DEATH_DAYS := 3.0        # to'qlik 0 da shuncha o'yin kuni tursa �
 const HEAT_HOUR := 16.0               # uylar o'tin yoqadigan soat
 const HEAT_WOOD_PER_DAY := [0, 0, 1, 3]            # uy kuniga o'tin (bahor, yoz, kuz, qish)
 const WARMTH_HEATED_PER_HOUR := 25.0               # isitilgan uyda issiqlik ortishi (soatiga)
-const WARMTH_OUTDOOR_PER_HOUR := [10.0, 10.0, -1.5, -6.0]    # ko'chada (soatiga)
-const WARMTH_COLD_HOME_PER_HOUR := [10.0, 10.0, -1.0, -3.5]  # isitilmagan uyda (soatiga)
+const WARMTH_OUTDOOR_PER_HOUR := [10.0, 10.0, -0.8, -6.0]    # ko'chada (soatiga)
+const WARMTH_COLD_HOME_PER_HOUR := [10.0, 10.0, -0.5, -3.5]  # isitilmagan uyda (soatiga)
 const WARMTH_SEEK_HOME := 30.0        # shundan past bo'lsa va uyi isiq bo'lsa — isinishga qaytadi
 const WARMTH_WARM_ENOUGH := 85.0      # shuncha bo'lgach yana ishga chiqadi
 const SICK_RECOVER_ABOVE := 60.0      # issiqlik shundan oshsa sog'ayadi
 const SICK_SPEED := 0.6               # kasal odam tezligi
-const SICK_DEATH_CHANCE_PER_DAY := 0.35   # kasal va juda sovuq bo'lsa kuniga o'lish ehtimoli
+const SICK_DEATH_CHANCE_PER_DAY := 0.25   # kasal va juda sovuq bo'lsa kuniga o'lish ehtimoli
 const SICK_DEATH_WARMTH := 15.0       # shundan past issiqlikda o'lish xavfi bor
 
 # --- Mavsumiy mahsulot ---
-const GATHER_SEASON_FACTOR := [0.9, 1.3, 1.5, 0.05]   # teruvchi hosili ko'paytiruvchisi (qishda deyarli yo'q)
+const GATHER_SEASON_FACTOR := [0.8, 1.0, 1.0, 0.05]   # teruvchi hosili ko'paytiruvchisi (qishda deyarli yo'q)
 const HUNT_SEASON_FACTOR := [1.0, 1.0, 1.0, 0.8]
 
 # --- Dala (dehqon: bahorda ekadi, yozda o'sadi, kuzda o'radi) ---
@@ -429,4 +430,4 @@ const CLOTHES_HUNTER := Color("3f5a3a")
 const SICK_TINT := Color("8ea07a")      # kasal odam rangi
 
 # --- Tutun ---
-const SMOKE_COLOR := Color(0.62, 0.62, 0.65, 0.5)
+const SMOKE_COLOR := Color(0.42, 0.42, 0.46, 0.7)

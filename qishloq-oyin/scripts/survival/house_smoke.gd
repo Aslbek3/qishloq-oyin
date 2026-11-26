@@ -21,15 +21,15 @@ func setup(c: Colony) -> void:
 	_smoke_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_smoke_mat.roughness = 1.0
 	_puff_mesh = SphereMesh.new()
-	_puff_mesh.radius = 0.2
-	_puff_mesh.height = 0.4
+	_puff_mesh.radius = 0.32
+	_puff_mesh.height = 0.64
 	_puff_mesh.radial_segments = 6
 	_puff_mesh.rings = 3
 	_scale_curve = Curve.new()
-	_scale_curve.add_point(Vector2(0.0, 0.4))
-	_scale_curve.add_point(Vector2(1.0, 1.9))
+	_scale_curve.add_point(Vector2(0.0, 0.5))
+	_scale_curve.add_point(Vector2(1.0, 3.2))
 	_ramp = Gradient.new()
-	_ramp.set_color(0, Color(1, 1, 1, 0.75))
+	_ramp.set_color(0, Color(1, 1, 1, 0.9))
 	_ramp.set_color(1, Color(1, 1, 1, 0.0))
 	_sync()
 
@@ -43,12 +43,13 @@ func _process(delta: float) -> void:
 	_timer = 0.4
 	_sync()
 	for e in _entries.duplicate():
-		var b: Building = e["b"]
-		if not is_instance_valid(b):
+		var b: Building = e["b"] if is_instance_valid(e["b"]) else null
+		var p: CPUParticles3D = e["p"] if is_instance_valid(e["p"]) else null
+		if b == null or p == null or b.is_queued_for_deletion():
 			_entries.erase(e)
 			continue
 		var idx := colony.building_list.find(b)
-		(e["p"] as CPUParticles3D).emitting = idx >= 0 and colony.survival.is_heated(idx)
+		p.emitting = idx >= 0 and colony.survival.is_heated(idx)
 
 
 func _sync() -> void:
@@ -57,14 +58,14 @@ func _sync() -> void:
 			continue
 		_known[b.get_instance_id()] = true
 		var p := CPUParticles3D.new()
-		p.amount = 16
-		p.lifetime = 4.0
+		p.amount = 22
+		p.lifetime = 5.0
 		p.local_coords = false
 		p.emitting = false
 		p.direction = Vector3.UP
 		p.spread = 12.0
-		p.initial_velocity_min = 0.7
-		p.initial_velocity_max = 1.1
+		p.initial_velocity_min = 0.9
+		p.initial_velocity_max = 1.4
 		p.gravity = Vector3(0.35, 0.25, 0.0)       # yengil shamol
 		p.mesh = _puff_mesh
 		p.material_override = _smoke_mat

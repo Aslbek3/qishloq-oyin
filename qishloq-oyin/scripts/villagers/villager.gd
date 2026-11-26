@@ -179,7 +179,16 @@ func _update_anim(dt: float) -> void:
 # ------------------------------------------------------------
 func _should_be_home() -> bool:
 	var h := colony.clock.hour()
-	return h >= _home_hour or h < _wake_hour
+	if h < _wake_hour:
+		return true
+	if h < 12.0:
+		return false
+	# uzoqdagi odam ertaroq yo'lga chiqadi: uyiga _home_hour (19:00-20:00) da yetib borishi uchun
+	var door := _home_door()
+	var dist := Vector2(position.x - door.x, position.z - door.z).length() * 1.4
+	var hour_seconds := GameConfig.DAY_LENGTH_SECONDS / 24.0
+	var lead := dist / (GameConfig.WALK_SPEED * maxf(data.speed_factor(), 0.3)) / hour_seconds
+	return h + lead >= _home_hour
 
 
 func _process(delta: float) -> void:
@@ -191,11 +200,12 @@ func _process(delta: float) -> void:
 	if state != State.INDOORS:
 		var h := colony.clock.hour()
 		if h >= GameConfig.HARD_HOME_HOUR or h < GameConfig.WAKE_FROM:
-			# 21:00 dan keyin ko'chada hech kim qolmaydi: yukni omborga topshirib uyga ketadi
+			# 21:00 dan keyin ko'chada hech kim qolmaydi: yukni topshirib uyga kiradi
+			# (ko'pchilik bundan oldin masofaga qarab ertaroq yo'lga chiqib, 19-20 da yetib boradi)
 			if cargo != Cargo.NONE:
 				_dump_cargo()
-			if not (state == State.MOVING and goal == Goal.HOME):
-				_go_home()
+			_release_job()
+			_enter_home()
 		elif _should_be_home() and cargo == Cargo.NONE:
 			# shomda (19:00-20:00) har kim o'z vaqtida uyiga qaytadi
 			if not (state == State.MOVING and goal == Goal.HOME):

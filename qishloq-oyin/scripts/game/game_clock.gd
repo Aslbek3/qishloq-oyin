@@ -77,7 +77,7 @@ func season_name() -> String:
 ## Kalendarni hisoblaydi (kun raqami + boshlang'ich fasl siljishi bo'yicha).
 func _recalc_calendar(emit_signals: bool) -> void:
 	var spd := GameConfig.SEASON_DAYS
-	var total := (day - 1) + GameConfig.START_SEASON * spd
+	var total := (day - 1) + GameConfig.START_SEASON * spd + GameConfig.START_SEASON_DAY
 	var dpy := spd * 4
 	var new_year := total / dpy + 1
 	var doy := total % dpy
@@ -102,7 +102,7 @@ func jump_to(p_season: int, p_progress: float = 0.5, p_hour: float = 12.0, p_yea
 	var spd := GameConfig.SEASON_DAYS
 	var dpy := spd * 4
 	var doy := p_season * spd + int(clampf(p_progress, 0.0, 0.999) * spd)
-	day = (p_year - 1) * dpy + doy - GameConfig.START_SEASON * spd + 1
+	day = (p_year - 1) * dpy + doy - GameConfig.START_SEASON * spd - GameConfig.START_SEASON_DAY + 1
 	if day < 1:
 		day += dpy
 	time = p_hour / 24.0
