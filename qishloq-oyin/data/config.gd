@@ -169,3 +169,42 @@ const AMBIENT_NIGHT_ENERGY := 0.6
 const NIGHT_SKY_TOP_COLOR := Color("0a111e")
 const NIGHT_SKY_HORIZON_COLOR := Color("1c2733")
 const NIGHT_FOG_COLOR := Color("121a25")
+
+# ============================================================
+# 3-BOSQICH: QURILISH, TOSH, YANGI OILALAR
+# ============================================================
+# Binolar: narx (o'tin, tosh) va qurilish vaqti (BITTA quruvchi ishlagan sekund)
+const BUILD_DEFS := {
+	"hut": {"name": "Yog'och kulba", "wood": 25, "stone": 0, "time": 40.0},
+	"stone": {"name": "Tosh uy", "wood": 15, "stone": 30, "time": 70.0},
+	"barn": {"name": "Ombor", "wood": 40, "stone": 0, "time": 55.0},
+}
+const BUILD_ORDER := ["hut", "stone", "barn"]
+const BUILD_CARRY := 10               # quruvchi bir safarda ko'taradigan material
+const BUILD_MAX_WORKERS := 3          # bitta qurilishda bir vaqtda ishlovchilar
+const BUILD_MAX_HEIGHT_DIFF := 0.8    # poydevor ostida ruxsat etilgan balandlik farqi
+const BUILD_ROTATE_STEP_DEG := 15.0   # R tugmasi bir bosishda
+const BUILD_EDGE_MARGIN := 14.0       # xarita chetidan qancha ichkarida qurish mumkin
+
+# Boshlang'ich zaxira
+const START_WOOD := 40
+const START_STONE := 12
+const START_FOOD := 0
+
+# Tosh qazish
+const ROCK_STONE_AMOUNT := 16         # bitta toshdan jami tosh
+const STONE_PER_TRIP := 4             # bir safarda olib boriladigan tosh
+const MINE_TIME := 9.0                # bir marta qazish (sekund)
+
+# Navigatsiyani qayta yasash
+const NAV_REBAKE_DELAY := 1.0         # o'zgarishdan keyin kutish (haqiqiy sekund); bir nechta o'zgarish birlashadi
+
+# Yangi kasb ranglari
+const CLOTHES_BUILDER := Color("4f6577")
+const CLOTHES_STONECUTTER := Color("8d8b84")
+
+# Arvoh bino va qurilish maydoni
+const GHOST_OK_COLOR := Color(0.25, 0.85, 0.3, 0.5)
+const GHOST_BAD_COLOR := Color(0.9, 0.2, 0.2, 0.5)
+const SITE_FOUNDATION_COLOR := Color("6a6558")
+const SITE_FRAME_COLOR := Color("8a6a46")

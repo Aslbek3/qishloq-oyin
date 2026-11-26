@@ -2,6 +2,9 @@ class_name VillageNature
 extends Node3D
 ## O'rmon (daraxtlar), toshlar va butalar. Hammasi MultiMeshInstance3D bilan.
 
+## Daraxt kesilganda yoki tosh tugaganda — navigatsiyani qayta yasash uchun.
+signal obstacles_changed
+
 var terrain: VillageTerrain
 var rng := RandomNumberGenerator.new()
 # Band joylar: doiralar Vector3(x, z, radius), yo'llar [Vector2 a, Vector2 b]
@@ -11,7 +14,8 @@ var avoid_segments: Array = []
 # --- O'yin mexanikasi uchun ma'lumotlar (2-bosqich) ---
 var tree_records: Array = []          # {pos, alive, claimed, bad, trunk_idx, foliage_idx, conifer}
 var bush_positions: Array[Vector3] = []
-var rock_obstacles: Array = []        # Vector3(x, z, radius)
+var rock_records: Array = []          # {pos, radius, alive, claimed, remaining, idx, basis}
+var _rock_mm: MultiMesh
 var _trunk_mm: MultiMesh
 var _conifer_mm: MultiMesh
 var _round_mm: MultiMesh
@@ -137,6 +141,41 @@ func cut_tree(i: int) -> void:
 		_conifer_mm.set_instance_transform(r["foliage_idx"], zero)
 	else:
 		_round_mm.set_instance_transform(r["foliage_idx"], zero)
+	obstacles_changed.emit()
+
+
+## Eng yaqin tirik, band qilinmagan tosh indeksi (yo'q bo'lsa -1).
+func find_nearest_rock(from: Vector3) -> int:
+	var best := -1
+	var best_d := INF
+	for i in range(rock_records.size()):
+		var r: Dictionary = rock_records[i]
+		if not r["alive"] or r["claimed"] != -1:
+			continue
+		var rp: Vector3 = r["pos"]
+		var d := Vector2(rp.x - from.x, rp.z - from.z).length_squared()
+		if d < best_d:
+			best_d = d
+			best = i
+	return best
+
+
+## Toshdan bir safarlik tosh oladi (qancha olingani qaytadi). Tosh tugasa yo'qoladi.
+func mine_rock(i: int) -> int:
+	var r: Dictionary = rock_records[i]
+	var take := mini(GameConfig.STONE_PER_TRIP, int(r["remaining"]))
+	r["remaining"] = int(r["remaining"]) - take
+	r["claimed"] = -1
+	var origin: Vector3 = r["pos"]
+	if int(r["remaining"]) <= 0:
+		r["alive"] = false
+		_rock_mm.set_instance_transform(r["idx"], Transform3D(Basis.from_scale(Vector3.ZERO), origin))
+		obstacles_changed.emit()
+	else:
+		var f := 0.35 + 0.65 * float(r["remaining"]) / GameConfig.ROCK_STONE_AMOUNT
+		var b: Basis = r["basis"]
+		_rock_mm.set_instance_transform(r["idx"], Transform3D(b.scaled(Vector3(f, f, f)), origin))
+	return take
 
 
 func _make_trunk_mesh() -> Mesh:
@@ -201,13 +240,16 @@ func _build_rocks() -> void:
 		var shade := rng.randf_range(0.8, 1.15)
 		var col: Color = GameConfig.ROCK_COLOR
 		items.append({"xform": Transform3D(basis, pos), "color": Color(col.r * shade, col.g * shade, col.b * shade)})
-		rock_obstacles.append(Vector3(p.x, p.y, maxf(sc.x, sc.z) * 0.5 + 0.4))
+		rock_records.append({"pos": pos, "radius": maxf(sc.x, sc.z) * 0.5 + 0.4, "alive": true, "claimed": -1,
+			"remaining": GameConfig.ROCK_STONE_AMOUNT, "idx": items.size() - 1, "basis": basis})
 	var mesh := SphereMesh.new()
 	mesh.radius = 0.5
 	mesh.height = 1.0
 	mesh.radial_segments = 6
 	mesh.rings = 3
-	add_child(_make_multimesh(mesh, _vertex_color_material(), items, true))
+	var rock_node := _make_multimesh(mesh, _vertex_color_material(), items, true)
+	_rock_mm = rock_node.multimesh
+	add_child(rock_node)
 
 
 func _build_bushes() -> void:

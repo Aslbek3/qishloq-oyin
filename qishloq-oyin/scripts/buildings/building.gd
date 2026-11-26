@@ -32,6 +32,29 @@ func get_radius() -> float:
 	return footprint.length() * 0.5
 
 
+## Navigatsiya to'siqi (dunyo XZ koordinatasida). Old tomoni eshik oldigacha cho'ziladi.
+func get_nav_polygon(extra: float = 0.0) -> PackedVector2Array:
+	var gz := global_transform.basis.z
+	return Building.rect_polygon(footprint, door_clearance, Vector2(global_position.x, global_position.z), atan2(gz.x, gz.z), extra)
+
+
+## Burilgan to'rtburchak: markaz (XZ), yaw, yon/orqa/old masofalar. Burchaklar tartibi doim bir xil.
+static func oriented_rect(center: Vector2, yaw: float, half_w: float, back: float, front: float) -> PackedVector2Array:
+	var basis := Basis(Vector3.UP, yaw)
+	var out := PackedVector2Array()
+	for c in [Vector3(-half_w, 0, -back), Vector3(half_w, 0, -back), Vector3(half_w, 0, front), Vector3(-half_w, 0, front)]:
+		var w: Vector3 = basis * (c as Vector3)
+		out.append(Vector2(center.x + w.x, center.y + w.z))
+	return out
+
+
+static func rect_polygon(fp: Vector2, door: float, pos: Vector2, yaw: float, extra: float) -> PackedVector2Array:
+	var hw := fp.x * 0.5 + 0.8 + extra
+	var back := fp.y * 0.5 + 0.8 + extra
+	var front := fp.y * 0.5 + maxf(door - 0.4, 0.8) + extra
+	return Building.oriented_rect(pos, yaw, hw, back, front)
+
+
 # ------------------------------------------------------------
 # Yordamchi funksiyalar
 # ------------------------------------------------------------

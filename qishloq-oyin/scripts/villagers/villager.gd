@@ -4,8 +4,8 @@ extends Node3D
 ## Ma'lumot (ism, yosh, oila) `data: VillagerData` da — bu yerda emas.
 
 enum State { INDOORS, WAITING, MOVING, WORKING }
-enum Goal { NONE, HOME, TREE, BUSH, STORAGE, WANDER }
-enum Cargo { NONE, WOOD, FOOD }
+enum Goal { NONE, HOME, TREE, BUSH, STORAGE, WANDER, ROCK, PICKUP, DELIVER, BUILD }
+enum Cargo { NONE, WOOD, FOOD, STONE }
 
 var data: VillagerData
 var colony: Colony
@@ -15,6 +15,12 @@ var cargo: int = Cargo.NONE
 var cargo_amount: int = 0
 
 var _tree_index: int = -1
+var _rock_index: int = -1
+var _site: ConstructionSite = null      # biriktirilgan qurilish
+var _site_counted: bool = false         # site.assigned ga qo'shilganmi
+var _fetch_kind: String = ""            # omborga olib kelish uchun band qilingan material
+var _fetch_amount: int = 0
+var _target: Vector3 = Vector3.ZERO     # joriy manzil (yo'lni qayta topish uchun)
 var _timer: float = 0.0
 var _path: PackedVector3Array = PackedVector3Array()
 var _path_i: int = 0
@@ -34,6 +40,7 @@ func setup(p_data: VillagerData, p_colony: Colony) -> void:
 	_rng.seed = GameConfig.WORLD_SEED + data.id * 31
 	name = "%s_%d" % [data.given_name, data.id]
 	_build_visual()
+	colony.navigation_updated.connect(_repath)
 	# boshida hamma uyi oldida, kunduzgi holatda
 	position = _home_door() + Vector3(_rng.randf_range(-1.5, 1.5), 0.0, _rng.randf_range(-1.0, 1.0))
 	position.y = colony.terrain.height_at(position.x, position.z)
@@ -97,7 +104,7 @@ func _build_visual() -> void:
 	hat.position = Vector3(0, 1.15, -0.01)
 	_visual.add_child(hat)
 
-	# orqadagi yuk (o'tin yoki ovqat)
+	# orqadagi yuk (o'tin, ovqat yoki tosh)
 	var box := BoxMesh.new()
 	box.size = Vector3(0.34, 0.3, 0.2)
 	_pack_mat = StandardMaterial3D.new()
@@ -120,13 +127,23 @@ func update_clothes() -> void:
 			_body_mat.albedo_color = GameConfig.CLOTHES_GATHERER
 		VillagerData.Profession.CHILD:
 			_body_mat.albedo_color = GameConfig.CLOTHES_CHILD
+		VillagerData.Profession.BUILDER:
+			_body_mat.albedo_color = GameConfig.CLOTHES_BUILDER
+		VillagerData.Profession.STONECUTTER:
+			_body_mat.albedo_color = GameConfig.CLOTHES_STONECUTTER
 		_:
 			_body_mat.albedo_color = GameConfig.CLOTHES_IDLE
 
 
 func _update_pack() -> void:
 	_pack.visible = cargo != Cargo.NONE
-	_pack_mat.albedo_color = GameConfig.WOOD_WALL_COLOR if cargo == Cargo.WOOD else Color("7a2f3a")
+	match cargo:
+		Cargo.WOOD:
+			_pack_mat.albedo_color = GameConfig.WOOD_WALL_COLOR
+		Cargo.STONE:
+			_pack_mat.albedo_color = GameConfig.STONE_WALL_COLOR
+		_:
+			_pack_mat.albedo_color = Color("7a2f3a")
 
 
 func _update_anim(dt: float) -> void:
@@ -183,13 +200,20 @@ func _process_indoors(dt: float) -> void:
 
 func _decide() -> void:
 	if cargo != Cargo.NONE:
-		_go_storage()
+		if _carrying_for_site and _site_valid():
+			_go_deliver()
+		else:
+			_go_storage()
 		return
 	match data.profession:
 		VillagerData.Profession.WOODCUTTER:
 			_seek_tree()
 		VillagerData.Profession.GATHERER:
 			_seek_bush()
+		VillagerData.Profession.STONECUTTER:
+			_seek_rock()
+		VillagerData.Profession.BUILDER:
+			_seek_build()
 		VillagerData.Profession.CHILD:
 			_wander(true)
 		_:
@@ -232,7 +256,102 @@ func _seek_bush() -> void:
 		_wait(1.0)
 
 
+func _seek_rock() -> void:
+	var idx := colony.nature.find_nearest_rock(position)
+	if idx < 0:
+		_wander(false)
+		return
+	var rec: Dictionary = colony.nature.rock_records[idx]
+	var rp: Vector3 = rec["pos"]
+	var dir := Vector3(position.x - rp.x, 0.0, position.z - rp.z).normalized()
+	rec["claimed"] = data.id
+	_rock_index = idx
+	if not _start_move(rp + dir * (float(rec["radius"]) + 0.6), Goal.ROCK):
+		rec["claimed"] = -1
+		_rock_index = -1
+		_wait(1.0)
+
+
+func _seek_build() -> void:
+	var job := colony.find_build_job()
+	if job.is_empty():
+		_wander(false)
+		return
+	var site: ConstructionSite = job["site"]
+	if job["type"] == "build":
+		_attach_site(site)
+		if not _start_move(_site_spot(site), Goal.BUILD):
+			_release_site()
+			_wait(1.0)
+	else:
+		# omborga borib material olib kelamiz (avval band qilamiz)
+		var storage := colony.nearest_storage(position)
+		if storage == null:
+			_wait(2.0)
+			return
+		_attach_site(site)
+		_fetch_kind = job["kind"]
+		_fetch_amount = job["amount"]
+		colony.reserve(_fetch_kind, _fetch_amount)
+		site.incoming[_fetch_kind] = int(site.incoming[_fetch_kind]) + _fetch_amount
+		var door := storage.global_transform * storage.get_door_position()
+		if not _start_move(door, Goal.PICKUP):
+			_release_fetch()
+			_release_site()
+			_wait(1.0)
+
+
+var _carrying_for_site: bool = false
+
+
+func _attach_site(site: ConstructionSite) -> void:
+	_site = site
+	if not _site_counted:
+		site.assigned += 1
+		_site_counted = true
+
+
+func _site_valid() -> bool:
+	return _site != null and is_instance_valid(_site) and not _site.done and not _site.dead
+
+
+func _release_site() -> void:
+	if _site != null and is_instance_valid(_site) and _site_counted:
+		_site.assigned = maxi(0, _site.assigned - 1)
+	_site_counted = false
+	_site = null
+
+
+## Band qilingan (hali olinmagan) materialni qaytaradi.
+func _release_fetch() -> void:
+	if _fetch_kind != "":
+		colony.unreserve(_fetch_kind, _fetch_amount)
+		if _site != null and is_instance_valid(_site):
+			_site.incoming[_fetch_kind] = maxi(0, int(_site.incoming[_fetch_kind]) - _fetch_amount)
+	_fetch_kind = ""
+	_fetch_amount = 0
+
+
+func _site_spot(site: ConstructionSite) -> Vector3:
+	var ang := _rng.randf() * TAU
+	var r := site.building.get_radius() + 1.0
+	return site.global_position + Vector3(cos(ang) * r, 0.0, sin(ang) * r)
+
+
+func _go_deliver() -> void:
+	if not _site_valid():
+		_go_storage()
+		return
+	if not _start_move(_site_spot(_site), Goal.DELIVER):
+		_go_storage()
+
+
 func _go_storage() -> void:
+	# qurilish uchun olingan material omborga qaytayotgan bo'lsa, "yo'ldagi material" hisobini tozalaymiz
+	if _carrying_for_site and _site != null and is_instance_valid(_site):
+		var k := "wood" if cargo == Cargo.WOOD else "stone"
+		_site.incoming[k] = maxi(0, int(_site.incoming[k]) - cargo_amount)
+	_carrying_for_site = false
 	var storage := colony.nearest_storage(position)
 	if storage == null:
 		colony.deposit(cargo, cargo_amount)
@@ -271,15 +390,23 @@ func _wait(seconds: float) -> void:
 	_timer = seconds
 
 
+## Hozirgi ishni bekor qiladi (daraxt/tosh band qilishi, qurilish biriktirilishi, band qilingan material).
 func _release_job() -> void:
 	if _tree_index >= 0:
 		colony.nature.tree_records[_tree_index]["claimed"] = -1
 		_tree_index = -1
+	if _rock_index >= 0:
+		colony.nature.rock_records[_rock_index]["claimed"] = -1
+		_rock_index = -1
+	_release_fetch()
+	if cargo == Cargo.NONE:
+		_release_site()
 
 
 func _clear_cargo() -> void:
 	cargo = Cargo.NONE
 	cargo_amount = 0
+	_carrying_for_site = false
 	_update_pack()
 
 
@@ -288,7 +415,7 @@ func on_profession_changed() -> void:
 	update_clothes()
 	if state == State.INDOORS:
 		return
-	if state == State.MOVING and (goal == Goal.STORAGE or goal == Goal.HOME):
+	if state == State.MOVING and (goal == Goal.STORAGE or goal == Goal.HOME or goal == Goal.DELIVER):
 		return
 	_release_job()
 	_wait(0.2)
@@ -314,9 +441,28 @@ func _start_move(target: Vector3, new_goal: int) -> bool:
 		return false
 	_path = p
 	_path_i = 0
+	_target = target
 	goal = new_goal
 	state = State.MOVING
 	return true
+
+
+## Navigatsiya yangilanganda: yurayotgan odam yo'lini yangidan topadi.
+func _repath() -> void:
+	if state != State.MOVING:
+		return
+	var g := goal
+	if _start_move(_target, g):
+		return
+	# manzilga endi yetib bo'lmaydi — ishni bekor qilamiz
+	if g == Goal.HOME:
+		_enter_home()
+		return
+	_release_job()
+	if cargo != Cargo.NONE:
+		_go_storage()
+	else:
+		_wait(0.5)
 
 
 func _process_moving(dt: float) -> void:
@@ -354,6 +500,11 @@ func _arrived() -> void:
 			_timer = GameConfig.CHOP_TIME
 			var tp: Vector3 = colony.nature.tree_records[_tree_index]["pos"]
 			rotation.y = atan2(tp.x - position.x, tp.z - position.z)
+		Goal.ROCK:
+			state = State.WORKING
+			_timer = GameConfig.MINE_TIME
+			var rp: Vector3 = colony.nature.rock_records[_rock_index]["pos"]
+			rotation.y = atan2(rp.x - position.x, rp.z - position.z)
 		Goal.BUSH:
 			state = State.WORKING
 			_timer = GameConfig.GATHER_TIME
@@ -361,22 +512,92 @@ func _arrived() -> void:
 			colony.deposit(cargo, cargo_amount)
 			_clear_cargo()
 			_wait(0.3)
+		Goal.PICKUP:
+			_arrive_pickup()
+		Goal.DELIVER:
+			_arrive_deliver()
+		Goal.BUILD:
+			if _site_valid() and _site.progress < _site.delivered_fraction() - 0.0005:
+				state = State.WORKING
+				var c := _site.global_position
+				rotation.y = atan2(c.x - position.x, c.z - position.z)
+			else:
+				_release_site()
+				_wait(0.2)
 		_:
 			_wait(_rng.randf_range(GameConfig.IDLE_WAIT_MIN, GameConfig.IDLE_WAIT_MAX))
 
 
+func _arrive_pickup() -> void:
+	var taken := colony.take_reserved(_fetch_kind, _fetch_amount)
+	var kind := _fetch_kind
+	if _site != null and is_instance_valid(_site):
+		_site.incoming[kind] = maxi(0, int(_site.incoming[kind]) - _fetch_amount)
+	_fetch_kind = ""
+	_fetch_amount = 0
+	if taken <= 0 or not _site_valid():
+		colony.add_stock(kind, taken)
+		_release_site()
+		_wait(0.5)
+		return
+	cargo = Cargo.WOOD if kind == "wood" else Cargo.STONE
+	cargo_amount = taken
+	_carrying_for_site = true
+	_update_pack()
+	# yuk hozir ko'tarilgan: qurilishga keladigan material sifatida qayta hisobga olamiz
+	_site.incoming[kind] = int(_site.incoming[kind]) + taken
+	_go_deliver()
+
+
+func _arrive_deliver() -> void:
+	var kind := "wood" if cargo == Cargo.WOOD else "stone"
+	if _site_valid():
+		_site.deliver(kind, cargo_amount)
+		_clear_cargo()
+		_wait(0.1)      # keyingi qaror: qurish yoki yana material olib kelish
+	else:
+		_go_storage()   # qurilish bekor qilingan: materialni omborga qaytaramiz
+	_release_site_if_idle()
+
+
+func _release_site_if_idle() -> void:
+	# yetkazib bo'lgach, keyingi _seek_build o'zi qayta biriktiradi
+	_release_site()
+
+
 func _process_working(dt: float) -> void:
+	if goal == Goal.BUILD:
+		if not _site_valid():
+			_release_site()
+			_wait(0.2)
+			return
+		_site.add_work(dt)
+		if _site.done:
+			_release_site()
+			_wait(0.3)
+		elif _site.progress >= _site.delivered_fraction() - 0.0005:
+			# material tugadi — ish to'xtaydi, yangi material keltirish kerak
+			_release_site()
+			_wait(0.2)
+		return
+
 	_timer -= dt
 	if _timer > 0.0:
 		return
-	if goal == Goal.TREE:
-		colony.nature.cut_tree(_tree_index)
-		_tree_index = -1
-		cargo = Cargo.WOOD
-		cargo_amount = GameConfig.WOOD_PER_TREE
-	else:
-		cargo = Cargo.FOOD
-		cargo_amount = GameConfig.FOOD_PER_TRIP
+	match goal:
+		Goal.TREE:
+			colony.nature.cut_tree(_tree_index)
+			_tree_index = -1
+			cargo = Cargo.WOOD
+			cargo_amount = GameConfig.WOOD_PER_TREE
+		Goal.ROCK:
+			var got := colony.nature.mine_rock(_rock_index)
+			_rock_index = -1
+			cargo = Cargo.STONE
+			cargo_amount = got
+		_:
+			cargo = Cargo.FOOD
+			cargo_amount = GameConfig.FOOD_PER_TRIP
 	_update_pack()
 	_go_storage()
 
@@ -401,7 +622,15 @@ func describe_state() -> String:
 		State.INDOORS:
 			return "Uyda dam olyapti"
 		State.WORKING:
-			return "O'tin kesyapti" if goal == Goal.TREE else "Rezavor teryapti"
+			match goal:
+				Goal.TREE:
+					return "O'tin kesyapti"
+				Goal.ROCK:
+					return "Tosh qazimoqda"
+				Goal.BUILD:
+					return "Qurmoqda (%d%%)" % int(_site.progress * 100.0) if _site_valid() else "Qurmoqda"
+				_:
+					return "Rezavor teryapti"
 		State.MOVING:
 			match goal:
 				Goal.HOME:
@@ -410,8 +639,16 @@ func describe_state() -> String:
 					return "Daraxtga ketyapti"
 				Goal.BUSH:
 					return "Rezavor terishga ketyapti"
+				Goal.ROCK:
+					return "Toshga ketyapti"
 				Goal.STORAGE:
 					return "Omborga yuk olib ketyapti"
+				Goal.PICKUP:
+					return "Omborga material olgani ketyapti"
+				Goal.DELIVER:
+					return "Qurilishga material olib ketyapti"
+				Goal.BUILD:
+					return "Qurilishga ketyapti"
 				_:
 					return "Aylanib yuribdi"
 		_:

@@ -3,6 +3,7 @@
 Godot 4 (GDScript).
 - **1-bosqich (vizual):** qishloq, 3 xil uy, o'rmon, yorug'lik, strategiya kamerasi.
 - **2-bosqich (odamlar va ish):** 5 oila (18 kishi), kasblar, kun-tun sikli, resurslar, interfeys.
+- **3-bosqich (qurilish):** bino qurish rejimi, Quruvchi va Toshkesar kasblari, tosh resursi, navigatsiyani fonda yangilash, yangi uyga yangi oila.
 Tashqi asset ishlatilmagan: hamma narsa kod orqali primitiv shakllardan (Box, Prism, Cylinder, Sphere, Torus) yasalgan.
 
 ## Ochish va ishga tushirish
@@ -35,7 +36,18 @@ Xatolarni tekshirish (oynasiz): `godot --headless --path qishloq-oyin --quit-aft
 | Tanlovni bekor qilish | bo'sh joyni bosish yoki oynadagi `X` |
 | Kasbni o'zgartirish | tanlangan odam oynasidagi "Kasb" ro'yxati (bolalarniki o'zgarmaydi) |
 
-Yuqori panel: aholi soni, o'tin, ovqat, kun raqami va vaqt, tezlik tugmalari. 1 o'yin kuni = 2 daqiqa (1x).
+Yuqori panel: aholi soni, o'tin, tosh, ovqat, kun raqami va vaqt, tezlik tugmalari. 1 o'yin kuni = 2 daqiqa (1x).
+
+### Qurilish (3-bosqich)
+
+| Amal | Tugma |
+|---|---|
+| Qurilish rejimini yoqish | pastdagi paneldan bino tugmasi (Yog'och kulba / Tosh uy / Ombor); narxi tugmada |
+| Burish | `R` (har bosishda `BUILD_ROTATE_STEP_DEG` gradus) |
+| Joylashtirish | chap tugma (rejim yoqiq qoladi — ketma-ket bir nechta qo'yish mumkin) |
+| Bekor qilish / rejimdan chiqish | o'ng tugma yoki `Esc` |
+
+Arvoh bino: **yashil** = qurish mumkin, **qizil** = mumkin emas (sababi panelda yoziladi: daraxt, tosh, boshqa bino, yo'l, maydon, qiya yer, xarita chegarasi). Eshik boshida markazga qaraydi.
 
 Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstantalarida.
 
@@ -55,7 +67,11 @@ qishloq-oyin/
     ├── nature.gd            ← daraxt/tosh/buta (MultiMeshInstance3D)
     ├── atmosphere.gd        ← osmon, tuman, ambient, quyosh sozlamalari
     ├── camera_rig.gd        ← strategiya kamerasi
-    ├── navigation_builder.gd ← yurish uchun navigatsiya mesh'i (binolar/daraxtlar to'siq)
+    ├── navigation_builder.gd ← navigatsiya: boshida sinxron, keyin FONDA qayta yasaladi
+    ├── build/
+    │   ├── building_factory.gd   ← bino turi bo'yicha bino yaratadi, o'lchamlarini beradi
+    │   ├── construction_site.gd  ← qurilish maydoni: poydevor + karkas, foiz bilan o'sadi
+    │   └── build_controller.gd   ← qurilish rejimi, arvoh bino, R / chap / o'ng tugma
     ├── game/
     │   ├── game_clock.gd    ← vaqt, kun-tun, pauza, tezlik
     │   └── colony.gd        ← aholi, oilalar, resurslar (o'tin/ovqat), tanlash
@@ -88,7 +104,20 @@ qishloq-oyin/
 - **Kecha:** `NIGHT_START`..`NIGHT_END` oralig'ida hamma uyiga qaytadi (yuk ko'targanlar avval omborga topshiradi), ertalab bir vaqtda emas, navbat bilan chiqadi.
 - **Yurish:** `NavigationServer3D` yo'l topadi; binolar, quduq, toshlar va daraxtlar atrofidan aylanib o'tadi.
 - **Sozlamalar:** yurish tezligi (`WALK_SPEED`), kesish vaqti (`CHOP_TIME`), kun uzunligi (`DAY_LENGTH_SECONDS`), oilalar soni va h.k. — hammasi `data/config.gd` da.
-- **Cheklov:** navigatsiya o'yin boshida bir marta yasaladi, shuning uchun kesilgan daraxt o'rnida kichik "to'siq" qoladi (odamlar uni aylanib o'tadi).
+
+## Qurilish qanday ishlaydi
+
+1. Bino qo'yilganda **qurilish maydoni** paydo bo'ladi (poydevor + yog'och karkas, ustida foiz). Material hali yo'q.
+2. **Quruvchilar** omborga borib materialni (o'tin/tosh) oladi, maydonga olib keladi va quradi. Bino yetkazilgan material ulushigacha o'sadi (progress <= material ulushi), shuning uchun material kelmasa qurilish to'xtab turadi.
+3. Bir vaqtda bir nechta qurilish bo'lishi mumkin: quruvchilar ularni navbat bilan (qo'yilgan tartibda) quradi; bitta qurilishda `BUILD_MAX_WORKERS` tagacha ishlaydi.
+4. Material yetmasa yoki quruvchi bo'lmasa — yuqorida qizil ogohlantirish chiqadi.
+5. **Toshkesar** xaritadagi toshlardan tosh qazib omborga olib boradi (har bir tosh `ROCK_STONE_AMOUNT` birlik beradi, qazilgan sari kichrayadi va tugagach yo'qoladi). Tosh uy uchun tosh kerak.
+6. Uy qurilib bitganda eng ko'p odamli uydan **eng katta voyaga yetgan bola** yangi uyga ko'chadi va yangi oila (`FamilyData`) tashkil qiladi — keyingi bosqichda (tug'ilish, avlodlar) shunga tayanamiz.
+7. Narxlar, qurilish vaqtlari (`BUILD_DEFS`), boshlang'ich zaxira (`START_WOOD`, `START_STONE`) — hammasi `data/config.gd` da.
+
+**Navigatsiya:** daraxt kesilganda, tosh tugaganda, bino qo'yilganda yoki qurilish bekor qilinganda navigatsiya mesh'i FONDA qayta yasaladi (`NAV_REBAKE_DELAY` soniya kutib, bir nechta o'zgarish birlashadi, o'yin qotmaydi). Tugagach yurayotgan odamlar yo'lini yangidan topadi; kesilgan daraxt o'rnida to'siq qolmaydi.
+
+**Cheklovlar:** tayyor binoni buzish hali yo'q (faqat tugallanmagan qurilishni `Colony.demolish_site()` bilan bekor qilish mumkin, interfeysda tugma yo'q). Daraxt ustiga qurib bo'lmaydi ("joyni tozalash" keyingi bosqichda).
 
 ## Keyingi bosqichlar uchun tayyor joylar
 
@@ -96,5 +125,6 @@ qishloq-oyin/
 - **Hukmdor tizimi:** `FamilyData` va `Colony.families` ustiga quring.
 - **Ovqat iste'moli, ob-havo, fasllar:** `Colony.food` / `wood` hisobi va `atmosphere.gd` dagi `_apply_time` tayyor.
 - **Yangi kasblar (quruvchi, dehqon...):** `VillagerData.Profession` ga qo'shing, `villager.gd` dagi `_decide()` va `update_clothes()` ni kengaytiring, `hud.gd` dagi ro'yxatga qo'shing.
-- **Qurilish:** yangi bino qo'shgandan keyin navigatsiyani qayta yasash kerak (`VillageNavigation.bake`). Hozir u o'yin boshida bir marta yasaladi.
+- **Tayyor binoni buzish:** `building_list` indekslari `home_id` bilan bog'langan — buzishda indekslarni saqlash yo'lini tanlash kerak (masalan, bo'sh joy qoldirish).
+- **Joyni tozalash:** daraxtlarni qurilishdan oldin kesish buyrug'i (`VillageNature.cut_tree` tayyor).
 - **Bino sig'imi:** `Building` ga `capacity` qo'shing; hozir oila-uy bog'lanishi `FamilyData.home_id` orqali.

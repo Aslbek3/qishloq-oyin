@@ -4,6 +4,7 @@ extends MeshInstance3D
 
 var _noise := FastNoiseLite.new()
 var _color_noise := FastNoiseLite.new()
+var _nav_faces := PackedVector3Array()   # navigatsiya uchun uchburchaklar keshi
 
 
 func _init() -> void:
@@ -81,6 +82,8 @@ func build() -> void:
 
 ## Navigatsiya bake uchun uchburchaklar (GPU'dan o'qimaslik uchun koddan beriladi).
 func get_nav_faces() -> PackedVector3Array:
+	if not _nav_faces.is_empty():
+		return _nav_faces
 	var cells: int = GameConfig.TERRAIN_CELLS
 	var step: float = GameConfig.WORLD_SIZE / cells
 	var half: float = GameConfig.WORLD_SIZE * 0.5
@@ -99,4 +102,5 @@ func get_nav_faces() -> PackedVector3Array:
 			var c := Vector3(x0, hs[(j + 1) * (cells + 1) + i], z0 + step)
 			var d := Vector3(x0 + step, hs[(j + 1) * (cells + 1) + i + 1], z0 + step)
 			faces.append_array(PackedVector3Array([a, b, d, a, d, c]))
+	_nav_faces = faces
 	return faces

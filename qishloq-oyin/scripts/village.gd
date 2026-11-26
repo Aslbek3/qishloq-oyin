@@ -14,6 +14,8 @@ var clock: GameClock
 var colony: Colony
 var nature: VillageNature
 var hud: Hud
+var nav: VillageNavigation
+var build_controller: BuildController
 
 
 func _ready() -> void:
@@ -82,16 +84,7 @@ func _build_plaza_and_well() -> void:
 
 
 func _make_building(kind: String, index: int) -> Building:
-	var b: Building
-	match kind:
-		"hut":
-			b = WoodenHut.new()
-		"stone":
-			b = StoneHouse.new()
-		_:
-			b = Barn.new()
-	b.building_seed = GameConfig.WORLD_SEED + index * 17
-	return b
+	return BuildingFactory.create(kind, GameConfig.WORLD_SEED + index * 17)
 
 
 func _overlaps(pos: Vector2, radius: float) -> bool:
@@ -206,40 +199,53 @@ func _setup_camera() -> void:
 		rig.height_func = terrain.height_at
 
 
-## Navigatsiyani yasaydi, aholini yaratadi va interfeysni ulaydi (2-bosqich).
-func _start_colony() -> void:
+## Hozirgi to'siqlar: binolar, qurilish maydonlari, quduq, tirik daraxtlar va toshlar.
+## Navigatsiya qayta yasalganda har safar shu funksiya chaqiriladi — kesilgan daraxt yoki
+## qazib bo'lingan tosh o'rnida to'siq qolmaydi.
+func collect_nav_obstacles() -> Dictionary:
 	var polygons: Array = []
 	for b in buildings:
-		var hw := b.footprint.x * 0.5 + 0.8
-		var back := b.footprint.y * 0.5 + 0.8
-		var front := b.footprint.y * 0.5 + maxf(b.door_clearance - 0.4, 0.8)
-		var poly := PackedVector2Array()
-		for c in [Vector3(-hw, 0, -back), Vector3(hw, 0, -back), Vector3(hw, 0, front), Vector3(-hw, 0, front)]:
-			var w: Vector3 = b.global_transform * (c as Vector3)
-			poly.append(Vector2(w.x, w.z))
-		polygons.append(poly)
+		polygons.append(b.get_nav_polygon())
+	if colony != null:
+		for s in colony.sites:
+			if is_instance_valid(s) and not s.dead and s.building != null:
+				polygons.append(s.building.get_nav_polygon())
 
 	var circles: Array = [Vector3(0, 0, 1.9)]   # quduq
 	for r in nature.tree_records:
-		var tp: Vector3 = r["pos"]
-		circles.append(Vector3(tp.x, tp.z, GameConfig.TREE_NAV_RADIUS))
-	circles.append_array(nature.rock_obstacles)
+		if r["alive"]:
+			var tp: Vector3 = r["pos"]
+			circles.append(Vector3(tp.x, tp.z, GameConfig.TREE_NAV_RADIUS))
+	for r in nature.rock_records:
+		if r["alive"]:
+			var rp: Vector3 = r["pos"]
+			circles.append(Vector3(rp.x, rp.z, r["radius"]))
+	return {"polygons": polygons, "circles": circles}
 
-	var nav := VillageNavigation.new()
+
+## Navigatsiyani yasaydi, aholini yaratadi va interfeysni ulaydi.
+func _start_colony() -> void:
+	nav = VillageNavigation.new()
 	nav.name = "Navigation"
+	nav.terrain = terrain
+	nav.obstacle_provider = collect_nav_obstacles
 	add_child(nav)
-	nav.bake(terrain, polygons, circles)
+	nav.bake_sync()
 	await get_tree().physics_frame
 	await get_tree().physics_frame
-	var map := nav.get_navigation_map()
-	NavigationServer3D.map_force_update(map)
+	NavigationServer3D.map_force_update(nav.get_navigation_map())
 
 	colony = Colony.new()
 	colony.name = "Colony"
 	add_child(colony)
-	colony.setup(clock, nature, terrain, map, buildings, self)
+	colony.setup(clock, nature, terrain, nav, buildings, self, _road_segments)
+
+	build_controller = BuildController.new()
+	build_controller.name = "BuildController"
+	add_child(build_controller)
+	build_controller.setup(colony, terrain)
 
 	hud = Hud.new()
 	hud.name = "Hud"
 	add_child(hud)
-	hud.setup(colony)
+	hud.setup(colony, build_controller)

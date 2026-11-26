@@ -3,7 +3,7 @@ extends RefCounted
 ## Odam MA'LUMOTI — vizualdan to'liq ajratilgan (Node emas).
 ## Keyingi bosqichlarda avlodlar, qarish, o'lim va hukmdor tizimi shu ma'lumotga tayanadi.
 
-enum Profession { IDLE, WOODCUTTER, GATHERER, CHILD }
+enum Profession { IDLE, WOODCUTTER, GATHERER, CHILD, BUILDER, STONECUTTER }
 
 var id: int = -1
 var given_name: String = ""
@@ -34,5 +34,9 @@ static func profession_text(p: int) -> String:
 			return "Teruvchi"
 		Profession.CHILD:
 			return "Bola"
+		Profession.BUILDER:
+			return "Quruvchi"
+		Profession.STONECUTTER:
+			return "Toshkesar"
 		_:
 			return "Bekor"
