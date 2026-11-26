@@ -1,0 +1,193 @@
+extends Node3D
+## Qishloqni yig'uvchi asosiy skript: yer, maydon, quduq, binolar, yo'llar, o'rmon.
+
+var rng := RandomNumberGenerator.new()
+var terrain: VillageTerrain
+var buildings: Array[Building] = []   # keyingi bosqichlar uchun: barcha binolar ro'yxati
+
+var _placed: Array = []               # [Vector2 pos, float radius]
+var _road_segments: Array = []        # [Vector2 a, Vector2 b]
+var _road_mat: StandardMaterial3D
+
+
+func _ready() -> void:
+	rng.seed = GameConfig.WORLD_SEED
+	_build_terrain()
+	_build_ground_skirt()
+	_build_plaza_and_well()
+	_place_buildings()
+	_build_roads()
+	_build_nature()
+	_setup_camera()
+
+
+func _build_terrain() -> void:
+	terrain = VillageTerrain.new()
+	terrain.name = "Terrain"
+	add_child(terrain)
+	terrain.build()
+
+
+## Yer chetidan tashqaridagi bo'shliqni yopadigan katta tekis taglik.
+func _build_ground_skirt() -> void:
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(1600, 1600)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = GameConfig.GRASS_COLOR.lerp(GameConfig.GRASS_DRY_COLOR, 0.5)
+	mat.roughness = 1.0
+	var mi := MeshInstance3D.new()
+	mi.mesh = plane
+	mi.material_override = mat
+	mi.position = Vector3(0, -0.06, 0)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.name = "GroundSkirt"
+	add_child(mi)
+
+
+func _build_plaza_and_well() -> void:
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = GameConfig.PLAZA_RADIUS
+	cyl.bottom_radius = GameConfig.PLAZA_RADIUS
+	cyl.height = 0.1
+	cyl.radial_segments = 32
+	cyl.rings = 1
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = GameConfig.PLAZA_COLOR
+	mat.roughness = 1.0
+	var plaza := MeshInstance3D.new()
+	plaza.mesh = cyl
+	plaza.material_override = mat
+	plaza.position = Vector3(0, 0.06, 0)
+	plaza.name = "Plaza"
+	add_child(plaza)
+
+	var well := Well.new()
+	well.name = "Well"
+	well.building_seed = 1
+	add_child(well)
+	_placed.append([Vector2.ZERO, GameConfig.PLAZA_RADIUS + 1.0])
+
+
+func _make_building(kind: String, index: int) -> Building:
+	var b: Building
+	match kind:
+		"hut":
+			b = WoodenHut.new()
+		"stone":
+			b = StoneHouse.new()
+		_:
+			b = Barn.new()
+	b.building_seed = GameConfig.WORLD_SEED + index * 17
+	return b
+
+
+func _overlaps(pos: Vector2, radius: float) -> bool:
+	for p in _placed:
+		if pos.distance_to(p[0]) < radius + float(p[1]) + 1.5:
+			return true
+	return false
+
+
+func _place_buildings() -> void:
+	var plan: Array = GameConfig.VILLAGE_PLAN
+	var n := plan.size()
+	for i in range(n):
+		var kind: String = plan[i]
+		var b := _make_building(kind, i)
+		var base_r: float = GameConfig.RING_RADIUS[kind]
+		var pos := Vector2.ZERO
+		for attempt in range(30):
+			var ang := TAU * float(i) / n + GameConfig.RING_ANGLE_OFFSET + rng.randf_range(-0.1, 0.1) * (1.0 + attempt * 0.15)
+			var r := base_r + rng.randf_range(-2.0, 2.0)
+			pos = Vector2(cos(ang), sin(ang)) * r
+			if not _overlaps(pos, b.get_radius()):
+				break
+		var to_center := -pos.normalized()
+		b.position = Vector3(pos.x, 0.0, pos.y)
+		b.rotation.y = atan2(to_center.x, to_center.y) + rng.randf_range(-0.22, 0.22)
+		b.name = "%s_%d" % [b.building_name, i]
+		add_child(b)
+		buildings.append(b)
+		_placed.append([pos, b.get_radius()])
+
+
+func _build_roads() -> void:
+	_road_mat = StandardMaterial3D.new()
+	_road_mat.albedo_color = GameConfig.ROAD_COLOR
+	_road_mat.roughness = 1.0
+
+	for b in buildings:
+		var door := b.global_transform * b.get_door_position()
+		var target := Vector2(door.x, door.z)
+		_add_road(Vector2.ZERO, target, GameConfig.ROAD_WIDTH * rng.randf_range(0.85, 1.1))
+
+	# qishloqdan tashqariga chiqadigan ikki yo'l (binolar orasidagi bo'shliqlardan)
+	var n := GameConfig.VILLAGE_PLAN.size()
+	for gap in [n - 1, 2]:
+		var ang := TAU * (float(gap) + 0.5) / n + GameConfig.RING_ANGLE_OFFSET
+		var end := Vector2(cos(ang), sin(ang)) * GameConfig.OUT_ROAD_LENGTH
+		_add_road(Vector2.ZERO, end, GameConfig.ROAD_WIDTH * 1.1)
+
+
+func _add_road(a: Vector2, b: Vector2, width: float) -> void:
+	_road_segments.append([a, b])
+	var segs := 5
+	var dir := b - a
+	var perp := Vector2(-dir.y, dir.x).normalized()
+	var pts: Array[Vector2] = []
+	for k in range(segs + 1):
+		var p := a.lerp(b, float(k) / segs)
+		if k > 0 and k < segs:
+			p += perp * rng.randf_range(-0.9, 0.9)
+		pts.append(p)
+	for k in range(segs):
+		_add_road_piece(pts[k], pts[k + 1], width)
+	for k in range(1, segs + 1):
+		_add_road_joint(pts[k], width)
+
+
+func _add_road_piece(a: Vector2, b: Vector2, width: float) -> void:
+	var d := b - a
+	var box := BoxMesh.new()
+	box.size = Vector3(width, GameConfig.ROAD_HEIGHT, d.length() + 0.05)
+	var mi := MeshInstance3D.new()
+	mi.mesh = box
+	mi.material_override = _road_mat
+	var mid := (a + b) * 0.5
+	mi.position = Vector3(mid.x, GameConfig.ROAD_Y, mid.y)
+	mi.rotation.y = atan2(d.x, d.y)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+
+func _add_road_joint(p: Vector2, width: float) -> void:
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = width * 0.5
+	cyl.bottom_radius = width * 0.5
+	cyl.height = GameConfig.ROAD_HEIGHT
+	cyl.radial_segments = 12
+	cyl.rings = 1
+	var mi := MeshInstance3D.new()
+	mi.mesh = cyl
+	mi.material_override = _road_mat
+	mi.position = Vector3(p.x, GameConfig.ROAD_Y, p.y)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+
+func _build_nature() -> void:
+	var nature := VillageNature.new()
+	nature.name = "Nature"
+	nature.terrain = terrain
+	for p in _placed:
+		var v: Vector2 = p[0]
+		nature.avoid_circles.append(Vector3(v.x, v.y, float(p[1]) + 1.0))
+	nature.avoid_segments = _road_segments
+	add_child(nature)
+	nature.build()
+
+
+func _setup_camera() -> void:
+	var rig := get_node_or_null("CameraRig") as CameraRig
+	if rig != null:
+		rig.height_func = terrain.height_at

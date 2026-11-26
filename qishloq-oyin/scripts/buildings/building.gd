@@ -1,0 +1,120 @@
+class_name Building
+extends Node3D
+## Barcha binolarning bazaviy klassi.
+## Keyingi bosqichlarda shu yerga: yashovchilar, resurs ombori, ish joyi va h.k. qo'shiladi.
+## Konventsiya: bino old tomoni (eshik) +Z yo'nalishida, markazi (0,0,0), yerda turadi.
+
+var building_seed: int = 0
+var building_name: String = "Bino"
+var footprint: Vector2 = Vector2(4, 4)   # (kenglik X, chuqurlik Z)
+var door_clearance: float = 1.5          # eshik oldidagi bo'sh joy (yo'l shu yerda tugaydi)
+var rng := RandomNumberGenerator.new()
+var _tint: float = 1.0
+
+
+func _ready() -> void:
+	rng.seed = building_seed
+	_tint = rng.randf_range(0.93, 1.07)   # har bir bino rangi biroz farq qilsin
+	build()
+
+
+## Subklasslar shu funksiyani override qiladi.
+func build() -> void:
+	pass
+
+
+## Eshik oldidagi nuqta (binoning lokal koordinatasida).
+func get_door_position() -> Vector3:
+	return Vector3(0, 0, footprint.y * 0.5 + door_clearance)
+
+
+func get_radius() -> float:
+	return footprint.length() * 0.5
+
+
+# ------------------------------------------------------------
+# Yordamchi funksiyalar
+# ------------------------------------------------------------
+func make_material(color: Color, roughness: float = 0.95) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(color.r * _tint, color.g * _tint, color.b * _tint)
+	m.roughness = roughness
+	return m
+
+
+func _add_mesh(mesh: Mesh, pos: Vector3, mat: Material, parent: Node3D = null) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.position = pos
+	if parent == null:
+		parent = self
+	parent.add_child(mi)
+	return mi
+
+
+func add_box(size: Vector3, pos: Vector3, mat: Material, parent: Node3D = null) -> MeshInstance3D:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	return _add_mesh(mesh, pos, mat, parent)
+
+
+func add_prism(size: Vector3, pos: Vector3, mat: Material, parent: Node3D = null) -> MeshInstance3D:
+	var mesh := PrismMesh.new()
+	mesh.size = size
+	return _add_mesh(mesh, pos, mat, parent)
+
+
+func add_cylinder(radius_top: float, radius_bottom: float, height: float, pos: Vector3, mat: Material, segments: int = 12, parent: Node3D = null) -> MeshInstance3D:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius_top
+	mesh.bottom_radius = radius_bottom
+	mesh.height = height
+	mesh.radial_segments = segments
+	mesh.rings = 1
+	return _add_mesh(mesh, pos, mat, parent)
+
+
+## Ikki qiyali tom + ikki uchidagi uchburchak "gable" + tepa to'sin.
+## w, d — devor o'lchami; rise — tom balandligi; base_y — tom boshlanadigan balandlik.
+func add_gabled_roof(w: float, d: float, rise: float, base_y: float, overhang: float, roof_mat: Material, gable_mat: Material, ridge_along_x: bool) -> void:
+	var rw := w + overhang * 2.0
+	var rd := d + overhang * 2.0
+	var cy := base_y + rise * 0.5
+	var ridge_mat := make_material((roof_mat as StandardMaterial3D).albedo_color.darkened(0.25))
+	if ridge_along_x:
+		var roof := add_prism(Vector3(rd, rise, rw), Vector3(0, cy, 0), roof_mat)
+		roof.rotation.y = PI * 0.5
+		for sgn in [-1.0, 1.0]:
+			var g := add_prism(Vector3(rd, rise, 0.06), Vector3(sgn * (rw * 0.5 + 0.03), cy, 0), gable_mat)
+			g.rotation.y = PI * 0.5
+		add_box(Vector3(rw + 0.1, 0.14, 0.22), Vector3(0, base_y + rise + 0.02, 0), ridge_mat)
+	else:
+		add_prism(Vector3(rw, rise, rd), Vector3(0, cy, 0), roof_mat)
+		for sgn in [-1.0, 1.0]:
+			add_prism(Vector3(rw, rise, 0.06), Vector3(0, cy, sgn * (rd * 0.5 + 0.03)), gable_mat)
+		add_box(Vector3(0.22, 0.14, rd + 0.1), Vector3(0, base_y + rise + 0.02, 0), ridge_mat)
+
+
+## Eshik. pos — eshik pastki markazi (devor yuzasida), rot_y — qaysi tomonga qaraydi.
+func add_door(pos: Vector3, rot_y: float, size: Vector2, frame_mat: Material, door_mat: Material) -> void:
+	var pivot := Node3D.new()
+	pivot.position = pos
+	pivot.rotation.y = rot_y
+	add_child(pivot)
+	add_box(Vector3(size.x + 0.24, size.y + 0.12, 0.12), Vector3(0, (size.y + 0.12) * 0.5, 0), frame_mat, pivot)
+	add_box(Vector3(size.x, size.y, 0.16), Vector3(0, size.y * 0.5, 0.02), door_mat, pivot)
+	add_box(Vector3(0.08, 0.08, 0.06), Vector3(size.x * 0.32, size.y * 0.5, 0.12), frame_mat, pivot)
+
+
+## Deraza. pos — deraza markazi (devor yuzasida).
+func add_window(pos: Vector3, rot_y: float, size: Vector2, frame_mat: Material, glass_mat: Material) -> void:
+	var pivot := Node3D.new()
+	pivot.position = pos
+	pivot.rotation.y = rot_y
+	add_child(pivot)
+	add_box(Vector3(size.x + 0.16, size.y + 0.16, 0.1), Vector3.ZERO, frame_mat, pivot)
+	add_box(Vector3(size.x, size.y, 0.14), Vector3.ZERO, glass_mat, pivot)
+	add_box(Vector3(0.05, size.y, 0.16), Vector3.ZERO, frame_mat, pivot)
+	add_box(Vector3(size.x, 0.05, 0.16), Vector3.ZERO, frame_mat, pivot)
+	add_box(Vector3(size.x + 0.3, 0.06, 0.22), Vector3(0, -size.y * 0.5 - 0.11, 0.08), frame_mat, pivot)

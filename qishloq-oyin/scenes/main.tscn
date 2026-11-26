@@ -1,0 +1,22 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/village.gd" id="1_village"]
+[ext_resource type="Script" path="res://scripts/atmosphere.gd" id="2_atmo"]
+[ext_resource type="Script" path="res://scripts/camera_rig.gd" id="3_cam"]
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_village")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+script = ExtResource("2_atmo")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+
+[node name="CameraRig" type="Node3D" parent="."]
+script = ExtResource("3_cam")
+
+[node name="Camera3D" type="Camera3D" parent="CameraRig"]
+current = true
+fov = 60.0
+near = 0.5
+far = 700.0
