@@ -11,12 +11,12 @@ Tashqi asset ishlatilmagan: hamma narsa kod orqali primitiv shakllardan (Box, Pr
 ## Ochish va ishga tushirish
 
 1. Godot 4.3 yoki yangiroq versiyani o'rnating (sinab ko'rilgan: 4.7.2, Forward+ renderer).
-2. Godot'da **Import** → `qishloq-oyin/project.godot` faylini tanlang.
+2. Godot'da **Import** → `project.godot` faylini tanlang.
 3. Birinchi ochilganda skriptlar import bo'ladi (bir necha soniya).
 4. **F5** bosing (asosiy sahna `scenes/main.tscn` avtomatik ishga tushadi).
 
-Terminaldan: `godot --path qishloq-oyin`
-Xatolarni tekshirish (oynasiz): `godot --headless --path qishloq-oyin --quit-after 120`
+Terminaldan: `godot --path .`
+Xatolarni tekshirish (oynasiz): `godot --headless --path . --quit-after 120`
 
 ## Kamera boshqaruvi
 
@@ -64,7 +64,7 @@ Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstant
 ## Fayllar xaritasi
 
 ```
-qishloq-oyin/
+.
 ├── project.godot
 ├── data/
 │   ├── config.gd            ← BARCHA ranglar, o'lchamlar, miqdorlar, tezliklar (GameConfig)
