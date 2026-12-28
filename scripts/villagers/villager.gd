@@ -40,12 +40,13 @@ var _path: PackedVector3Array = PackedVector3Array()
 var _path_i: int = 0
 var _rng := RandomNumberGenerator.new()
 
-var _visual: Node3D
-var _body: MeshInstance3D
-var _pack: MeshInstance3D
-var _body_mat: StandardMaterial3D
-var _pack_mat: StandardMaterial3D
-var _anim_t: float = 0.0
+var _visual: MeshInstance3D
+var _look: Dictionary = {}              # hozirgi ko'rinish (VillagerModel.mesh_for kaliti)
+var _walk_t: float = 0.0                # qadam fazasi
+var _walk_k: float = 0.0                # yurish kuchi 0..1 (silliq)
+var _work_t: float = 0.0
+var _work_k: float = 0.0
+var _work_kind: int = VillagerModel.Work.NONE
 
 
 func setup(p_data: VillagerData, p_colony: Colony) -> void:
@@ -70,135 +71,164 @@ func setup(p_data: VillagerData, p_colony: Colony) -> void:
 # ------------------------------------------------------------
 # Vizual
 # ------------------------------------------------------------
-## Hamma odam uchun umumiy shakl va materiallar (aholi ko'payganda xotira va chizish yengil bo'lishi uchun).
-static var _shared: Dictionary = {}
-
-
-static func _ensure_shared() -> void:
-	if not _shared.is_empty():
-		return
-	var body := CapsuleMesh.new()
-	body.radius = 0.2
-	body.height = 0.9
-	body.radial_segments = 8
-	body.rings = 3
-	var head := SphereMesh.new()
-	head.radius = 0.15
-	head.height = 0.3
-	head.radial_segments = 8
-	head.rings = 4
-	var hat := SphereMesh.new()
-	hat.radius = 0.16
-	hat.height = 0.2
-	hat.radial_segments = 8
-	hat.rings = 3
-	var pack := BoxMesh.new()
-	pack.size = Vector3(0.34, 0.3, 0.2)
-	_shared = {"body": body, "head": head, "hat": hat, "pack": pack}
-	for m in [["skin", GameConfig.SKIN_COLOR], ["cover_f", GameConfig.HEAD_COVER_FEMALE_COLOR], ["cover_m", GameConfig.HAIR_MALE_COLOR]]:
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = m[1]
-		mat.roughness = 1.0
-		_shared[m[0]] = mat
-
-
 func _build_visual() -> void:
-	_visual = Node3D.new()
+	_visual = MeshInstance3D.new()
+	_visual.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	add_child(_visual)
 	update_age_scale()
 
-	_body_mat = StandardMaterial3D.new()
-	_body_mat.roughness = 1.0
-	_ensure_shared()
-	var skin: StandardMaterial3D = _shared["skin"]
-	var cover: StandardMaterial3D = _shared["cover_f" if data.female else "cover_m"]
 
-	_body = MeshInstance3D.new()
-	_body.mesh = _shared["body"]
-	_body.material_override = _body_mat
-	_body.position = Vector3(0, 0.5, 0)
-	_visual.add_child(_body)
-
-	var head := MeshInstance3D.new()
-	head.mesh = _shared["head"]
-	head.material_override = skin
-	head.position = Vector3(0, 1.08, 0)
-	_visual.add_child(head)
-
-	var hat := MeshInstance3D.new()
-	hat.mesh = _shared["hat"]
-	hat.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	hat.material_override = cover
-	hat.position = Vector3(0, 1.15, -0.01)
-	_visual.add_child(hat)
-
-	# orqadagi yuk (o'tin, ovqat yoki tosh)
-	_pack_mat = StandardMaterial3D.new()
-	_pack_mat.roughness = 1.0
-	_pack = MeshInstance3D.new()
-	_pack.mesh = _shared["pack"]
-	_pack.material_override = _pack_mat
-	_pack.position = Vector3(0, 0.62, -0.26)
-	_pack.visible = false
-	_visual.add_child(_pack)
-
+## Bola ulg'aygan sari bo'yi o'sadi, boshi gavdasiga nisbatan kichrayadi; qariya bukchayadi.
+func update_age_scale() -> void:
+	var grown := clampf(float(data.age) / GameConfig.MARRY_AGE, 0.0, 1.0)
+	var s := GameConfig.VILLAGER_SCALE * lerpf(GameConfig.CHILD_MIN_SCALE, 1.0, grown)
+	if data.female:
+		s *= 0.95
+	var v := GameConfig.PEOPLE_BUILD_VARIATION
+	s *= 1.0 + (_trait(1) - 0.5) * v
+	var wide := s * (1.0 + (_trait(2) - 0.5) * 2.0 * v)
+	_visual.scale = Vector3(wide, s, wide)
 	update_clothes()
 
 
-## Bola ulg'aygan sari bo'yi o'sadi.
-func update_age_scale() -> void:
-	var s := GameConfig.VILLAGER_SCALE
-	if data.is_child():
-		s *= 0.55 + 0.45 * float(data.age) / GameConfig.CHILD_AGE
-	_visual.scale = Vector3(s, s, s)
+## Odamning o'zgarmas belgisi 0..1 (soch, teri, bo'y...): saqlanmaydi, id dan chiqadi.
+func _trait(n: int) -> float:
+	return float(hash(Vector2i(data.id, n)) % 1000) / 1000.0
 
 
+func is_elder() -> bool:
+	return data.age >= GameConfig.OLD_AGE_FROM
+
+
+## Kiyim, soch va asbob: kasb, yosh yoki sog'liq o'zgarganda chaqiriladi.
 func update_clothes() -> void:
+	var cloth: Color = GameConfig.CLOTHES_IDLE
 	match data.profession:
 		VillagerData.Profession.WOODCUTTER:
-			_body_mat.albedo_color = GameConfig.CLOTHES_WOODCUTTER
+			cloth = GameConfig.CLOTHES_WOODCUTTER
 		VillagerData.Profession.GATHERER:
-			_body_mat.albedo_color = GameConfig.CLOTHES_GATHERER
+			cloth = GameConfig.CLOTHES_GATHERER
 		VillagerData.Profession.CHILD:
-			_body_mat.albedo_color = GameConfig.CLOTHES_CHILD
+			cloth = GameConfig.CLOTHES_CHILD
 		VillagerData.Profession.BUILDER:
-			_body_mat.albedo_color = GameConfig.CLOTHES_BUILDER
+			cloth = GameConfig.CLOTHES_BUILDER
 		VillagerData.Profession.STONECUTTER:
-			_body_mat.albedo_color = GameConfig.CLOTHES_STONECUTTER
+			cloth = GameConfig.CLOTHES_STONECUTTER
 		VillagerData.Profession.FARMER:
-			_body_mat.albedo_color = GameConfig.CLOTHES_FARMER
+			cloth = GameConfig.CLOTHES_FARMER
 		VillagerData.Profession.HUNTER:
-			_body_mat.albedo_color = GameConfig.CLOTHES_HUNTER
+			cloth = GameConfig.CLOTHES_HUNTER
 		VillagerData.Profession.MILLER:
-			_body_mat.albedo_color = GameConfig.CLOTHES_MILLER
+			cloth = GameConfig.CLOTHES_MILLER
 		VillagerData.Profession.BAKER:
-			_body_mat.albedo_color = GameConfig.CLOTHES_BAKER
+			cloth = GameConfig.CLOTHES_BAKER
 		VillagerData.Profession.SMITH:
-			_body_mat.albedo_color = GameConfig.CLOTHES_SMITH
-		_:
-			_body_mat.albedo_color = GameConfig.CLOTHES_IDLE
-	if data.sick:
-		_body_mat.albedo_color = _body_mat.albedo_color.lerp(GameConfig.SICK_TINT, 0.5)
+			cloth = GameConfig.CLOTHES_SMITH
+	var shade := (_trait(3) - 0.5) * 2.0 * GameConfig.PEOPLE_CLOTH_VARIATION
+	cloth = cloth.lightened(shade) if shade > 0.0 else cloth.darkened(-shade)
+	var skins: Array = GameConfig.SKIN_COLORS
+	var hairs: Array = GameConfig.HAIR_COLORS
+	_visual.set_instance_shader_parameter("cloth_col", cloth)
+	_visual.set_instance_shader_parameter("skin_col", skins[int(_trait(4) * skins.size())])
+	_visual.set_instance_shader_parameter("hair_col", GameConfig.HAIR_ELDER_COLOR if is_elder() else hairs[int(_trait(5) * hairs.size())])
+	_refresh_look()
 
 
 func _update_pack() -> void:
-	_pack.visible = cargo != Cargo.NONE
-	if cargo != Cargo.NONE:
-		_pack_mat.albedo_color = GameConfig.CARGO_COLORS[CARGO_KINDS[cargo]]
+	_refresh_look()
+
+
+## Qo'ldagi asbob: ish paytida ishga qarab, boshqa payt kasbga qarab.
+func _tool_name() -> String:
+	if data.is_child():
+		return ""
+	if state == State.WORKING:
+		match goal:
+			Goal.TREE:
+				return "axe"
+			Goal.ROCK:
+				return "pick"
+			Goal.BUILD:
+				return "hammer"
+			Goal.FIELD:
+				return "hoe" if _field_mode == "plant" else "sickle"
+			Goal.HUNT:
+				return "bow"
+			Goal.BUSH:
+				return "basket"
+			Goal.WORKSHOP:
+				return "hammer" if data.profession == VillagerData.Profession.SMITH else ""
+	match data.profession:
+		VillagerData.Profession.WOODCUTTER:
+			return "axe"
+		VillagerData.Profession.STONECUTTER:
+			return "pick"
+		VillagerData.Profession.BUILDER, VillagerData.Profession.SMITH:
+			return "hammer"
+		VillagerData.Profession.FARMER:
+			return "hoe"
+		VillagerData.Profession.HUNTER:
+			return "bow"
+		VillagerData.Profession.GATHERER:
+			return "basket"
+		VillagerData.Profession.BAKER:
+			return "peel"
+	return "cane" if is_elder() else ""
+
+
+func _work_of_goal() -> int:
+	if state != State.WORKING:
+		return VillagerModel.Work.NONE
+	match goal:
+		Goal.TREE, Goal.ROCK:
+			return VillagerModel.Work.STRIKE
+		Goal.BUILD:
+			return VillagerModel.Work.HAMMER
+		Goal.FIELD:
+			return VillagerModel.Work.STRIKE if _field_mode == "plant" else VillagerModel.Work.BEND
+		Goal.HUNT:
+			return VillagerModel.Work.BOW
+		Goal.MARKET:
+			return VillagerModel.Work.TALK
+		Goal.WORKSHOP:
+			return VillagerModel.Work.HAMMER if data.profession == VillagerData.Profession.SMITH else VillagerModel.Work.KNEAD
+	return VillagerModel.Work.BEND
+
+
+## Mesh faqat ko'rinish o'zgarganda almashadi (yasalgan mesh'lar umumiy keshda turadi).
+func _refresh_look() -> void:
+	var look := {
+		"female": data.female, "child": data.is_child(), "elder": is_elder(), "job": data.profession,
+		"style": int(_trait(6) * 3.0), "tool": _tool_name() if cargo == Cargo.NONE else "",
+		"cargo": CARGO_KINDS.get(cargo, "")}
+	if look != _look:
+		_look = look
+		_visual.mesh = VillagerModel.mesh_for(look)
+	var grown := clampf(float(data.age) / GameConfig.MARRY_AGE, 0.0, 1.0)
+	_visual.set_instance_shader_parameter("build", Vector4(lerpf(GameConfig.CHILD_HEAD_SCALE, 1.0, grown),
+		1.0 if look["tool"] != "" else 0.0, VillagerModel.TOOL_HOLD.get(look["tool"], VillagerModel.Hold.HAND), 1.0 if data.sick else 0.0))
 
 
 func _update_anim(dt: float) -> void:
+	if not visible:
+		return
+	var kind := _work_of_goal()
+	if kind != _work_kind:
+		if kind != VillagerModel.Work.NONE:
+			_work_t = 0.0
+		_work_kind = kind
+		_refresh_look()
+	var k := 1.0 - exp(-GameConfig.PEOPLE_BLEND * dt)
+	_walk_k = lerpf(_walk_k, 1.0 if state == State.MOVING else 0.0, k)
+	_work_k = lerpf(_work_k, 1.0 if kind != VillagerModel.Work.NONE else 0.0, k)
 	if state == State.MOVING:
-		_anim_t += dt * 9.0
-		_visual.position.y = absf(sin(_anim_t)) * 0.06
-		_visual.rotation.x = 0.0
-	elif state == State.WORKING and goal != Goal.MARKET:
-		_anim_t += dt * 6.0
-		_visual.position.y = 0.0
-		_visual.rotation.x = sin(_anim_t) * 0.25
-	else:
-		_visual.position.y = 0.0
-		_visual.rotation.x = 0.0
+		_walk_t = fmod(_walk_t + dt * GameConfig.WALK_SPEED / (GameConfig.PEOPLE_STEP_LENGTH * _visual.scale.y / GameConfig.VILLAGER_SCALE) * PI, TAU)
+	if kind != VillagerModel.Work.NONE:
+		_work_t = fmod(_work_t + dt * GameConfig.PEOPLE_WORK_TEMPO, TAU)
+	var lamp := VillageLighting.torch_level(colony.clock.hour()) if _work_kind == VillagerModel.Work.NONE else 0.0
+	_visual.set_instance_shader_parameter("walk", Vector4(_walk_t, _walk_k, _work_t, _work_k))
+	_visual.set_instance_shader_parameter("pose", Vector4(_work_kind, 1.0 if cargo != Cargo.NONE else 0.0, lamp,
+		GameConfig.ELDER_STOOP if is_elder() else 0.0))
 
 
 # ------------------------------------------------------------

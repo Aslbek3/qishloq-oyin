@@ -144,6 +144,31 @@ const WOOD_PER_TREE := 5              # bitta daraxtdan o'tin
 const FOOD_PER_TRIP := 4              # bir safar terilgan ovqat
 const TREE_NAV_RADIUS := 0.7          # daraxt atrofida yurib bo'lmaydigan doira
 
+# Odam ko'rinishi (shakli: scripts/villagers/villager_model.gd)
+const PEOPLE_STEP_LENGTH := 1.0       # bir qadam (metr): kichik = qadam tezroq
+const PEOPLE_STRIDE := 0.52           # oyoq ochilishi (radian)
+const PEOPLE_WORK_TEMPO := 4.2        # ish harakati tezligi (radian/sekund)
+const PEOPLE_BLEND := 7.0             # turishdan yurishga o'tish silliqligi (1/sekund)
+const PEOPLE_LOD_EDGE := 0.035        # uzoqda sodda shaklga o'tish (kichik = uzoqroqda ham batafsil)
+const PEOPLE_CLOTH_VARIATION := 0.14  # bir kasbdagilar kiyimi rangi qancha farq qiladi
+const PEOPLE_BUILD_VARIATION := 0.05  # bo'y va yelka farqi (ulush)
+const CHILD_HEAD_SCALE := 1.45        # eng kichik bolaning boshi (kattada 1)
+const CHILD_MIN_SCALE := 0.48         # chaqaloq bo'yi (kattaga nisbatan)
+const ELDER_STOOP := 0.2              # qariyaning bukchayishi (radian)
+const SKIN_COLORS := [Color("d0a584"), Color("c4a07e"), Color("b58a66"), Color("dcb596")]
+const HAIR_COLORS := [Color("2b2019"), Color("4a3220"), Color("6b4a2a"), Color("8a6238"), Color("3a2b20")]
+const HAIR_ELDER_COLOR := Color("b9b6b0")
+const CLOTHES_HOSE_COLOR := Color("4b4238")
+const LEATHER_COLOR := Color("4d3422")
+const LINEN_COLOR := Color("cfc6b0")
+const FELT_COLOR := Color("4a4136")
+const STRAW_COLOR := Color("b89a56")
+const METAL_COLOR := Color("80868c")
+const TOOL_WOOD_COLOR := Color("7d5d3c")
+const EYE_WHITE_COLOR := Color("e6e0d6")
+const EYE_COLOR := Color("2a2220")
+const LIP_TINT := Color(0.86, 0.68, 0.66)     # lab: teri rangiga ko'paytiriladi
+
 # Vaqt (0..1: 0 = yarim tun, 0.25 = tong, 0.5 = tush, 0.75 = shom)
 const DAY_LENGTH_SECONDS := 120.0     # 1 o'yin kuni = 2 daqiqa (1x tezlikda)
 const START_TIME := 0.30
@@ -152,12 +177,10 @@ const NIGHT_END := 0.24
 const SUN_MAX_ELEVATION := 62.0
 
 # Kasb kiyim ranglari
-const SKIN_COLOR := Color("c4a07e")
 const CLOTHES_IDLE := Color("66707a")
 const CLOTHES_WOODCUTTER := Color("7a4a2a")
 const CLOTHES_GATHERER := Color("5d6e38")
 const CLOTHES_CHILD := Color("93743e")
-const HAIR_MALE_COLOR := Color("3a2b20")
 const HEAD_COVER_FEMALE_COLOR := Color("b3a690")
 const SELECTION_COLOR := Color("e8c14a")
 
