@@ -15,6 +15,7 @@ signal message(text: String)       # interfeysga xabar (qurilish, o'lim va h.k.)
 const MANAGED_PROFESSIONS := [
 	VillagerData.Profession.BUILDER, VillagerData.Profession.WOODCUTTER, VillagerData.Profession.GATHERER,
 	VillagerData.Profession.STONECUTTER, VillagerData.Profession.FARMER, VillagerData.Profession.HUNTER,
+	VillagerData.Profession.MILLER, VillagerData.Profession.BAKER, VillagerData.Profession.SMITH,
 ]
 
 var clock: GameClock
@@ -43,7 +44,11 @@ var selected_building: Node = null
 # Resurslar
 var wood: int = GameConfig.START_WOOD
 var stone: int = GameConfig.START_STONE
-var food: int = GameConfig.START_FOOD
+var food: int = GameConfig.START_FOOD    # rezavor va go'sht
+var wheat: int = 0
+var flour: int = 0
+var bread: int = 0
+var tools: int = 0
 var reserved: Dictionary = {"wood": 0, "stone": 0}   # quruvchilar olib ketayotgan (band qilingan)
 
 # Qurilish
@@ -236,20 +241,23 @@ func occupied_houses() -> Array[int]:
 # ------------------------------------------------------------
 # Resurslar
 # ------------------------------------------------------------
+## kind: GameConfig.RESOURCE_NAMES kaliti (shu nomdagi o'zgaruvchi).
 func stock_of(kind: String) -> int:
-	return wood if kind == "wood" else stone
+	return int(get(kind))
+
+
+## Ombordagi yesa bo'ladigan hamma narsa (1 dona = 1 ovqat).
+func edible_stock() -> int:
+	return bread + food + flour + wheat
 
 
 ## Zaxira minus quruvchilar band qilganlari.
 func available(kind: String) -> int:
-	return maxi(0, stock_of(kind) - int(reserved[kind]))
+	return maxi(0, stock_of(kind) - int(reserved.get(kind, 0)))
 
 
 func add_stock(kind: String, amount: int) -> void:
-	if kind == "wood":
-		wood = maxi(0, wood + amount)
-	else:
-		stone = maxi(0, stone + amount)
+	set(kind, maxi(0, stock_of(kind) + amount))
 	resources_changed.emit()
 
 
@@ -270,14 +278,77 @@ func take_reserved(kind: String, amount: int) -> int:
 
 
 func deposit(cargo: int, amount: int) -> void:
-	match cargo:
-		Villager.Cargo.WOOD:
-			wood += amount
-		Villager.Cargo.STONE:
-			stone += amount
-		Villager.Cargo.FOOD:
-			food += amount
-	resources_changed.emit()
+	add_stock(Villager.CARGO_KINDS[cargo], amount)
+
+
+# ------------------------------------------------------------
+# Ustaxonalar va asboblar
+# ------------------------------------------------------------
+## Hunarmandga bo'sh joyi bor eng yaqin ustaxona (kind: "mill", "bakery", "smithy"); yo'q bo'lsa null.
+func find_workshop(kind: String, from: Vector3) -> Workshop:
+	var best: Workshop = null
+	var best_d := INF
+	for b in building_list:
+		if building_kind_of(b) != kind or not (b as Workshop).has_room():
+			continue
+		var d := from.distance_squared_to(b.global_position)
+		if d < best_d:
+			best_d = d
+			best = b
+	return best
+
+
+## Bitta partiya uchun qancha xomashyo olish mumkin (0 = hozir ish yo'q).
+## Qurilishlar kutayotgan o'tin va tosh, uylarni isitishga kerakli o'tin hunarmandga berilmaydi.
+func craft_input(kind: String) -> int:
+	var c: Dictionary = GameConfig.CRAFTS[kind]
+	if c["output"] == "tools" and tools >= tool_target():
+		return 0
+	if c["fuel"] != "" and _spare(c["fuel"]) < int(c["fuel_amount"]):
+		return 0
+	var n := mini(int(c["batch"]), _spare(c["input"]))
+	return n if n >= int(c["min"]) else 0
+
+
+func _spare(kind: String) -> int:
+	var n := available(kind)
+	if kind == "wood" or kind == "stone":
+		for s in sites:
+			if not s.done and not s.dead:
+				n -= maxi(0, s.missing(kind))
+	if kind == "wood":
+		n -= occupied_houses().size() * int(GameConfig.HEAT_WOOD_PER_DAY[clock.season]) * GameConfig.CRAFT_KEEP_HEAT_DAYS
+	return n
+
+
+## Temirchi omborda saqlaydigan asboblar soni.
+func tool_target() -> int:
+	var n := 0
+	for v in villagers:
+		if VillagerData.uses_tool(v.data.profession):
+			n += 1
+	return maxi(GameConfig.TOOL_STOCK_MIN, ceili(n * GameConfig.TOOL_STOCK_PER_WORKER))
+
+
+## Ishchi yangi asbob oladi. Zaxira bo'lmasa false.
+func take_tool(d: VillagerData) -> bool:
+	if tools <= 0:
+		return false
+	add_stock("tools", -1)
+	d.tool_left = GameConfig.TOOL_LIFE_SECONDS
+	economy.charge_tool(d)
+	return true
+
+
+## Hunarmandi bor-u, ustaxonasi yo'q kasblar haqida eslatma.
+func _craft_notes() -> Array[String]:
+	var out: Array[String] = []
+	var counts := profession_counts()
+	for p in MANAGED_PROFESSIONS:
+		var kind := VillagerData.craft_of(p)
+		if kind != "" and int(counts[p]) > 0 and nearest_building_of_kind(kind, Vector3.ZERO) == null:
+			out.append("%s ishsiz: %s qurilmagan" % [VillagerData.profession_text(p), GameConfig.BUILD_DEFS[kind]["name"]])
+	return out
 
 
 # ------------------------------------------------------------
@@ -415,6 +486,7 @@ func _update_warning() -> void:
 	var notes := survival.forecast_warnings()
 	if demography.housing_short:
 		notes.append("Uy yetishmayapti: yangi oila va bolalarga joy yo'q")
+	notes.append_array(_craft_notes())
 	forecast_warning = "\n".join(notes)
 
 

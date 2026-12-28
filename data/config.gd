@@ -183,8 +183,12 @@ const BUILD_DEFS := {
 	"barn": {"name": "Ombor", "wood": 40, "stone": 0, "time": 55.0},
 	"hunter": {"name": "Ovchi kulbasi", "wood": 30, "stone": 0, "time": 45.0},
 	"market": {"name": "Bozor", "wood": 25, "stone": 5, "time": 45.0},
+	"mill": {"name": "Tegirmon", "wood": 35, "stone": 12, "time": 60.0},
+	"bakery": {"name": "Novvoyxona", "wood": 20, "stone": 18, "time": 50.0},
+	"smithy": {"name": "Temirchilik", "wood": 25, "stone": 16, "time": 50.0},
 }
-const BUILD_ORDER := ["hut", "stone", "barn", "hunter", "market"]
+# Qurilish paneli qatorlari ("field" = dala)
+const BUILD_ROWS := [["hut", "stone", "barn", "market", "field"], ["hunter", "mill", "bakery", "smithy"]]
 const BUILD_CARRY := 10               # quruvchi bir safarda ko'taradigan material
 const BUILD_MAX_WORKERS := 3          # bitta qurilishda bir vaqtda ishlovchilar
 const BUILD_MAX_HEIGHT_DIFF := 0.8    # poydevor ostida ruxsat etilgan balandlik farqi
@@ -406,7 +410,7 @@ const FIELD_GROW_DAYS := 9.0          # ekilgandan pishgunga qadar (o'yin kuni)
 const FIELD_CHUNK_M2 := 24.0          # dehqon bir safarda ishlaydigan maydon
 const FIELD_PLANT_TIME := 9.0         # bir bo'lakni ekish (sekund)
 const FIELD_HARVEST_TIME := 9.0       # bir bo'lakni o'rish (sekund)
-const FIELD_YIELD_PER_M2 := 0.8       # 1 m² dan hosil (ovqat)
+const FIELD_YIELD_PER_M2 := 0.8       # 1 m² dan hosil (bug'doy)
 const FIELD_SOIL_COLOR := Color("4a3a28")
 const FIELD_CROP_YOUNG := Color("7da04a")
 const FIELD_CROP_GREEN := Color("5f8a38")
@@ -472,7 +476,7 @@ const START_TREASURY := 500           # qishloq xazinasi
 const BIRTH_COINS := 25               # har tug'ilgan bolaga xazinada yangi tanga zarb qilinadi (aholi o'ssa pul yetsin)
 
 # --- Narxlar (tanga, 1 dona uchun). Haqiqiy narx zaxiraga qarab o'zgaradi. ---
-const PRICE_BASE := {"food": 4, "wood": 6, "stone": 8}
+const PRICE_BASE := {"food": 4, "wood": 6, "stone": 8, "wheat": 3, "flour": 5, "bread": 4, "tools": 24}
 const PRICE_MIN_FACTOR := 0.5         # zaxira juda ko'p bo'lsa
 const PRICE_MAX_FACTOR := 2.5         # tanqislikda
 const PRICE_FOOD_TARGET_DAYS := 15.0  # shuncha kunlik ovqat bo'lsa narx = asosiy narx
@@ -496,6 +500,36 @@ const PANTRY_DAYS := 2                # oila uyida necha kunlik ovqat saqlaydi
 const MARKET_SIZE := Vector3(7.0, 2.3, 5.0)
 const MARKET_CLOTH_COLORS := [Color("8a3f34"), Color("a8894a"), Color("4f6a5c")]
 
+# ============================================================
+# 7-BOSQICH: HUNARMANDLAR (tegirmonchi, novvoy, temirchi)
+# ============================================================
+# Dala bug'doy beradi. Uni shundayligicha (bo'tqa qilib) yesa ham bo'ladi: 1 bug'doy = 1 ovqat.
+# Tegirmon va novvoyxona orqali 1 bug'doy -> 1 un -> 2 non bo'ladi.
+# input: ombordan olinadigan mahsulot, fuel: qo'shimcha material, time: bitta partiya (sekund)
+const CRAFTS := {
+	"mill": {"input": "wheat", "batch": 10, "min": 5, "fuel": "", "fuel_amount": 0, "output": "flour", "ratio": 1.0, "time": 8.0},
+	"bakery": {"input": "flour", "batch": 10, "min": 5, "fuel": "wood", "fuel_amount": 1, "output": "bread", "ratio": 2.0, "time": 10.0},
+	"smithy": {"input": "stone", "batch": 2, "min": 2, "fuel": "wood", "fuel_amount": 2, "output": "tools", "ratio": 1.0, "time": 14.0},
+}
+const WORKSHOP_MAX_WORKERS := 2       # bitta ustaxonada bir vaqtda ishlovchilar
+const CRAFT_KEEP_HEAT_DAYS := 2       # uylarni shuncha kun isitadigan o'tinga novvoy va temirchi tegmaydi
+const EDIBLE_ORDER := ["bread", "food", "flour", "wheat"]   # avval tayyor ovqat, bug'doy eng oxirida yeyiladi
+const RESOURCE_NAMES := {"wood": "o'tin", "stone": "tosh", "food": "rezavor va go'sht", "wheat": "bug'doy", "flour": "un", "bread": "non", "tools": "asbob"}
+
+# --- Asboblar: o'tinchi, toshkesar, dehqon va quruvchi asbob bilan tezroq ishlaydi ---
+const TOOL_SPEED := 1.3
+const TOOL_LIFE_SECONDS := 480.0      # asbob shuncha ish sekundiga yetadi
+const TOOL_STOCK_PER_WORKER := 0.5    # temirchi zaxirani shu darajagacha to'ldiradi (tosh behuda ketmasin)
+const TOOL_STOCK_MIN := 4
+
+const CLOTHES_MILLER := Color("b9b2a0")
+const CLOTHES_BAKER := Color("c98f5a")
+const CLOTHES_SMITH := Color("3a3436")
+const CARGO_COLORS := {"wood": WOOD_WALL_COLOR, "stone": STONE_WALL_COLOR, "food": Color("7a2f3a"),
+	"wheat": Color("c9a640"), "flour": Color("ddd6c4"), "bread": Color("a8692f"), "tools": Color("4b5057")}
+const EMBER_COLOR := Color("ff7a2a")  # o'choq va qo'ra olovi
+
+# ============================================================
 # ODAMNI O'ZI BOSHQARISH (PlayerControl)
 # ============================================================
 const CONTROL_TREE_REACH := 2.4       # daraxtni shu masofadan kesish mumkin (metr)
@@ -505,4 +539,4 @@ const CONTROL_CAM_DISTANCE := 13.0
 const CONTROL_CAM_MIN_DISTANCE := 6.0
 const CONTROL_CAM_PITCH_DEG := 34.0
 const CONTROL_CAM_DRAG := 0.006       # o'rta tugma bilan burish sezgirligi (radian/piksel)
-const CONTROL_HINT_BOTTOM := 104.0    # izoh paneli ekran pastidan (piksel)
+const CONTROL_HINT_BOTTOM := 156.0    # izoh paneli ekran pastidan (piksel)

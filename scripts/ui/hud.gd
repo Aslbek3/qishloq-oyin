@@ -10,6 +10,7 @@ var player: PlayerControl
 var _pop: Label
 var _wood: Label
 var _food: Label
+var _tools: Label
 var _stone: Label
 var _season: Label
 var _money: Label
@@ -107,21 +108,29 @@ func _build_top_bar() -> void:
 	panel.add_theme_stylebox_override("panel", _style())
 	panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	add_child(panel)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 2)
+	panel.add_child(col)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 22)
-	panel.add_child(row)
+	col.add_child(row)
+	var res_row := HBoxContainer.new()
+	res_row.add_theme_constant_override("separation", 22)
+	col.add_child(res_row)
 
 	_pop = _label("")
 	_wood = _label("")
 	_stone = _label("")
 	_food = _label("")
+	_tools = _label("")
 	_money = _label("")
 	_season = _label("")
 	_day = _label("")
 	row.add_child(_pop)
-	row.add_child(_wood)
-	row.add_child(_stone)
-	row.add_child(_food)
+	res_row.add_child(_wood)
+	res_row.add_child(_stone)
+	res_row.add_child(_tools)
+	res_row.add_child(_food)
 	row.add_child(_money)
 	row.add_child(_season)
 	row.add_child(_day)
@@ -153,7 +162,7 @@ func _build_notice_area() -> void:
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	box.offset_top = 48
+	box.offset_top = 74
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(box)
 
@@ -201,19 +210,24 @@ func _build_build_panel() -> void:
 	_build_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_build_status)
 
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	col.add_child(row)
-	for kind in GameConfig.BUILD_ORDER:
-		var def: Dictionary = GameConfig.BUILD_DEFS[kind]
-		var btn := _make_build_button("%s\n%s" % [def["name"], _cost_text(def)], "Qurilish vaqti: %d sekund (bitta quruvchi)" % int(def["time"]))
-		btn.pressed.connect(_on_build_pressed.bind(kind))
-		row.add_child(btn)
-		_build_buttons[kind] = btn
-	var field_btn := _make_build_button("Dala\n%d o'tin" % GameConfig.FIELD_COST_WOOD, "Chap tugmani bosib tortib to'rtburchak chizing. Dehqon bahorda ekadi, kuzda o'radi.")
-	field_btn.pressed.connect(_on_build_pressed.bind(BuildController.FIELD_KIND))
-	row.add_child(field_btn)
-	_build_buttons[BuildController.FIELD_KIND] = field_btn
+	for kinds in GameConfig.BUILD_ROWS:
+		var row := HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_theme_constant_override("separation", 8)
+		col.add_child(row)
+		for kind: String in kinds:
+			var btn: Button
+			if kind == BuildController.FIELD_KIND:
+				btn = _make_build_button("Dala\n%d o'tin" % GameConfig.FIELD_COST_WOOD, "Chap tugmani bosib tortib to'rtburchak chizing. Dehqon bahorda ekadi, kuzda bug'doy o'radi.")
+			else:
+				var def: Dictionary = GameConfig.BUILD_DEFS[kind]
+				var tip := "Qurilish vaqti: %d sekund (bitta quruvchi)" % int(def["time"])
+				if GameConfig.CRAFTS.has(kind):
+					tip = "%s\n%s" % [_recipe_text(kind), tip]
+				btn = _make_build_button("%s\n%s" % [def["name"], _cost_text(def)], tip)
+			btn.pressed.connect(_on_build_pressed.bind(kind))
+			row.add_child(btn)
+			_build_buttons[kind] = btn
 
 
 func _make_build_button(text: String, tip: String) -> Button:
@@ -224,6 +238,16 @@ func _make_build_button(text: String, tip: String) -> Button:
 	btn.text = text
 	btn.tooltip_text = tip
 	return btn
+
+
+## Masalan: "10 un + 1 o'tin = 20 non".
+func _recipe_text(kind: String) -> String:
+	var c: Dictionary = GameConfig.CRAFTS[kind]
+	var n := int(c["batch"])
+	var text := "%d %s" % [n, GameConfig.RESOURCE_NAMES[c["input"]]]
+	if c["fuel"] != "":
+		text += " + %d %s" % [int(c["fuel_amount"]), GameConfig.RESOURCE_NAMES[c["fuel"]]]
+	return "%s = %d %s" % [text, roundi(n * float(c["ratio"])), GameConfig.RESOURCE_NAMES[c["output"]]]
 
 
 func _cost_text(def: Dictionary) -> String:
@@ -287,9 +311,7 @@ func _build_info_window() -> void:
 	_job_row.add_child(_label("Kasb: ", 15))
 	_job_option = OptionButton.new()
 	_job_option.focus_mode = Control.FOCUS_NONE
-	for prof in [VillagerData.Profession.IDLE, VillagerData.Profession.WOODCUTTER, VillagerData.Profession.GATHERER,
-			VillagerData.Profession.BUILDER, VillagerData.Profession.STONECUTTER, VillagerData.Profession.FARMER,
-			VillagerData.Profession.HUNTER]:
+	for prof in [VillagerData.Profession.IDLE] + Colony.MANAGED_PROFESSIONS:
 		_job_option.add_item(VillagerData.profession_text(prof), prof)
 	_job_option.item_selected.connect(_on_job_selected)
 	_job_row.add_child(_job_option)
@@ -374,6 +396,7 @@ func _build_prof_window() -> void:
 	_prof_panel.add_theme_stylebox_override("panel", _style())
 	_prof_panel.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
 	_prof_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_prof_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_prof_panel.offset_right = -12
 	_prof_panel.offset_left = -12
 	_prof_panel.visible = false
@@ -458,7 +481,8 @@ func _refresh_top() -> void:
 	_pop.text = "Aholi: %d" % colony.alive_count()
 	_wood.text = "O'tin: %d" % colony.wood
 	_stone.text = "Tosh: %d" % colony.stone
-	_food.text = "Ovqat: %d" % colony.food
+	_tools.text = "Asbob: %d" % colony.tools
+	_food.text = "Ovqat: %d  (rezavor va go'sht %d, bug'doy %d, un %d, non %d)" % [colony.edible_stock(), colony.food, colony.wheat, colony.flour, colony.bread]
 	_money.text = ("Xazina: %d" % colony.economy.treasury) if colony.economy.is_open() else "Bozor yo'q"
 	_update_clock_labels()
 	var active := 0 if colony.clock.paused else colony.clock.speed
@@ -573,6 +597,8 @@ func _refresh_info() -> void:
 	var fam := colony.economy.family_of(d)
 	if fam != null and colony.economy.is_open():
 		vit += "\nOila puli: %d tanga    Uyda ovqat: %d" % [fam.money, fam.pantry]
+	if VillagerData.uses_tool(d.profession):
+		vit += "\nAsbob: %s" % ("%d%%" % ceili(d.tool_left / GameConfig.TOOL_LIFE_SECONDS * 100.0) if d.tool_left > 0.0 else "yo'q (sekinroq ishlaydi)")
 	if d.sick:
 		vit += "\nKasal (sovuqdan)"
 	if d.satiety <= 0.0:
@@ -625,6 +651,15 @@ func _refresh_building() -> void:
 		lines.append("Isitilmoqda: %s" % ("ha" if colony.survival.is_heated(idx) else "yo'q"))
 	elif b is Barn:
 		lines.append("Ombor (resurslar umumiy)")
+	elif b is Workshop:
+		var c: Dictionary = GameConfig.CRAFTS[kind]
+		lines.append(_recipe_text(kind))
+		lines.append("Omborda: %d %s, %d %s" % [colony.stock_of(c["input"]), GameConfig.RESOURCE_NAMES[c["input"]],
+			colony.stock_of(c["output"]), GameConfig.RESOURCE_NAMES[c["output"]]])
+		var names: Array[String] = []
+		for id in (b as Workshop).worker_ids:
+			names.append(colony.get_person(id).given_name)
+		lines.append("Ishlayapti: %s" % (", ".join(names) if not names.is_empty() else "hech kim"))
 	elif b is Market:
 		lines.append_array(_market_lines())
 	var r := colony.refund_for(kind)
@@ -640,6 +675,7 @@ func _market_lines() -> Array[String]:
 	var out: Array[String] = [
 		"Xazina: %d tanga" % eco.treasury,
 		"Narxlar: ovqat %d, o'tin %d, tosh %d" % [eco.prices["food"], eco.prices["wood"], eco.prices["stone"]],
+		"Bug'doy %d, un %d, non %d, asbob %d" % [eco.prices["wheat"], eco.prices["flour"], eco.prices["bread"], eco.prices["tools"]],
 		"Kecha: ish haqi %d, savdo %d, soliq %d, yordam %d" % [y["wages"], y["sales"], y["tax"], y["aid"]],
 		"Oilalar (puli, uydagi ovqati):",
 	]

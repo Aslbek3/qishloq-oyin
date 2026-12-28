@@ -125,6 +125,7 @@ Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstant
         ├── wooden_hut.gd    ← yog'och kulba
         ├── stone_house.gd   ← tosh uy
         ├── barn.gd          ← ombor
+        ├── workshop.gd      ← ustaxonalar bazasi; mill.gd, bakery.gd, smithy.gd undan yasalgan
         └── well.gd          ← quduq
 ```
 
@@ -235,6 +236,23 @@ Muvozanat `data/config.gd` dagi "5-BOSQICH B" blokida (ratsion, hosildorlik, iss
 - Puli yetmagan oila ham ovqat oladi, lekin tanqislikda navbati oxirida. Bolalar doim birinchi.
 
 **Muvozanat.** Aholi o'sishi uchun teruvchi bir safarda 4 ovqat (oldin 3), dehqon bir safarda 24 m² (oldin 12) ishlaydigan qilindi.
+
+## Hunarmandlar (7-bosqich)
+
+Dala endi bug'doy beradi. Bug'doyni shundayligicha yesa ham bo'ladi (1 bug'doy = 1 ovqat), lekin non qilinsa ikki baravar ko'p odamni boqadi. Tegirmonsiz qishloq ham och qolmaydi.
+
+| Bino | Kasb | Bitta partiya |
+|---|---|---|
+| Tegirmon | Tegirmonchi | 10 bug'doy = 10 un |
+| Novvoyxona | Novvoy | 10 un + 1 o'tin = 20 non |
+| Temirchilik | Temirchi | 2 tosh + 2 o'tin = 2 asbob |
+
+- Hunarmand xomashyoni ombordan oladi, ustaxonada ishlaydi va mahsulotni omborga qaytaradi. Bitta ustaxonada `WORKSHOP_MAX_WORKERS` kishi ishlaydi.
+- **Asbob:** o'tinchi, toshkesar, dehqon va quruvchi asbobni temirchilikdan o'zi oladi va `TOOL_SPEED` baravar tez ishlaydi; asbob `TOOL_LIFE_SECONDS` ish sekundidan keyin yeyiladi. Zaxira yetarli bo'lsa temirchi to'xtaydi.
+- Qurilish kutayotgan material va uylarni 2 kun isitadigan o'tin hunarmandlarga berilmaydi.
+- **Bozor:** oila avval non oladi, puli yetmasa arzon bug'doy. Hunarmandga mahsulot va xomashyo narxi farqidan haq to'lanadi. Asbobni ishchining oilasi sotib oladi.
+- Hunarmandni o'zingiz ham boshqara olasiz (`G`): ombor eshigida `F` xomashyo olish, ustaxona eshigida `F` ishlash.
+- Retseptlar: `data/config.gd` dagi `CRAFTS`.
 
 ## Keyingi bosqichlar uchun tayyor joylar
 

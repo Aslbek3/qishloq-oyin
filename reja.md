@@ -8,9 +8,9 @@ Belgilar: `[x]` tayyor va repoda, `[ ]` hali repoda yo'q.
 
 - [x] **Qishloq va tabiat:** yer, o'rmon, toshlar, yo'llar, uylar, ombor, quduq
 - [x] **Aholi:** 5 oila, 18 kishi; har birining ismi, yoshi, oilasi va uyi bor
-- [x] **Kasblar:** o'tinchi, teruvchi, quruvchi, toshkesar, dehqon, ovchi
-- [x] **Resurslar:** o'tin, tosh, ovqat
-- [x] **Qurilish:** kulba, tosh uy, ombor, ovchi kulbasi, dala; binoni buzish
+- [x] **Kasblar:** o'tinchi, teruvchi, quruvchi, toshkesar, dehqon, ovchi, tegirmonchi, novvoy, temirchi
+- [x] **Resurslar:** o'tin, tosh, rezavor va go'sht, bug'doy, un, non, asbob
+- [x] **Qurilish:** kulba, tosh uy, ombor, bozor, ovchi kulbasi, tegirmon, novvoyxona, temirchilik, dala; binoni buzish
 - [x] **Yangi oila:** yangi uyga voyaga yetgan farzand ko'chib, oila ochadi
 - [x] **Kun va tun:** kun tartibi, oy, mash'alalar, deraza nuri, fonuslar
 - [x] **To'rt fasl:** qor, barglar rangi, ekish va o'rim vaqti
@@ -20,11 +20,11 @@ Belgilar: `[x]` tayyor va repoda, `[ ]` hali repoda yo'q.
 - [x] **Avlodlar:** qarish, to'y, tug'ilish, qarilikdan o'lim; yetimlarni qarindoshi oladi, oila puli merosga o'tadi
 - [x] **O'rmon tiklanishi:** kesilgan daraxt o'rnida nihol chiqib, qayta o'sadi
 - [x] **Pul va bozor:** ish haqi, zaxiraga qarab o'zgaradigan narx, soliq; pul faqat qishloq ichida aylanadi
+- [x] **Hunarmandlar:** tegirmonchi, novvoy, temirchi; dala bug'doyidan un, undan non; asbob bilan ishchilar tezroq ishlaydi
 
 ## Keyin qilinadi
 
 - [ ] **Saqlash va yuklash:** hozir o'yin yopilsa, qishloq yo'qoladi
-- [ ] **Hunarmandlar:** tegirmonchi, novvoy, temirchi (bug'doydan un, undan non)
 - [ ] **Chorva:** qo'y, sigir, tovuq; go'sht, sut, jun
 - [ ] **Oila hayoti:** qo'shnichilik, janjallar
 - [ ] **Voqealar:** qurg'oqchilik, yong'in, bo'rilar, hosil bayrami

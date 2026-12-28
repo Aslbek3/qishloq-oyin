@@ -49,7 +49,7 @@ func _process(delta: float) -> void:
 			_entries.erase(e)
 			continue
 		var idx := colony.building_list.find(b)
-		p.emitting = idx >= 0 and colony.survival.is_heated(idx)
+		p.emitting = idx >= 0 and (colony.survival.is_heated(idx) or (b is Workshop and (b as Workshop).is_working()))
 
 
 func _sync() -> void:

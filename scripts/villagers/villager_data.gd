@@ -3,7 +3,7 @@ extends RefCounted
 ## Odam MA'LUMOTI — vizualdan to'liq ajratilgan (Node emas).
 ## Keyingi bosqichlarda avlodlar, qarish, o'lim va hukmdor tizimi shu ma'lumotga tayanadi.
 
-enum Profession { IDLE, WOODCUTTER, GATHERER, CHILD, BUILDER, STONECUTTER, FARMER, HUNTER }
+enum Profession { IDLE, WOODCUTTER, GATHERER, CHILD, BUILDER, STONECUTTER, FARMER, HUNTER, MILLER, BAKER, SMITH }
 
 var id: int = -1
 var given_name: String = ""
@@ -28,6 +28,10 @@ var starving_days: float = 0.0        # to'qlik 0 da necha kun turdi
 var worked_today: bool = false        # kunlik haq oladigan ish qildi (quruvchi, ekayotgan dehqon)
 
 
+# --- Hunarmandlar (7-bosqich) ---
+var tool_left: float = 0.0            # qo'lidagi asbob yana necha ish sekundiga yetadi (0 = asbobsiz)
+
+
 func is_child() -> bool:
 	return age < GameConfig.CHILD_AGE
 
@@ -50,6 +54,23 @@ func speed_factor() -> float:
 	return f
 
 
+## Asbob ishini tezlashtiradigan kasblar.
+static func uses_tool(p: int) -> bool:
+	return p in [Profession.WOODCUTTER, Profession.STONECUTTER, Profession.FARMER, Profession.BUILDER]
+
+
+## Hunarmandning ustaxona turi (GameConfig.CRAFTS kaliti); hunarmand bo'lmasa "".
+static func craft_of(p: int) -> String:
+	match p:
+		Profession.MILLER:
+			return "mill"
+		Profession.BAKER:
+			return "bakery"
+		Profession.SMITH:
+			return "smithy"
+	return ""
+
+
 static func profession_text(p: int) -> String:
 	match p:
 		Profession.WOODCUTTER:
@@ -66,5 +87,11 @@ static func profession_text(p: int) -> String:
 			return "Dehqon"
 		Profession.HUNTER:
 			return "Ovchi"
+		Profession.MILLER:
+			return "Tegirmonchi"
+		Profession.BAKER:
+			return "Novvoy"
+		Profession.SMITH:
+			return "Temirchi"
 		_:
 			return "Bekor"

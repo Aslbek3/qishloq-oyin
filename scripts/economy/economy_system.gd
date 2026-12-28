@@ -64,9 +64,9 @@ func daily_food_need() -> int:
 	return n
 
 
-## Ombor + oilalar uyidagi ovqat.
+## Ombor + oilalar uyidagi ovqat (non, rezavor, go'sht, un va bug'doy).
 func total_food() -> int:
-	var n := colony.food
+	var n := colony.edible_stock()
 	for f in colony.families:
 		n += f.pantry
 	return n
@@ -84,7 +84,9 @@ func money_in_circulation() -> int:
 # ------------------------------------------------------------
 func update_prices() -> void:
 	var houses := maxi(1, colony.occupied_houses().size())
-	_set_price("food", GameConfig.PRICE_FOOD_TARGET_DAYS * maxi(1, daily_food_need()), total_food())
+	for kind in GameConfig.EDIBLE_ORDER:
+		_set_price(kind, GameConfig.PRICE_FOOD_TARGET_DAYS * maxi(1, daily_food_need()), total_food())
+	_set_price("tools", colony.tool_target(), colony.tools)
 	_set_price("wood", GameConfig.PRICE_WOOD_TARGET_PER_HOUSE * houses, colony.wood)
 	_set_price("stone", GameConfig.PRICE_STONE_TARGET, colony.stone)
 	economy_changed.emit()
@@ -127,12 +129,23 @@ func pay_delivery(d: VillagerData, cargo: int, amount: int) -> void:
 	var fam := family_of(d)
 	if fam == null or not is_open():
 		return
-	var kind := "food"
-	if cargo == Villager.Cargo.WOOD:
-		kind = "wood"
-	elif cargo == Villager.Cargo.STONE:
-		kind = "stone"
-	_pay(fam, roundi(amount * int(prices[kind]) * GameConfig.WORKER_SHARE))
+	var kind: String = Villager.CARGO_KINDS[cargo]
+	var value := float(amount * int(prices[kind]))
+	# hunarmand butun mahsulot uchun emas, qo'shgan qiymati uchun haq oladi (xomashyo ombordan olingan)
+	for craft in GameConfig.CRAFTS.values():
+		if craft["output"] == kind:
+			var used: float = amount / float(craft["ratio"])
+			value -= used * int(prices[craft["input"]])
+			if craft["fuel"] != "":
+				value -= int(craft["fuel_amount"]) * int(prices[craft["fuel"]])
+	_pay(fam, maxi(0, roundi(value * GameConfig.WORKER_SHARE)))
+
+
+## Ishchi yangi asbob oldi: oilasi narxini to'laydi (puli yetmasa boricha).
+func charge_tool(d: VillagerData) -> void:
+	var fam := family_of(d)
+	if fam != null and is_open():
+		_charge(fam, int(prices["tools"]))
 
 
 func _pay_day_wages() -> void:
@@ -180,15 +193,17 @@ func shop(d: VillagerData) -> void:
 		return
 	fam.shop_day = colony.clock.day
 	var ration := family_ration(fam)
-	var price: int = prices["food"]
-	var fair := int(float(colony.food) * ration / maxi(1, daily_food_need()))
-	var n := mini(ration * GameConfig.PANTRY_DAYS - fam.pantry, mini(fam.money / price, fair))
-	if n <= 0:
-		return
-	_charge(fam, n * price)
-	fam.pantry += n
-	colony.food -= n
-	colony.resources_changed.emit()
+	var fair := int(float(colony.edible_stock()) * ration / maxi(1, daily_food_need()))
+	var want := mini(ration * GameConfig.PANTRY_DAYS - fam.pantry, fair)
+	# avval non, keyin qolgani; puli yetmasa arzonrog'iga (bug'doy) o'tadi
+	for kind in GameConfig.EDIBLE_ORDER:
+		var n := mini(want, mini(colony.stock_of(kind), fam.money / int(prices[kind])))
+		if n <= 0:
+			continue
+		_charge(fam, n * int(prices[kind]))
+		fam.pantry += n
+		want -= n
+		colony.add_stock(kind, -n)
 
 
 # ------------------------------------------------------------
@@ -214,13 +229,18 @@ func serve_meal(d: VillagerData, need: int) -> bool:
 	var fam := family_of(d)
 	var from_pantry := mini(need, fam.pantry) if fam != null else 0
 	var rest := need - from_pantry
-	if colony.food < rest:
+	if colony.edible_stock() < rest:
 		return false
 	if fam != null:
 		fam.pantry -= from_pantry
-		if rest > 0 and is_open():
-			_charge(fam, rest * int(prices["food"]))
-	colony.food -= rest
+	for kind in GameConfig.EDIBLE_ORDER:
+		var n := mini(rest, colony.stock_of(kind))
+		if n <= 0:
+			continue
+		rest -= n
+		colony.set(kind, colony.stock_of(kind) - n)      # signal bir marta, _feed_all oxirida
+		if fam != null and is_open():
+			_charge(fam, n * int(prices[kind]))
 	return true
 
 

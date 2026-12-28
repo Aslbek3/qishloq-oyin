@@ -4,8 +4,12 @@ extends Node3D
 ## Ma'lumot (ism, yosh, oila) `data: VillagerData` da — bu yerda emas.
 
 enum State { INDOORS, WAITING, MOVING, WORKING }
-enum Goal { NONE, HOME, TREE, BUSH, STORAGE, WANDER, ROCK, PICKUP, DELIVER, BUILD, FIELD, HUNT, MARKET }
-enum Cargo { NONE, WOOD, FOOD, STONE }
+enum Goal { NONE, HOME, TREE, BUSH, STORAGE, WANDER, ROCK, PICKUP, DELIVER, BUILD, FIELD, HUNT, MARKET, INPUT, WORKSHOP, TOOL }
+enum Cargo { NONE, WOOD, FOOD, STONE, WHEAT, FLOUR, BREAD, TOOLS }
+
+## Yuk turi -> Colony dagi resurs nomi.
+const CARGO_KINDS := {Cargo.WOOD: "wood", Cargo.FOOD: "food", Cargo.STONE: "stone", Cargo.WHEAT: "wheat",
+	Cargo.FLOUR: "flour", Cargo.BREAD: "bread", Cargo.TOOLS: "tools"}
 
 var data: VillagerData
 var colony: Colony
@@ -24,6 +28,7 @@ var _target: Vector3 = Vector3.ZERO     # joriy manzil (yo'lni qayta topish uchu
 var _field: Field = null                # dehqon: biriktirilgan dala
 var _field_mode: String = ""            # "plant" yoki "harvest"
 var _field_m2: float = 0.0              # band qilingan bo'lak (m2)
+var workshop: Workshop = null           # hunarmand: biriktirilgan ustaxona
 var _shopping: bool = false             # oila uchun bozorga ketgan
 var _cargo_from_stock: bool = false     # yuk ombordan olingan (qaytarilsa haq to'lanmaydi)
 var _warm_up: bool = false              # uyda isinish uchun qaytgan
@@ -164,6 +169,12 @@ func update_clothes() -> void:
 			_body_mat.albedo_color = GameConfig.CLOTHES_FARMER
 		VillagerData.Profession.HUNTER:
 			_body_mat.albedo_color = GameConfig.CLOTHES_HUNTER
+		VillagerData.Profession.MILLER:
+			_body_mat.albedo_color = GameConfig.CLOTHES_MILLER
+		VillagerData.Profession.BAKER:
+			_body_mat.albedo_color = GameConfig.CLOTHES_BAKER
+		VillagerData.Profession.SMITH:
+			_body_mat.albedo_color = GameConfig.CLOTHES_SMITH
 		_:
 			_body_mat.albedo_color = GameConfig.CLOTHES_IDLE
 	if data.sick:
@@ -172,13 +183,8 @@ func update_clothes() -> void:
 
 func _update_pack() -> void:
 	_pack.visible = cargo != Cargo.NONE
-	match cargo:
-		Cargo.WOOD:
-			_pack_mat.albedo_color = GameConfig.WOOD_WALL_COLOR
-		Cargo.STONE:
-			_pack_mat.albedo_color = GameConfig.STONE_WALL_COLOR
-		_:
-			_pack_mat.albedo_color = Color("7a2f3a")
+	if cargo != Cargo.NONE:
+		_pack_mat.albedo_color = GameConfig.CARGO_COLORS[CARGO_KINDS[cargo]]
 
 
 func _update_anim(dt: float) -> void:
@@ -297,10 +303,12 @@ func _decide() -> void:
 	if cargo != Cargo.NONE:
 		if _carrying_for_site and _site_valid():
 			_go_deliver()
-		else:
+		elif not (carries_input() and _go_workshop()):
 			_go_storage()
 		return
 	if colony.economy.wants_shopping(data) and _seek_market():
+		return
+	if data.tool_left <= 0.0 and colony.tools > 0 and VillagerData.uses_tool(data.profession) and _seek_tool():
 		return
 	match data.profession:
 		VillagerData.Profession.WOODCUTTER:
@@ -315,6 +323,8 @@ func _decide() -> void:
 			_seek_field()
 		VillagerData.Profession.HUNTER:
 			_seek_hunt()
+		VillagerData.Profession.MILLER, VillagerData.Profession.BAKER, VillagerData.Profession.SMITH:
+			_seek_craft()
 		VillagerData.Profession.CHILD:
 			_wander(true)
 		_:
@@ -371,6 +381,98 @@ func _seek_rock() -> void:
 		rec["claimed"] = -1
 		_rock_index = -1
 		_wait(1.0)
+
+
+## Yangi asbob olgani temirchilikka (u buzilgan bo'lsa omborga) boradi.
+func _seek_tool() -> bool:
+	var b := colony.nearest_building_of_kind("smithy", position)
+	if b == null:
+		b = colony.nearest_storage(position)
+	return b != null and _start_move(b.global_transform * b.get_door_position(), Goal.TOOL)
+
+
+## Hunarmand: ustaxonada joy va omborda xomashyo bo'lsa, xomashyo olgani omborga boradi.
+func _seek_craft() -> void:
+	var kind := VillagerData.craft_of(data.profession)
+	var w := colony.find_workshop(kind, position)
+	if w == null or colony.craft_input(kind) <= 0:
+		_wander(false)
+		return
+	var storage := colony.nearest_storage(w.global_position)
+	if storage == null:
+		_wait(2.0)
+		return
+	_attach_workshop(w)
+	if not _start_move(storage.global_transform * storage.get_door_position(), Goal.INPUT):
+		_release_workshop()
+		_wait(1.0)
+
+
+func _attach_workshop(w: Workshop) -> void:
+	_release_workshop()
+	workshop = w
+	w.claim(data.id)
+
+
+func _release_workshop() -> void:
+	if workshop != null and is_instance_valid(workshop):
+		workshop.release(data.id)
+	workshop = null
+
+
+func _workshop_valid() -> bool:
+	return workshop != null and is_instance_valid(workshop) and colony.building_list.has(workshop)
+
+
+## Hozir ustaxonada ishlayaptimi (isinish va interfeys uchun).
+func is_crafting() -> bool:
+	return state == State.WORKING and goal == Goal.WORKSHOP and _workshop_valid()
+
+
+## Yuki o'z kasbining ombordan olingan xomashyosimi?
+func carries_input() -> bool:
+	var kind := VillagerData.craft_of(data.profession)
+	return kind != "" and cargo != Cargo.NONE and _cargo_from_stock and not _carrying_for_site \
+			and CARGO_KINDS[cargo] == GameConfig.CRAFTS[kind]["input"]
+
+
+## Ombordan bir partiya xomashyo oladi. Yetmasa false.
+func take_craft_input() -> bool:
+	var kind := VillagerData.craft_of(data.profession)
+	var n := colony.craft_input(kind) if kind != "" else 0
+	if n <= 0:
+		return false
+	var res: String = GameConfig.CRAFTS[kind]["input"]
+	colony.add_stock(res, -n)
+	cargo = CARGO_KINDS.find_key(res)
+	cargo_amount = n
+	_cargo_from_stock = true
+	_update_pack()
+	return true
+
+
+## Xomashyoni ustaxonaga olib boradi. Ustaxona topilmasa yoki yo'l bo'lmasa false.
+func _go_workshop() -> bool:
+	if not _workshop_valid():
+		var w := colony.find_workshop(VillagerData.craft_of(data.profession), position)
+		if w == null:
+			return false
+		_attach_workshop(w)
+	if _start_move(workshop.global_transform * workshop.get_door_position(), Goal.WORKSHOP):
+		return true
+	_release_workshop()
+	return false
+
+
+## Partiya tayyor: xomashyo o'rniga mahsulot, uni omborga olib boradi.
+func _finish_craft() -> void:
+	var c: Dictionary = GameConfig.CRAFTS[colony.building_kind_of(workshop)]
+	if c["fuel"] != "":
+		colony.add_stock(c["fuel"], -int(c["fuel_amount"]))
+	cargo = CARGO_KINDS.find_key(c["output"])
+	cargo_amount = roundi(cargo_amount * float(c["ratio"]))
+	_cargo_from_stock = false
+	_release_workshop()
 
 
 ## Oila uchun bozorga boradi. Yo'l topilmasa false (o'sha kuni qayta urinmaydi).
@@ -588,6 +690,7 @@ func _release_job() -> void:
 	_release_fetch()
 	_release_field()
 	_release_shopping()
+	_release_workshop()
 	if cargo == Cargo.NONE:
 		_release_site()
 
@@ -720,6 +823,23 @@ func _arrived() -> void:
 		Goal.STORAGE:
 			_deposit_cargo()
 			_wait(0.3)
+		Goal.INPUT:
+			if not take_craft_input() or not _go_workshop():
+				_release_workshop()
+				_wait(1.0)             # yuk olingan bo'lsa, keyingi qarorda omborga qaytariladi
+		Goal.WORKSHOP:
+			if not _workshop_valid():
+				_release_workshop()
+				_wait(0.2)
+				return
+			state = State.WORKING
+			_timer = GameConfig.CRAFTS[colony.building_kind_of(workshop)]["time"]
+			workshop.set_working(data.id, true)
+			var wp := workshop.global_position
+			rotation.y = atan2(wp.x - position.x, wp.z - position.z)
+		Goal.TOOL:
+			colony.take_tool(data)
+			_wait(0.5)
 		Goal.PICKUP:
 			_arrive_pickup()
 		Goal.DELIVER:
@@ -781,7 +901,22 @@ func _release_site_if_idle() -> void:
 	_release_site()
 
 
+## Asbob bilan qilinadigan ishlar (kesish, qazish, dala, qurilish).
+func _tool_factor() -> float:
+	return GameConfig.TOOL_SPEED if data.tool_left > 0.0 and goal in [Goal.TREE, Goal.ROCK, Goal.FIELD, Goal.BUILD] else 1.0
+
+
 func _process_working(dt: float) -> void:
+	var tool := _tool_factor()
+	if tool > 1.0:
+		data.tool_left = maxf(0.0, data.tool_left - dt)
+		dt *= tool
+	if goal == Goal.WORKSHOP:
+		if not _workshop_valid():
+			_release_workshop()        # ustaxona buzildi: xomashyo omborga qaytadi
+			_wait(0.2)
+			return
+		workshop.on_work(dt)
 	if goal == Goal.BUILD:
 		if not _site_valid():
 			_release_site()
@@ -807,6 +942,8 @@ func _process_working(dt: float) -> void:
 			_release_shopping()
 			_wait(0.5)
 			return
+		Goal.WORKSHOP:
+			_finish_craft()
 		Goal.TREE:
 			colony.nature.cut_tree(_tree_index)
 			_tree_index = -1
@@ -836,7 +973,7 @@ func _process_working(dt: float) -> void:
 			if amount <= 0:
 				_wait(0.3)
 				return
-			cargo = Cargo.FOOD
+			cargo = Cargo.WHEAT
 			cargo_amount = amount
 		Goal.HUNT:
 			var got_meat := 0
@@ -927,6 +1064,16 @@ func control_field(f: Field, mode: String) -> bool:
 	return true
 
 
+## Yaqindagi ustaxonada xomashyoni ishlaydi. false = joy yo'q.
+func control_craft(w: Workshop) -> bool:
+	if not carries_input() or not w.has_room():
+		return false
+	_attach_workshop(w)
+	goal = Goal.WORKSHOP
+	_arrived()
+	return true
+
+
 func control_deposit() -> void:
 	_dump_cargo()
 
@@ -937,7 +1084,7 @@ func cancel_control_work() -> void:
 
 
 func work_seconds_left() -> float:
-	return maxf(0.0, _timer) / data.speed_factor()
+	return maxf(0.0, _timer) / (data.speed_factor() * _tool_factor())
 
 
 ## Interfeys uchun joriy holat matni.
@@ -961,6 +1108,8 @@ func describe_state() -> String:
 					return "Ovda"
 				Goal.MARKET:
 					return "Bozorda xarid qilyapti"
+				Goal.WORKSHOP:
+					return _craft_text()
 				_:
 					return "Rezavor teryapti"
 		State.MOVING:
@@ -987,7 +1136,23 @@ func describe_state() -> String:
 					return "Ovga ketyapti"
 				Goal.MARKET:
 					return "Bozorga ketyapti"
+				Goal.INPUT:
+					return "Omborga xomashyo olgani ketyapti"
+				Goal.WORKSHOP:
+					return "Ustaxonaga xomashyo olib ketyapti"
+				Goal.TOOL:
+					return "Yangi asbob olgani ketyapti"
 				_:
 					return "Aylanib yuribdi"
 		_:
 			return "Dam olyapti"
+
+
+func _craft_text() -> String:
+	match VillagerData.craft_of(data.profession):
+		"mill":
+			return "Un tortyapti"
+		"bakery":
+			return "Non yopyapti"
+		_:
+			return "Asbob yasayapti"

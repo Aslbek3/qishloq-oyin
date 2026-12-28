@@ -129,6 +129,13 @@ func act() -> void:
 	match _action.get("type", ""):
 		"deposit":
 			villager.control_deposit()
+		"input":
+			villager.take_craft_input()
+		"tool":
+			colony.take_tool(villager.data)
+		"craft":
+			if villager.control_craft(_action["workshop"]):
+				_keys_released = false
 		"tree":
 			villager.control_chop(_action["index"])
 			_keys_released = false
@@ -141,15 +148,32 @@ func act() -> void:
 ## Hozir nima qilish mumkin: {"type", "text", ...}. type "" = ish yo'q, faqat izoh.
 func _find_action() -> Dictionary:
 	var pos := villager.position
+	var storage := colony.nearest_storage(pos)
+	var at_storage := storage != null and _at_door(storage, pos)
+	var craft := VillagerData.craft_of(villager.data.profession)
 	if villager.cargo != Villager.Cargo.NONE:
-		var storage := colony.nearest_storage(pos)
-		if storage != null:
-			var door := storage.global_transform * storage.get_door_position()
-			if _flat_distance(door, pos) <= GameConfig.CONTROL_STORAGE_REACH:
-				return {"type": "deposit", "text": "F: yukni omborga topshirish"}
+		if villager.carries_input():
+			var w := colony.nearest_building_of_kind(craft, pos)
+			if w != null and _at_door(w, pos):
+				if (w as Workshop).has_room():
+					return {"type": "craft", "workshop": w, "text": "F: %s" % CRAFT_VERBS[craft]}
+				return {"type": "", "text": "Ustaxonada joy yo'q, boshqalar ishlayapti"}
+			if not at_storage:
+				return {"type": "", "text": "Yukni ustaxonaga olib boring: %s" % GameConfig.BUILD_DEFS[craft]["name"]}
+		if at_storage:
+			return {"type": "deposit", "text": "F: yukni omborga topshirish"}
 		return {"type": "", "text": "Yukni omborga olib boring"}
 	if villager.data.is_child():
 		return {"type": "", "text": "Bola ishlamaydi, faqat yura oladi"}
+
+	if at_storage and craft != "":
+		var res: String = GameConfig.RESOURCE_NAMES[GameConfig.CRAFTS[craft]["input"]]
+		if colony.craft_input(craft) > 0:
+			return {"type": "input", "text": "F: ombordan %s olish" % res}
+		return {"type": "", "text": _no_input_text(craft)}
+	for b in colony.building_list:
+		if b is Workshop and _at_door(b, pos):
+			return _workshop_action(colony.building_kind_of(b), craft)
 
 	for f in colony.fields:
 		if absf(pos.x - f.position.x) <= f.size.x * 0.5 and absf(pos.z - f.position.z) <= f.size.y * 0.5:
@@ -174,7 +198,29 @@ func _find_action() -> Dictionary:
 		return {"type": "tree", "index": best, "text": "F: daraxtni kesish"}
 	if taken:
 		return {"type": "", "text": "Bu daraxtni boshqa o'tinchi band qilgan"}
-	return {"type": "", "text": "Daraxt yoki dala yoniga boring"}
+	return {"type": "", "text": "Daraxt, dala yoki ombor yoniga boring"}
+
+
+const CRAFT_VERBS := {"mill": "un tortish", "bakery": "non yopish", "smithy": "asbob yasash"}
+
+
+func _at_door(b: Building, pos: Vector3) -> bool:
+	return _flat_distance(b.global_transform * b.get_door_position(), pos) <= GameConfig.CONTROL_STORAGE_REACH
+
+
+func _no_input_text(craft: String) -> String:
+	if craft == "smithy" and colony.tools >= colony.tool_target():
+		return "Asbob yetarli, hozircha yasash shart emas"
+	return "Omborda xomashyo yetarli emas"
+
+
+## Ustaxona eshigida, qo'lda yuk yo'q.
+func _workshop_action(kind: String, craft: String) -> Dictionary:
+	if kind == "smithy" and villager.data.tool_left <= 0.0 and colony.tools > 0 and craft == "":
+		return {"type": "tool", "text": "F: yangi asbob olish (ish tezlashadi)"}
+	if kind == craft:
+		return {"type": "", "text": "Avval ombordan %s olib keling" % GameConfig.RESOURCE_NAMES[GameConfig.CRAFTS[craft]["input"]]}
+	return {"type": "", "text": "%s: bu yerda ishlash uchun odamning kasbini o'zgartiring" % GameConfig.BUILD_DEFS[kind]["name"]}
 
 
 ## Fasl qoidasi dehqonniki bilan bir xil: bahorda ekiladi, kuzda o'riladi.
