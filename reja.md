@@ -1,0 +1,48 @@
+# O'yin rejasi
+
+Maqsad: Manor Lords ruhidagi, lekin yengil o'rta asr qishlog'i. Qishloq tirik bo'ladi (aholi, pul, yegulik), o'zini o'zi boqadi va hech qayerga qaram bo'lmaydi. O'yinchi qishloqni boshqaradi, xohlasa bitta odam bo'lib yurib, o'zi ishlaydi.
+
+Belgilar: `[x]` tayyor va repoda, `[ ]` hali repoda yo'q.
+
+## Qilingan
+
+- [x] **Qishloq va tabiat:** yer, o'rmon, toshlar, yo'llar, uylar, ombor, quduq
+- [x] **Aholi:** 5 oila, 18 kishi; har birining ismi, yoshi, oilasi va uyi bor
+- [x] **Kasblar:** o'tinchi, teruvchi, quruvchi, toshkesar, dehqon, ovchi
+- [x] **Resurslar:** o'tin, tosh, ovqat
+- [x] **Qurilish:** kulba, tosh uy, ombor, ovchi kulbasi, dala; binoni buzish
+- [x] **Yangi oila:** yangi uyga voyaga yetgan farzand ko'chib, oila ochadi
+- [x] **Kun va tun:** kun tartibi, oy, mash'alalar, deraza nuri, fonuslar
+- [x] **To'rt fasl:** qor, barglar rangi, ekish va o'rim vaqti
+- [x] **Omon qolish:** ochlik, sovuq, uyni isitish, kasallik, o'lim
+- [x] **Ogohlantirish:** qishga ovqat yoki o'tin yetmasligi oldindan aytiladi
+
+## Hozir qilinyapti
+
+- [ ] **Avlodlar:** tug'ilish va qarish
+- [ ] **O'rmon:** kesilgan daraxtlarning qayta o'sishi
+- [ ] **Pul va bozor**
+- [ ] **Odamni o'zingiz boshqarish:** qishloqda yurish, daraxt kesish, dalada ishlash
+
+## Keyin qilinadi
+
+- [ ] **Saqlash va yuklash:** hozir o'yin yopilsa, qishloq yo'qoladi
+- [ ] **Hunarmandlar:** tegirmonchi, novvoy, temirchi (bug'doydan un, undan non)
+- [ ] **Chorva:** qo'y, sigir, tovuq; go'sht, sut, jun
+- [ ] **Oila hayoti:** to'y, meros, qo'shnichilik, janjallar
+- [ ] **Voqealar:** qurg'oqchilik, yong'in, bo'rilar, hosil bayrami
+- [ ] **Qishloq oqsoqoli:** odamlar muammo bilan keladi, siz qaror qilasiz
+
+## G'oyalar (hali tasdiqlanmagan)
+
+- Quduq va suv: suv ham kundalik ehtiyoj bo'ladi
+- Tabib va dorivor o'tlar: kasallarni davolash
+- Maktab va shogirdlik: bolalar kasb o'rganadi
+- Yo'llar va aravalar: yuk tezroq tashiladi
+- Omborda ovqatning buzilishi
+- Ob-havo va tovushlar
+
+## Doimiy shartlar
+
+- O'yin Intel Iris Xe (integratsiyalangan) videokartali noutbukda ravon ishlashi kerak. Bu noutbukda FPS hali o'lchanmagan.
+- Boshqaruvda NUMPAD tugmalari ishlatilmaydi.
