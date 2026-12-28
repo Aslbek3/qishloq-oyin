@@ -31,6 +31,7 @@ var economy: EconomySystem
 var events: EventSystem
 var livestock: LivestockSystem
 var elder: ElderSystem
+var family_life: FamilyLifeSystem
 var road_segments: Array = []             # [Vector2 a, Vector2 b] — qurilish tekshiruvi uchun
 var building_list: Array[Building] = []   # barcha tayyor binolar (home_id shu ro'yxatga indeks)
 var storages: Array[Building] = []        # omborlar
@@ -125,6 +126,10 @@ func setup(p_clock: GameClock, p_nature: VillageNature, p_terrain: VillageTerrai
 	elder.name = "Elder"
 	add_child(elder)
 	elder.setup(self)
+	family_life = FamilyLifeSystem.new()
+	family_life.name = "FamilyLife"
+	add_child(family_life)
+	family_life.setup(self)
 	nature.regrow_blocked = is_spot_built
 
 	_villagers_root = Node3D.new()
@@ -444,23 +449,31 @@ func kill_villager(v: Villager, cause: String) -> void:
 	villagers.erase(v)
 	if selected == v:
 		select(null)
+	message.emit("%s %s vafot etdi (%d yosh)" % [d.given_name, cause, d.age])
 	if d.family_id >= 0 and d.family_id < families.size():
 		var fam := families[d.family_id]
 		fam.member_ids.erase(d.id)
 		_refresh_family(fam)
 		economy.settle_inheritance(fam, d)
 		demography.adopt_orphans(fam)
-	_replace_worker(d.profession)
+	_replace_worker(d)
 	v.queue_free()
-	message.emit("%s %s vafot etdi (%d yosh)" % [d.given_name, cause, d.age])
 	population_changed.emit()
 	professions_changed.emit()
 
 
-## Vafot etgan ishchining o'rnini bo'sh (Bekor) kattalardan biri egallaydi.
-func _replace_worker(prof: int) -> void:
-	if prof in MANAGED_PROFESSIONS:
-		adjust_profession(prof, 1)
+## Vafot etgan ishchining o'rnini avval bo'sh (Bekor) farzandi, bo'lmasa bo'sh kattalardan biri egallaydi.
+func _replace_worker(d: VillagerData) -> void:
+	if not d.profession in MANAGED_PROFESSIONS:
+		return
+	for cid in d.children_ids:
+		var c := villager_of(cid)
+		if c != null and not c.data.is_child() and c.data.profession == VillagerData.Profession.IDLE:
+			c.data.tool_left = maxf(c.data.tool_left, d.tool_left)      # asbobi ham farzandiga qoladi
+			set_profession(c, d.profession)
+			message.emit("%s ota-onasining kasbini oldi: %s" % [c.data.given_name, VillagerData.profession_text(d.profession)])
+			return
+	adjust_profession(d.profession, 1)
 
 
 ## Oila yangilanadi: boshliq vafot etsa, tirik eng katta a'zo yangi boshliq bo'ladi.
@@ -998,6 +1011,9 @@ func describe_family(d: VillagerData) -> String:
 				sibs.append(get_person(sid).given_name)
 		if not sibs.is_empty():
 			lines.append("Aka-uka/opa-singil: %s" % ", ".join(sibs))
+	var ties := family_life.describe(d)
+	if ties != "":
+		lines.append(ties)
 	return "\n".join(lines)
 
 

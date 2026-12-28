@@ -4,7 +4,7 @@ extends Node3D
 ## Ma'lumot (ism, yosh, oila) `data: VillagerData` da — bu yerda emas.
 
 enum State { INDOORS, WAITING, MOVING, WORKING }
-enum Goal { NONE, HOME, TREE, BUSH, STORAGE, WANDER, ROCK, PICKUP, DELIVER, BUILD, FIELD, HUNT, MARKET, INPUT, WORKSHOP, TOOL, AUDIENCE, PEN, HAY }
+enum Goal { NONE, HOME, TREE, BUSH, STORAGE, WANDER, ROCK, PICKUP, DELIVER, BUILD, FIELD, HUNT, MARKET, INPUT, WORKSHOP, TOOL, AUDIENCE, GATHER, VISIT, PEN, HAY }
 enum Cargo { NONE, WOOD, FOOD, STONE, WHEAT, FLOUR, BREAD, TOOLS, MILK, EGGS, WOOL, HAY }
 
 ## Yuk turi -> Colony dagi resurs nomi.
@@ -31,6 +31,8 @@ var _field_mode: String = ""            # "plant" yoki "harvest"
 var _field_m2: float = 0.0              # band qilingan bo'lak (m2)
 var workshop: Workshop = null           # hunarmand: biriktirilgan ustaxona
 var _pen: AnimalPen = null              # chorvador: band qilingan molxona
+var _at_wedding: bool = false           # yig'in turi: to'y (aks holda janjal)
+var _host: int = -1                     # mehmonga borilayotgan oila
 var _shopping: bool = false             # oila uchun bozorga ketgan
 var _cargo_from_stock: bool = false     # yuk ombordan olingan (qaytarilsa haq to'lanmaydi)
 var _warm_up: bool = false              # uyda isinish uchun qaytgan
@@ -196,7 +198,11 @@ func _update_anim(dt: float) -> void:
 		_anim_t += dt * 9.0
 		_visual.position.y = absf(sin(_anim_t)) * 0.06
 		_visual.rotation.x = 0.0
-	elif state == State.WORKING and goal != Goal.MARKET:
+	elif state == State.WORKING and goal == Goal.GATHER and _at_wedding:
+		_anim_t += dt * 7.0
+		_visual.position.y = absf(sin(_anim_t)) * 0.12       # davrada o'yin
+		_visual.rotation.x = 0.0
+	elif state == State.WORKING and goal != Goal.MARKET and goal != Goal.VISIT:
 		_anim_t += dt * 6.0
 		_visual.position.y = 0.0
 		_visual.rotation.x = sin(_anim_t) * 0.25
@@ -316,6 +322,8 @@ func _decide() -> void:
 		_seek_audience()
 		return
 	if colony.economy.wants_shopping(data) and _seek_market():
+		return
+	if _seek_gathering():
 		return
 	if colony.events.is_gathering():
 		_gather()
@@ -534,6 +542,40 @@ func _pen_valid() -> bool:
 	return _pen != null and is_instance_valid(_pen) and colony.building_list.has(_pen)
 
 
+## To'y yoki janjal vaqti bo'lsa, maydondagi o'z joyiga boradi.
+func _seek_gathering() -> bool:
+	var g := colony.family_life.gathering_of(data)
+	if g.is_empty():
+		return false
+	var spot := colony.family_life.gathering_spot(g, data)
+	_at_wedding = g["type"] == "wedding"
+	# uzoqdagi mehmon ishini tashlab bormaydi (kelin-kuyov ro'yxatda birinchi, ular doim boradi)
+	if _at_wedding and g["ids"].find(data.id) > 1:
+		var walk := position.distance_to(spot) / (GameConfig.WALK_SPEED * data.speed_factor())
+		if walk > colony.family_life.seconds_left(g) * GameConfig.WEDDING_MAX_WALK:
+			return false
+	return _start_move(spot, Goal.GATHER)
+
+
+## Yig'in boshlandi: qo'li bo'sh odam ishini qo'yib boradi, yuk ko'targani avval yukini topshiradi.
+func call_to_gathering() -> void:
+	if controlled or cargo != Cargo.NONE or goal == Goal.HOME or state == State.INDOORS:
+		return
+	if not colony.family_life.gathering_of(data).is_empty():
+		_release_job()
+		_wait(0.1)
+
+
+## Qo'shni eshigiga mehmonga boradi.
+func _seek_visit() -> bool:
+	_host = colony.family_life.pick_host(data)
+	if _host < 0:
+		return false
+	var home := colony.building_list[colony.family_life.home_of(colony.families[_host])]
+	var door := home.global_transform * home.get_door_position()
+	return _start_move(door + Vector3(_rng.randf_range(-1.0, 1.0), 0.0, _rng.randf_range(-1.0, 1.0)), Goal.VISIT)
+
+
 ## Oila uchun bozorga boradi. Yo'l topilmasa false (o'sha kuni qayta urinmaydi).
 func _seek_market() -> bool:
 	var market := colony.nearest_building_of_kind("market", position)
@@ -707,6 +749,8 @@ func _go_storage() -> void:
 
 
 func _wander(child_mode: bool) -> void:
+	if _rng.randf() < GameConfig.VISIT_CHANCE and _seek_visit():
+		return
 	var center := Vector3.ZERO
 	var radius := GameConfig.IDLE_WANDER_RADIUS
 	if child_mode or _rng.randf() < 0.4:
@@ -912,6 +956,16 @@ func _arrived() -> void:
 		Goal.TOOL:
 			colony.take_tool(data)
 			_wait(0.5)
+		Goal.GATHER:
+			state = State.WORKING
+			var g := colony.family_life.gathering_of(data)
+			if not g.is_empty():
+				var gc := colony.family_life.gathering_center(g)
+				rotation.y = atan2(gc.x - position.x, gc.z - position.z)
+		Goal.VISIT:
+			state = State.WORKING
+			_timer = GameConfig.VISIT_TIME
+			colony.family_life.on_visit(data, _host)
 		Goal.PICKUP:
 			_arrive_pickup()
 		Goal.DELIVER:
@@ -983,6 +1037,10 @@ func _process_working(dt: float) -> void:
 	if tool > 1.0:
 		data.tool_left = maxf(0.0, data.tool_left - dt)
 		dt *= tool
+	if goal == Goal.GATHER:
+		if colony.family_life.gathering_of(data).is_empty():
+			_wait(0.5)                 # yig'in tugadi
+		return
 	if goal == Goal.WORKSHOP:
 		if not _workshop_valid():
 			_release_workshop()        # ustaxona buzildi: xomashyo omborga qaytadi
@@ -1012,6 +1070,9 @@ func _process_working(dt: float) -> void:
 		Goal.MARKET:
 			colony.economy.shop(data)
 			_release_shopping()
+			_wait(0.5)
+			return
+		Goal.VISIT:
 			_wait(0.5)
 			return
 		Goal.WORKSHOP:
@@ -1237,6 +1298,10 @@ func describe_state() -> String:
 					return "Molxonada ishlayapti"
 				Goal.HAY:
 					return "Pichan o'ryapti"
+				Goal.GATHER:
+					return "To'yda" if _at_wedding else "Janjallashyapti"
+				Goal.VISIT:
+					return "Qo'shnisi bilan gaplashyapti"
 				_:
 					return "Rezavor teryapti"
 		State.MOVING:
@@ -1275,6 +1340,10 @@ func describe_state() -> String:
 					return "Pichan o'rgani ketyapti"
 				Goal.AUDIENCE:
 					return "Oqsoqol oldiga ketyapti"
+				Goal.GATHER:
+					return "To'yga ketyapti" if _at_wedding else "Janjallashgani ketyapti"
+				Goal.VISIT:
+					return "Mehmonga ketyapti"
 				_:
 					return "Maydonda, hamma bilan" if colony.events.is_gathering() else "Aylanib yuribdi"
 		_:
