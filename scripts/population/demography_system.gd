@@ -6,20 +6,24 @@ extends Node
 var colony: Colony
 var housing_short: bool = false      # uy yetmagani uchun to'y yoki tug'ilish kechikyapti
 
+var marriage: MarriagePolicy         # nikoh qoidasi (GameConfig.MARRIAGE_POLICY)
+
 var _rng := RandomNumberGenerator.new()
 
 
 func setup(c: Colony) -> void:
 	colony = c
 	_rng.seed = GameConfig.WORLD_SEED + 1212
+	marriage = load("res://scripts/rules/%s_policy.gd" % GameConfig.MARRIAGE_POLICY).new()
+	marriage.demography = self
 	colony.clock.day_changed.connect(_on_day)
 
 
-func _on_day(day: int) -> void:
+func _on_day(_day: int) -> void:
 	housing_short = false
 	_age_everyone()
 	_try_wedding()
-	_try_births(day)
+	_try_births()
 	colony.nature.grow_trees_one_day()
 
 
@@ -67,7 +71,7 @@ func is_single(d: VillagerData) -> bool:
 func _ancestors(d: VillagerData, depth: int) -> Dictionary:
 	var out := {d.id: true}
 	if depth > 0:
-		for pid in [d.father_id, d.mother_id]:
+		for pid in [d.legal_father, d.mother_id]:
 			var p := colony.get_person(pid)
 			if p != null:
 				out.merge(_ancestors(p, depth - 1))
@@ -93,7 +97,7 @@ func _try_wedding() -> void:
 	var women: Array[VillagerData] = []
 	for v in colony.villagers:
 		var d := v.data
-		if d.age < GameConfig.MARRY_AGE or d.age > GameConfig.MARRY_MAX_AGE or not is_single(d):
+		if not marriage.should_marry(d):
 			continue
 		if d.female:
 			women.append(d)
@@ -101,11 +105,11 @@ func _try_wedding() -> void:
 			men.append(d)
 	var best_m: VillagerData = null
 	var best_w: VillagerData = null
-	var best_diff := GameConfig.MARRY_MAX_AGE_DIFF + 1
+	var best_diff := INF
 	for m in men:
 		for w in women:
-			var diff := absi(m.age - w.age)
-			if diff < best_diff and not are_related(m, w):
+			var diff := absf(m.age - w.age)
+			if diff < best_diff and marriage.can_pair(m, w):
 				best_diff = diff
 				best_m = m
 				best_w = w
@@ -141,8 +145,7 @@ func _empty_house() -> int:
 
 
 func _marry(m: VillagerData, w: VillagerData, home: int) -> void:
-	m.spouse_id = w.id
-	w.spouse_id = m.id
+	marriage.on_marriage(m, w)
 	var movers: Array[VillagerData] = [m, w]
 	# yosh bolalari (avvalgi nikohdan) birga ko'chadi
 	for p in [m, w]:
@@ -194,48 +197,60 @@ func _move_family(fam: FamilyData, home: int) -> void:
 # ------------------------------------------------------------
 # Tug'ilish
 # ------------------------------------------------------------
-func _try_births(day: int) -> void:
-	var need := colony.economy.daily_food_need()
-	var enough_food := colony.economy.total_food() >= need * GameConfig.BIRTH_FOOD_DAYS
+func _try_births() -> void:
 	for fam: FamilyData in colony.families.duplicate():
 		var dad := colony.get_person(fam.father_id)
 		var mom := colony.get_person(fam.mother_id)
-		if dad == null or mom == null or not dad.alive or not mom.alive or dad.home_id != mom.home_id:
+		if dad == null or mom == null or dad.family_id != fam.id:
 			continue
-		if dad.spouse_id != mom.id or dad.family_id != fam.id:
-			continue
-		if mom.age < GameConfig.BIRTH_MOTHER_MIN_AGE or mom.age > GameConfig.BIRTH_MOTHER_MAX_AGE:
-			continue
-		if day - fam.last_birth_day < GameConfig.BIRTH_COOLDOWN_DAYS:
-			continue
-		if colony.occupants_of(mom.home_id) >= colony.house_capacity(mom.home_id):
-			housing_short = true
-			continue
-		if not enough_food or mom.sick or mom.satiety < GameConfig.BIRTH_MIN_SATIETY:
-			continue
-		if colony.alive_count() >= GameConfig.POPULATION_LIMIT:
-			continue
-		if _rng.randf() < GameConfig.BIRTH_CHANCE_PER_DAY:
-			_birth(fam, dad, mom, day)
+		if can_conceive(dad, mom) and _rng.randf() < GameConfig.BIRTH_CHANCE_PER_DAY:
+			on_conceive(dad, mom)
 
 
-func _birth(fam: FamilyData, dad: VillagerData, mom: VillagerData, day: int) -> void:
+## Shu juftlikda (a = ota, b = ona) hozir bola bo'lishi mumkinmi: er-xotin, yosh, uy joyi, ovqat.
+func can_conceive(a: VillagerData, b: VillagerData) -> bool:
+	if not a.alive or not b.alive or a.home_id != b.home_id or a.spouse_id != b.id:
+		return false
+	if b.age < GameConfig.BIRTH_MOTHER_MIN_AGE or b.age > GameConfig.BIRTH_MOTHER_MAX_AGE:
+		return false
+	var fam := colony.economy.family_of(b)
+	if fam == null or colony.clock.day - fam.last_birth_day < GameConfig.BIRTH_COOLDOWN_DAYS:
+		return false
+	if colony.occupants_of(b.home_id) >= colony.house_capacity(b.home_id):
+		housing_short = true
+		return false
+	if b.sick or b.satiety < GameConfig.BIRTH_MIN_SATIETY or colony.alive_count() >= GameConfig.POPULATION_LIMIT:
+		return false
+	return colony.economy.total_food() >= colony.economy.daily_food_need() * GameConfig.BIRTH_FOOD_DAYS
+
+
+## Bola paydo bo'ldi (a = ota, b = ona). Bazaviy o'yinda homiladorlik davri yo'q: bola shu kuni tug'iladi.
+func on_conceive(a: VillagerData, b: VillagerData) -> void:
 	var kid := VillagerData.new()
 	kid.female = _rng.randf() < 0.5
 	kid.given_name = _pick_name(kid.female)
 	kid.age = 0
 	kid.profession = VillagerData.Profession.CHILD
-	kid.family_id = fam.id
-	kid.home_id = mom.home_id
-	kid.father_id = dad.id
-	kid.mother_id = mom.id
-	fam.last_birth_day = day
-	colony.add_person(kid)
-	dad.children_ids.append(kid.id)
-	mom.children_ids.append(kid.id)
-	fam.member_ids.append(kid.id)
+	kid.family_id = b.family_id
+	kid.home_id = b.home_id
+	kid.mother_id = b.id
+	on_birth(kid, a.id, a.id)
+
+
+## Bola tug'ildi: legal = qonuniy ota (oila va meros shu bo'yicha), bio = tug'ma ota (faqat saqlanadi).
+func on_birth(child: VillagerData, legal: int, bio: int) -> void:
+	child.legal_father = legal
+	child.bio_father = bio
+	var fam := colony.families[child.family_id]
+	fam.last_birth_day = colony.clock.day
+	colony.add_person(child)
+	for pid in [legal, child.mother_id]:
+		var parent := colony.get_person(pid)
+		if parent != null:
+			parent.children_ids.append(child.id)
+	fam.member_ids.append(child.id)
 	colony.economy.on_birth()
-	colony.message.emit("%s tug'ildi (%s)" % [kid.given_name, fam.display_name])
+	colony.message.emit("%s tug'ildi (%s)" % [child.given_name, fam.display_name])
 
 
 ## Tiriklar orasida band bo'lmagan ism; hammasi band bo'lsa istalgani.
@@ -278,7 +293,7 @@ func settle_new_house(new_home: int) -> String:
 	var cand_crowd := 0
 	for v in colony.villagers:
 		var d := v.data
-		if d.is_child() or d.father_id < 0 or not is_single(d) or colony.families[d.family_id].member_ids.size() < 2:
+		if d.is_child() or d.legal_father < 0 or not is_single(d) or colony.families[d.family_id].member_ids.size() < 2:
 			continue
 		var crowd := colony.occupants_of(d.home_id)
 		if crowd < colony.house_capacity(d.home_id):

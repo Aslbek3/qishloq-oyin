@@ -90,6 +90,7 @@ Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstant
 .
 ├── project.godot
 ├── data/
+│   ├── events.json          ← voqealar jadvali: id, weight, cond, effects
 │   ├── config.gd            ← BARCHA ranglar, o'lchamlar, miqdorlar, tezliklar (GameConfig)
 │   └── names.gd             ← o'zbekcha ismlar ro'yxati
 ├── scenes/
@@ -112,6 +113,11 @@ Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstant
     │   └── house_smoke.gd         ← isitilayotgan uylar mo'risidan tutun
     ├── population/
     │   └── demography_system.gd  ← qarish, nikoh, tug'ilish, yetimlar, uyga joylashish
+    ├── rules/
+    │   ├── marriage_policy.gd    ← nikoh qoidasining bazaviy klassi
+    │   └── mono_policy.gd        ← bazaviy qoida: bir er, bir xotin
+    ├── events/
+    │   └── event_system.gd       ← voqealar jadvalini o'qiydi, shartni tekshiradi, ta'sirni bajaradi
     ├── economy/
     │   └── economy_system.gd     ← pul, narx, ish haqi, soliq, bozor xaridi
     ├── lighting/
@@ -223,13 +229,13 @@ Eslatma: o'yin mexanikasi (odamlar uyga qaytishi) eski `NIGHT_START`/`NIGHT_END`
 
 **Ogohlantirish.** Yoz oxiridan boshlab zaxira va kutilayotgan hosil qish oxirigacha yetmasa, yuqorida sariq ogohlantirish chiqadi ("Qishga ovqat yetmaydi", "Qishga o'tin yetmaydi"); ovqat bir kundan kam qolsa "Ovqat tugab bormoqda!".
 
-**Sinov natijalari** (headless, 1 to'liq yil, 3x, boshlang'ich 18 kishi):
+**Sinov natijalari** (headless, 24 kun = 1 to'liq yil, 3x, boshlang'ich 18 kishi, har holat 5 xil tasodif bilan):
 
-| Holat | Kasblar | Natija |
+| Holat | Kasblar | Dastlabki 18 kishidan omon qolgani |
 |---|---|---|
-| (a) yetarli | 3 o'tinchi, 4 teruvchi, 3 dehqon (3 ta 12x12 dala), 1 ovchi, 1 quruvchi | 18/18 omon qoldi, kuzda hosil 200+ ovqat to'pladi |
-| (b) dehqonsiz va ovchisiz | 5 o'tinchi, 3 teruvchi, 1 quruvchi, 1 toshkesar | ovqat kuzda tugadi, kuz oxiridan qish oxirigacha hamma ochlikdan vafot etdi (0/18) |
-| (c) o'tinsiz | 9 teruvchi, o'tinchi yo'q, o'tin 0 | ovqat mo'l, lekin qishda sovuq va kasallikdan 11 kishi vafot etdi (7/18) |
+| (a) yetarli | 3 o'tinchi, 4 teruvchi, 3 dehqon (3 ta 12x12 dala), 1 ovchi, 1 quruvchi | 18/18 (hammasida); 2-5 bola tug'ildi, ovqat zaxirasi eng ko'pi 420-440 |
+| (b) dehqonsiz va ovchisiz | 5 o'tinchi, 3 teruvchi, 1 quruvchi, 1 toshkesar | 0-2/18, qolganlari ochlikdan vafot etdi |
+| (c) o'tinsiz | 9 teruvchi, o'tinchi yo'q, o'tin 0 | 3-6/18, ovqat mo'l, lekin qishda sovuq va kasallikdan vafot etdi |
 
 Muvozanat `data/config.gd` dagi "5-BOSQICH B" blokida (ratsion, hosildorlik, issiqlik tezliklari, narxlar).
 
@@ -279,6 +285,26 @@ Yangi holat qo'shganda:
 - Ob'ektga havola saqlanmaydi: `id` ishlating yoki `save_extra()` / `load_extra()` yozing.
 - Enum'ga yangi qiymat faqat oxiriga qo'shiladi.
 - Xaritadagi yangi tur (daraxt va tosh kabi) `VillageNature.save_state()` / `load_state()` ga qo'shiladi.
+
+## Voqealar va ssenariy uchun joylar
+
+**Voqealar** (`data/events.json`, `scripts/events/event_system.gd`). Kuniga `EVENT_CHANCE_PER_DAY` ehtimol bilan, sharti mos kelganlardan bittasi sodir bo'ladi:
+
+| Voqea | Qachon | Ta'siri |
+|---|---|---|
+| Qurg'oqchilik | yozda, ekilgan dala bo'lsa | daladagi hosilning 25% i nobud bo'ladi |
+| Yong'in | yoz va kuzda, omborda 30+ o'tin bo'lsa | o'tinning 20% i yonadi |
+| Bo'rilar | qishda, omborda 30+ rezavor va go'sht bo'lsa | shuning 15% i yo'qoladi |
+
+- Jadval qatori: `{id, weight, cond, effects}`. Sonlar o'rniga `data/config.gd` dagi doimiy nomi turadi (`EVENT_*`).
+- `cond`: `seasons` (SPRING, SUMMER, AUTUMN, WINTER) va `min` (`day`, `population`, `planted_fields` yoki mahsulot nomi). `effects`: `message`, `stock_loss`, `crop_loss`.
+- Yangi turdagi ta'sir uchun `event_system.gd` ga bitta `_effect_<nom>()` funksiyasi qo'shiladi.
+
+**Ssenariy variantlari ulanadigan joylar** (variantlarning o'zi hali yozilmagan):
+- **Nikoh:** `scripts/rules/<nom>_policy.gd` (`extends MarriagePolicy`) yozing va `MARRIAGE_POLICY` ga nomini qo'ying. `should_marry(v)` bir odamni, `can_pair(a, b)` juftlikni tekshiradi, `on_marriage(a, b)` bog'laydi.
+- **Ko'payish:** `demography_system.gd` dagi `can_conceive`, `on_conceive`, `on_birth(child, legal, bio)`.
+- **Ota:** `legal_father` oila, meros, yetimlik va interfeysda ishlaydi; `bio_father` faqat saqlanadi, bazaviy o'yinda ikkalasi teng.
+- **`VillagerData.tier`** odam oynasida ko'rinadi, **`Colony.isolation`** hozircha hech narsaga ta'sir qilmaydi.
 
 ## Keyingi bosqichlar uchun tayyor joylar
 

@@ -14,9 +14,11 @@ var profession: int = Profession.IDLE
 var family_id: int = -1
 var home_id: int = -1                 # Colony.building_list dagi indeks
 var spouse_id: int = -1
-var father_id: int = -1
+var legal_father: int = -1           # qonuniy ota: meros, oila, interfeys va yetimlik shu bo'yicha
+var bio_father: int = -1             # tug'ma ota: bazaviy o'yinda doim legal_father ga teng, hech narsaga ta'sir qilmaydi
 var mother_id: int = -1
 var children_ids: Array[int] = []
+var tier: int = 1                     # daraja: hozircha faqat saqlanadi va odam oynasida ko'rinadi
 
 # --- Omon qolish (5-bosqich) ---
 var alive: bool = true

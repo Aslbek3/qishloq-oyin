@@ -1,0 +1,29 @@
+[
+	{
+		"id": "drought",
+		"weight": "EVENT_DROUGHT_WEIGHT",
+		"cond": {"seasons": ["SUMMER"], "min": {"planted_fields": "EVENT_DROUGHT_MIN_FIELDS"}},
+		"effects": [
+			{"type": "crop_loss", "share": "EVENT_DROUGHT_CROP_LOSS"},
+			{"type": "message", "text": "Qurg'oqchilik: daladagi hosilning bir qismi qurib qoldi (-{loss} bug'doy)"}
+		]
+	},
+	{
+		"id": "fire",
+		"weight": "EVENT_FIRE_WEIGHT",
+		"cond": {"seasons": ["SUMMER", "AUTUMN"], "min": {"wood": "EVENT_FIRE_MIN_WOOD"}},
+		"effects": [
+			{"type": "stock_loss", "kind": "wood", "share": "EVENT_FIRE_WOOD_LOSS"},
+			{"type": "message", "text": "Yong'in: omborda o'tin yondi (-{loss} o'tin)"}
+		]
+	},
+	{
+		"id": "wolves",
+		"weight": "EVENT_WOLVES_WEIGHT",
+		"cond": {"seasons": ["WINTER"], "min": {"food": "EVENT_WOLVES_MIN_FOOD"}},
+		"effects": [
+			{"type": "stock_loss", "kind": "food", "share": "EVENT_WOLVES_FOOD_LOSS"},
+			{"type": "message", "text": "Bo'rilar omborga kirdi (-{loss} rezavor va go'sht)"}
+		]
+	}
+]

@@ -10,6 +10,7 @@ enum State { EMPTY, PLANTED, RIPE }
 var size: Vector2 = Vector2(8, 8)       # (X bo'yicha, Z bo'yicha)
 var state: int = State.EMPTY
 var growth: float = 0.0                 # 0..1
+var crop_health: float = 1.0            # ekinning omon qolgan ulushi (voqealar kamaytiradi)
 var plant_left: float = 0.0             # hali ekilmagan maydon (m²)
 var harvest_left: float = 0.0           # hali o'rilmagan maydon (m²)
 var claimed_plant: float = 0.0          # dehqonlar band qilgan (ekish)
@@ -128,6 +129,7 @@ func finish_plant(m2: float) -> void:
 	stubble = false
 	if plant_left <= 0.01 and state == State.EMPTY:
 		state = State.PLANTED
+		crop_health = 1.0
 		growth = 0.0
 		state_changed.emit()
 	_update_visual(true)
@@ -137,7 +139,7 @@ func finish_plant(m2: float) -> void:
 func finish_harvest(m2: float) -> int:
 	claimed_harvest = maxf(0.0, claimed_harvest - m2)
 	harvest_left = maxf(0.0, harvest_left - m2)
-	var raw := m2 * GameConfig.FIELD_YIELD_PER_M2
+	var raw := m2 * GameConfig.FIELD_YIELD_PER_M2 * crop_health
 	var amount := int(floor(raw + _rng.randf()))
 	if harvest_left <= 0.01:
 		state = State.EMPTY
@@ -148,6 +150,12 @@ func finish_harvest(m2: float) -> int:
 	return amount
 
 
+## Ekinning bir ulushi nobud bo'ladi (share: 0..1). Bo'sh dalaga ta'sir qilmaydi.
+func damage_crop(share: float) -> void:
+	if state != State.EMPTY:
+		crop_health *= 1.0 - share
+
+
 func random_point(rng: RandomNumberGenerator) -> Vector3:
 	return global_position + Vector3(rng.randf_range(-size.x * 0.5 + 0.8, size.x * 0.5 - 0.8), 0.0, rng.randf_range(-size.y * 0.5 + 0.8, size.y * 0.5 - 0.8))
 
@@ -155,9 +163,9 @@ func random_point(rng: RandomNumberGenerator) -> Vector3:
 func expected_yield() -> float:
 	match state:
 		State.PLANTED:
-			return area() * GameConfig.FIELD_YIELD_PER_M2
+			return area() * GameConfig.FIELD_YIELD_PER_M2 * crop_health
 		State.RIPE:
-			return harvest_left * GameConfig.FIELD_YIELD_PER_M2
+			return harvest_left * GameConfig.FIELD_YIELD_PER_M2 * crop_health
 		_:
 			return 0.0
 

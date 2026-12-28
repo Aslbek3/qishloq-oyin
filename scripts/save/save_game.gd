@@ -152,6 +152,9 @@ static func restore_people(save: Dictionary, colony: Colony) -> void:
 	for e: Dictionary in save["people"]:
 		var p := VillagerData.new()
 		unpack(p, e)
+		if e.has("father_id"):         # eski saqlanma: ota bitta maydonda edi
+			p.legal_father = e["father_id"]
+			p.bio_father = e["father_id"]
 		colony.people.append(p)
 	for e: Dictionary in save["families"]:
 		var f := FamilyData.new()

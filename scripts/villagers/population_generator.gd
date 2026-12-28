@@ -62,7 +62,8 @@ static func generate(rng: RandomNumberGenerator, family_count: int) -> Dictionar
 			if k == 0 and f < 2:
 				kid.age = rng.randi_range(CHILD_AGE_MIN_TEEN, 17)   # katta bola: yangi uyga ko'chishi mumkin
 			kid.family_id = f
-			kid.father_id = dad.id
+			kid.legal_father = dad.id
+			kid.bio_father = dad.id
 			kid.mother_id = mom.id
 			people.append(kid)
 			dad.children_ids.append(kid.id)

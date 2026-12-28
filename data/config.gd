@@ -545,3 +545,23 @@ const CONTROL_HINT_BOTTOM := 156.0    # izoh paneli ekran pastidan (piksel)
 # SAQLASH
 # ============================================================
 const SAVE_SLOTS := 3                 # menyudagi qo'lda saqlash joylari (avto-saqlash alohida)
+
+# ============================================================
+# QOIDALAR VA VOQEALAR (ssenariy variantlari ulanadigan joy)
+# ============================================================
+const MARRIAGE_POLICY := "mono"       # nikoh qoidasi: scripts/rules/<nom>_policy.gd
+
+const EVENTS_FILE := "res://data/events.json"
+const EVENT_SEED_OFFSET := 1717
+const EVENT_CHANCE_PER_DAY := 0.08    # kuniga voqea bo'lish ehtimoli (sharti mos voqea bo'lsa)
+
+# --- Voqealar soni (data/events.json shu nomlarga havola qiladi) ---
+const EVENT_DROUGHT_WEIGHT := 1.0
+const EVENT_DROUGHT_MIN_FIELDS := 1   # kamida shuncha ekilgan dala bo'lsa
+const EVENT_DROUGHT_CROP_LOSS := 0.25 # hosilning nobud bo'ladigan ulushi
+const EVENT_FIRE_WEIGHT := 1.0
+const EVENT_FIRE_MIN_WOOD := 30       # shundan kam o'tin bo'lsa yong'in chiqmaydi
+const EVENT_FIRE_WOOD_LOSS := 0.2
+const EVENT_WOLVES_WEIGHT := 1.0
+const EVENT_WOLVES_MIN_FOOD := 30
+const EVENT_WOLVES_FOOD_LOSS := 0.15

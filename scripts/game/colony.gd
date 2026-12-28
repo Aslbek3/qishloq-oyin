@@ -27,6 +27,7 @@ var world_root: Node3D
 var survival: SurvivalSystem
 var demography: DemographySystem
 var economy: EconomySystem
+var events: EventSystem
 var road_segments: Array = []             # [Vector2 a, Vector2 b] — qurilish tekshiruvi uchun
 var building_list: Array[Building] = []   # barcha tayyor binolar (home_id shu ro'yxatga indeks)
 var storages: Array[Building] = []        # omborlar
@@ -56,6 +57,8 @@ var sites: Array[ConstructionSite] = []
 var build_warning: String = ""            # qizil: qurilish muammolari
 var forecast_warning: String = ""         # sariq: qishga yetmaslik bashorati
 var build_mode: bool = false              # qurilish rejimi yoqilganda odam tanlash o'chadi
+
+var isolation: bool = false               # ssenariylar uchun: hozircha hech narsani o'chirmaydi
 
 var _villagers_root: Node3D
 var _ring: MeshInstance3D
@@ -103,6 +106,10 @@ func setup(p_clock: GameClock, p_nature: VillageNature, p_terrain: VillageTerrai
 	demography.name = "Demography"
 	add_child(demography)
 	demography.setup(self)
+	events = EventSystem.new()
+	events.name = "Events"
+	add_child(events)
+	events.setup(self)
 	nature.regrow_blocked = _tree_spot_blocked
 
 	_villagers_root = Node3D.new()
@@ -947,8 +954,8 @@ func _name_with_state(id: int) -> String:
 
 func describe_family(d: VillagerData) -> String:
 	var lines: Array[String] = []
-	if d.father_id >= 0:
-		lines.append("Ota: %s" % _name_with_state(d.father_id))
+	if d.legal_father >= 0:
+		lines.append("Ota: %s" % _name_with_state(d.legal_father))
 		lines.append("Ona: %s" % _name_with_state(d.mother_id))
 	if d.spouse_id >= 0:
 		lines.append("%s: %s" % ["Er" if d.female else "Xotin", _name_with_state(d.spouse_id)])
@@ -958,9 +965,9 @@ func describe_family(d: VillagerData) -> String:
 			var c := get_person(cid)
 			names.append("%s (%d)%s" % [c.given_name, c.age, "" if c.alive else " †"])
 		lines.append("Bolalar: %s" % ", ".join(names))
-	if d.father_id >= 0:
+	if d.legal_father >= 0:
 		var sibs: Array[String] = []
-		for sid in get_person(d.father_id).children_ids:
+		for sid in get_person(d.legal_father).children_ids:
 			if sid != d.id and get_person(sid).alive:
 				sibs.append(get_person(sid).given_name)
 		if not sibs.is_empty():

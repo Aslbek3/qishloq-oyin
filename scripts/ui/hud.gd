@@ -600,7 +600,7 @@ func _refresh_info() -> void:
 		return
 	var d := v.data
 	_title.text = d.given_name
-	_details.text = "Yosh: %d    Jins: %s\nUy: %s" % [d.age, d.gender_text(), colony.home_text(d)]
+	_details.text = "Yosh: %d    Jins: %s    Daraja: %d\nUy: %s" % [d.age, d.gender_text(), d.tier, colony.home_text(d)]
 	var vit := "To'qlik: %d%%    Issiqlik: %d%%" % [int(d.satiety), int(d.warmth)]
 	var fam := colony.economy.family_of(d)
 	if fam != null and colony.economy.is_open():
