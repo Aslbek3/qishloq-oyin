@@ -117,7 +117,9 @@ Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstant
     │   ├── survival_system.gd     ← ovqat, ochlik, sovuq, isitish, kasallik, o'lim, bashorat
     │   └── house_smoke.gd         ← isitilayotgan uylar mo'risidan tutun
     ├── population/
-    │   └── demography_system.gd  ← qarish, nikoh, tug'ilish, yetimlar, uyga joylashish
+    │   ├── demography_system.gd  ← qarish, nikoh, tug'ilish, yetimlar, uyga joylashish, merosxo'rlar
+    │   ├── family_life_system.gd ← oilalar munosabati, mehmon, yordam, janjal, to'y yig'ini
+    │   └── wedding_decor.gd      ← to'y kuni maydondagi bayroqchalar
     ├── rules/
     │   ├── marriage_policy.gd    ← nikoh qoidasining bazaviy klassi
     │   └── mono_policy.gd        ← bazaviy qoida: bir er, bir xotin
@@ -241,9 +243,9 @@ Eslatma: o'yin mexanikasi (odamlar uyga qaytishi) eski `NIGHT_START`/`NIGHT_END`
 
 | Holat | Kasblar | Dastlabki 18 kishidan omon qolgani |
 |---|---|---|
-| (a) yetarli | 3 o'tinchi, 4 teruvchi, 3 dehqon (3 ta 12x12 dala), 1 ovchi, 1 quruvchi | 18/18 (hammasida); 2-5 bola tug'ildi, ovqat zaxirasi eng ko'pi 380-400 |
-| (b) dehqonsiz va ovchisiz | 5 o'tinchi, 3 teruvchi, 1 quruvchi, 1 toshkesar | 0-2/18, qolganlari ochlikdan vafot etdi |
-| (c) o'tinsiz | 9 teruvchi, o'tinchi yo'q, o'tin 0 | 3-6/18, ovqat mo'l, lekin qishda sovuq va kasallikdan vafot etdi |
+| (a) yetarli | 3 o'tinchi, 4 teruvchi, 3 dehqon (3 ta 12x12 dala), 1 ovchi, 1 quruvchi | 18/18 (hammasida); 2-5 bola tug'ildi, ovqat zaxirasi eng ko'pi 350-390 |
+| (b) dehqonsiz va ovchisiz | 5 o'tinchi, 3 teruvchi, 1 quruvchi, 1 toshkesar | 1-3/18, qolganlari ochlikdan vafot etdi |
+| (c) o'tinsiz | 9 teruvchi, o'tinchi yo'q, o'tin 0 | 5-8/18, ovqat mo'l, lekin qishda sovuq va kasallikdan vafot etdi |
 
 Muvozanat `data/config.gd` dagi "5-BOSQICH B" blokida (ratsion, hosildorlik, issiqlik tezliklari, narxlar).
 
@@ -282,6 +284,17 @@ Dala endi bug'doy beradi. Bug'doyni shundayligicha yesa ham bo'ladi (1 bug'doy =
 - **Bozor:** oila avval non oladi, puli yetmasa arzon bug'doy. Hunarmandga mahsulot va xomashyo narxi farqidan haq to'lanadi. Asbobni ishchining oilasi sotib oladi.
 - Hunarmandni o'zingiz ham boshqara olasiz (`G`): ombor eshigida `F` xomashyo olish, ustaxona eshigida `F` ishlash.
 - Retseptlar: `data/config.gd` dagi `CRAFTS`.
+
+## Oila hayoti
+
+`scripts/population/family_life_system.gd`. Har ikki oila orasida munosabat bor (-100..100): 30 dan boshlab do'st, janjaldan keyin -30 dan past bo'lsa urishgan. Odam oynasida "Do'st" va "Urishgan" qatorlari ko'rinadi.
+
+- **Qo'shnichilik:** bo'sh odam va bolalar qo'shni eshigiga mehmonga boradi, munosabat iliqlashadi. Bozor ochiq bo'lsa, puli tugagan oilaga boy do'st qo'shnisi tanga beradi.
+- **Janjal:** kuniga `QUARREL_CHANCE_PER_DAY` ehtimol bilan qo'shnilar janjallashadi. Sababi: uy torligi, ochlik, boy-kambag'allik, bolalar yoki meros. Ikki kishi ertalab maydonda tortishadi. Urishgan oilalar mehmonga bormaydi, yordam bermaydi va qudalashmaydi. Gina har kuni kamayib, oilalar yarashadi.
+- **To'y:** to'y kuni 13:00-16:30 da qarindosh va qo'shnilar quduq atrofida yig'iladi, maydonga bayroqchalar osiladi. Bozor ochiq bo'lsa mehmonlar to'yona beradi. Uzoqda ishlayotgan mehmon ishida qoladi.
+- **Meros:** oilaning oxirgi a'zosi vafot etsa, puli farzandlariga, ular bo'lmasa nabiralariga, keyin aka-uka va opa-singillariga bo'linadi; hech kim bo'lmasa xazinaga o'tadi. Bo'sh qolgan uyga boshqa oila bilan birga yashayotgan merosxo'r ko'chadi. Ishchi vafot etsa, kasbi va asbobi avval bo'sh farzandiga o'tadi. Pul ko'p bo'lsa, merosxo'rlar talashib qolishi mumkin.
+- Boshqa tizimlar uchun: `colony.family_life` dagi `relation()`, `add_relation()`, `are_feuding()`, `quarrel()`.
+- Sonlar: `data/config.gd` dagi "OILA HAYOTI" bloki.
 
 ## Saqlash qanday ishlaydi
 

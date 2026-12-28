@@ -626,3 +626,59 @@ const ELDER_WOLF_LOSS := 0.2
 const ELDER_HIGH_TAX := 10
 const ELDER_LOW_TAX := 5
 const ELDER_REST_FOOD_DAYS := 5.0     # shuncha kunlik ovqat bo'lsagina dam olish so'raladi
+
+# ============================================================
+# OILA HAYOTI (qo'shnichilik, janjal, to'y yig'ini, meros)
+# ============================================================
+const FAMILY_SEED_OFFSET := 2424
+
+# --- Munosabat: ikki oila orasida -RELATION_MAX..RELATION_MAX, 0 = begona ---
+const RELATION_MAX := 100.0
+const RELATION_FRIEND := 30.0         # shundan boshlab do'st qo'shni
+const RELATION_FEUD := -30.0          # janjaldan keyin shundan past bo'lsa, oilalar urishgan
+const RELATION_PEACE := -10.0         # shundan oshganda yarashadi
+const RELATION_COOL_PER_DAY := 1.0    # do'stlik kuniga shuncha soviydi (mehmonga bormasa)
+const RELATION_HEAL_PER_DAY := 3.0    # gina kuniga shuncha unutiladi
+const NEIGHBOR_COUNT := 3             # har bir uyga eng yaqin nechta uy qo'shni sanaladi
+
+# --- Mehmonga borish va yordam ---
+const VISIT_CHANCE := 0.25            # bo'sh yurgan odam (va bola) qo'shni eshigiga borish ehtimoli
+const VISIT_GAIN := 5.0               # mehmondan munosabat ortishi (ikki oila uchun kuniga bir marta)
+const VISIT_TIME := 7.0               # mehmonda turish (sekund)
+const HELP_POOR_BELOW := 15           # oila puli shundan kam bo'lsa, do'st qo'shni yordam beradi
+const HELP_RICH_FROM := 80            # yordam beradigan oilaning eng kam puli
+const HELP_COINS := 20
+const HELP_COOLDOWN_DAYS := 6         # bitta oila shuncha kunda bir marta yordam oladi
+
+# --- Janjal ---
+const QUARREL_CHANCE_PER_DAY := 0.15
+const QUARREL_HIT := 50.0             # janjaldan munosabat pasayishi
+const QUARREL_FRIEND_FACTOR := 0.3    # do'stlar kamroq janjallashadi
+const QUARREL_WEIGHTS := {"crowded": 4.0, "hungry": 4.0, "wealth": 2.0, "kids": 1.0}
+const QUARREL_WEALTH_RATIO := 5.0     # boy va kambag'al qo'shni: puli shuncha baravar farq qilsa
+const QUARREL_WEALTH_MIN := 100       # boyning puli kamida shuncha bo'lsa
+const QUARREL_HOURS := [9.5, 13.0]   # janjal soatlari (maydonda); 1 soat = 5 sekund
+const QUARREL_SPOT := Vector2(5.0, 4.0)   # maydondagi joyi
+const QUARREL_GAP := 0.6              # janjallashayotganlar orasining yarmi (metr)
+
+# --- To'y yig'ini ---
+const WEDDING_HOURS := [13.0, 16.5]
+const WEDDING_MAX_GUESTS := 20
+const WEDDING_MAX_WALK := 0.5          # yo'l to'yning qolgan vaqtidan shu ulushidan ko'pini olsa, odam ishida qoladi
+const WEDDING_GUEST_MIN_WARMTH := 45.0    # sovqotgan odam bormaydi
+const WEDDING_RING := 4.2             # mehmonlar davrasi radiusi (quduq atrofida)
+const WEDDING_GIFT := 5               # har bir mehmon oilaning to'yonasi (tanga)
+const WEDDING_GIFT_FROM := 40         # shundan kam puli bor oila to'yona bermaydi
+const WEDDING_KIN_RELATION := 40.0    # yangi oilaning ota-ona oilalari bilan boshlang'ich munosabati
+const WEDDING_BOND := 25.0            # to'y ikki tomon oilasini shuncha yaqinlashtiradi
+const WEDDING_POLES := 6              # bezak ustunlari
+const WEDDING_POLE_RADIUS := 6.2
+const WEDDING_POLE_HEIGHT := 2.6
+const WEDDING_FLAGS_PER_SIDE := 5     # ikki ustun orasidagi bayroqchalar
+const WEDDING_FLAG_SIZE := Vector3(0.26, 0.3, 0.03)
+const WEDDING_FLAG_SAG := 0.5         # arqonning osilishi (metr)
+const WEDDING_FLAG_COLORS := [Color("b5483a"), Color("d8b04a"), Color("5f8a6a"), Color("d9d2c0")]
+
+# --- Meros ---
+const INHERIT_QUARREL_MIN := 40       # shundan ko'p pul bo'linganda janjal chiqishi mumkin (tanga)
+const INHERIT_QUARREL_CHANCE := 0.35

@@ -310,21 +310,18 @@ func move_share(from: FamilyData, to: FamilyData) -> void:
 	to.pantry += meals
 
 
-## Oilada hech kim qolmasa: pul tirik farzandlarning oilalariga, farzand bo'lmasa xazinaga.
+## Oilada hech kim qolmasa: pul merosxo'rlarga (DemographySystem.heirs_of), merosxo'r bo'lmasa xazinaga.
 func settle_inheritance(fam: FamilyData, last: VillagerData) -> void:
 	if not fam.member_ids.is_empty():
 		return
 	colony.food += fam.pantry
 	fam.pantry = 0
-	var heirs: Array[FamilyData] = []
-	for cid in last.children_ids:
-		var c := colony.people[cid]
-		var hf := family_of(c)
-		if c.alive and hf != null and hf != fam and not heirs.has(hf):
-			heirs.append(hf)
+	var heirs := colony.demography.heirs_of(last)
+	var coins := fam.money
 	for i in range(heirs.size()):
 		var part := fam.money / (heirs.size() - i)
 		heirs[i].money += part
 		fam.money -= part
 	treasury += fam.money
 	fam.money = 0
+	colony.family_life.on_inheritance(last, heirs, coins)

@@ -18,6 +18,7 @@ Belgilar: `[x]` tayyor va repoda, `[ ]` hali repoda yo'q.
 - [x] **Ogohlantirish:** qishga ovqat yoki o'tin yetmasligi oldindan aytiladi
 - [x] **Odamni o'zingiz boshqarish:** tanlangan odam `G` bilan olinadi, `WASD` yurish, `F` ish (daraxt kesish, ekish, o'rish, omborga topshirish)
 - [x] **Avlodlar:** qarish, to'y, tug'ilish, qarilikdan o'lim; yetimlarni qarindoshi oladi, oila puli merosga o'tadi
+- [x] **Oila hayoti:** maydonda to'y yig'ini, do'st va urishgan oilalar, mehmonga borish, qo'shni yordami, janjal va yarashish, meros (pul, uy, kasb)
 - [x] **O'rmon tiklanishi:** kesilgan daraxt o'rnida nihol chiqib, qayta o'sadi
 - [x] **Pul va bozor:** ish haqi, zaxiraga qarab o'zgaradigan narx, soliq; pul faqat qishloq ichida aylanadi
 - [x] **Hunarmandlar:** tegirmonchi, novvoy, temirchi; dala bug'doyidan un, undan non; asbob bilan ishchilar tezroq ishlaydi
@@ -30,7 +31,6 @@ Belgilar: `[x]` tayyor va repoda, `[ ]` hali repoda yo'q.
 ## Keyin qilinadi
 
 - [ ] **Chorva:** qo'y, sigir, tovuq; go'sht, sut, jun
-- [ ] **Oila hayoti:** qo'shnichilik, janjallar
 
 ## G'oyalar (hali tasdiqlanmagan)
 
