@@ -20,6 +20,7 @@ var lighting: VillageLighting
 var player_control: PlayerControl
 var smoke: HouseSmoke
 var save_menu: SaveMenu
+var elder_panel: ElderPanel
 
 var _save: Dictionary = {}            # yuklanayotgan holat (bo'sh = yangi qishloq)
 
@@ -291,6 +292,11 @@ func _start_colony() -> void:
 	add_child(save_menu)
 	save_menu.setup(colony, rig, player_control)
 	hud.menu_requested.connect(save_menu.open)
+
+	elder_panel = ElderPanel.new()
+	elder_panel.name = "ElderPanel"
+	add_child(elder_panel)
+	elder_panel.setup(colony, player_control, rig)
 
 
 ## Fasl vizuali (5-bosqich A): yer, daraxt, tom qori, qor yog'ishi faslga qarab o'zgaradi.

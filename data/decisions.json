@@ -1,0 +1,295 @@
+[
+	{
+		"id": "hungry_family",
+		"weight": "DECISION_WEIGHT", "who": "poor", "other": "rich",
+		"cond": {"min": {"market": 1, "edible": "ELDER_AID_FOOD"}},
+		"text": "Oqsoqol, bozordan ovqat olishga pulimiz qolmadi. Uydagilarni nima bilan boqaman?",
+		"choices": [
+			{
+				"label": "Ombordan ovqat bering", "hint": "-{ELDER_AID_FOOD} ovqat, ularning uyiga o'tadi",
+				"needs": {"edible": "ELDER_AID_FOOD"},
+				"effects": [
+					{"type": "pantry_aid", "to": "who", "amount": "ELDER_AID_FOOD"},
+					{"type": "respect", "amount": "RESPECT_UP"},
+					{"type": "message", "text": "{name} oilasiga ombordan ovqat berildi"}
+				]
+			},
+			{
+				"label": "{other} yordam bersin", "hint": "eng boy oiladan {ELDER_AID_COINS} tangagacha",
+				"effects": [
+					{"type": "coins", "from": "other", "to": "who", "amount": "ELDER_AID_COINS"},
+					{"type": "respect", "amount": "RESPECT_DOWN_SMALL"},
+					{"type": "message", "text": "{other} istar-istamas {name} oilasiga pul berdi"}
+				]
+			},
+			{
+				"label": "Ishlab topsin", "hint": "hech narsa sarflanmaydi",
+				"effects": [
+					{"type": "respect", "amount": "RESPECT_DOWN"},
+					{"type": "message", "text": "{name} xafa bo'lib ketdi"}
+				]
+			}
+		]
+	},
+	{
+		"id": "stolen_food",
+		"weight": "DECISION_WEIGHT", "who": "adult", "other": "poor",
+		"cond": {"min": {"market": 1, "edible": "ELDER_THEFT_MIN_FOOD"}},
+		"text": "Ombordan ovqat yo'qolyapti. Kechasi {other} u yerda yurganini ko'rishgan. Uyida yegulik kam, shuning uchun olgan bo'lsa kerak.",
+		"choices": [
+			{
+				"label": "Kechiring va ovqat bering", "hint": "-{ELDER_AID_FOOD} ovqat",
+				"needs": {"edible": "ELDER_AID_FOOD"},
+				"effects": [
+					{"type": "pantry_aid", "to": "other", "amount": "ELDER_AID_FOOD"},
+					{"type": "respect", "amount": "RESPECT_UP_SMALL"},
+					{"type": "message", "text": "{other} kechirildi, uyiga ovqat berildi"}
+				]
+			},
+			{
+				"label": "Jarima soling", "hint": "xazinaga {ELDER_FINE_COINS} tangagacha",
+				"effects": [
+					{"type": "coins", "from": "other", "to": "treasury", "amount": "ELDER_FINE_COINS"},
+					{"type": "message", "text": "{other} jarima to'ladi"}
+				]
+			},
+			{
+				"label": "Isbot yo'q, qo'ying", "hint": "ish yopiladi",
+				"effects": [
+					{"type": "respect", "amount": "RESPECT_DOWN"},
+					{"type": "message", "text": "Ombor haqidagi gap-so'z to'xtamadi"}
+				]
+			}
+		]
+	},
+	{
+		"id": "high_tax",
+		"weight": "DECISION_WEIGHT", "who": "adult",
+		"cond": {"min": {"market": 1, "tax_rate": "ELDER_HIGH_TAX"}},
+		"text": "Soliq og'ir bo'ldi, oqsoqol. Topganimiz xazinaga ketyapti. Kamaytirsangiz bo'lmaydimi?",
+		"choices": [
+			{
+				"label": "Soliqni kamaytiring", "hint": "kunlik soliq {ELDER_LOW_TAX}% bo'ladi",
+				"effects": [
+					{"type": "tax", "rate": "ELDER_LOW_TAX"},
+					{"type": "respect", "amount": "RESPECT_UP"},
+					{"type": "message", "text": "Soliq {ELDER_LOW_TAX}% ga tushirildi, odamlar mamnun"}
+				]
+			},
+			{
+				"label": "Xazinaga pul kerak", "hint": "soliq o'zgarmaydi",
+				"effects": [
+					{"type": "respect", "amount": "RESPECT_DOWN"},
+					{"type": "message", "text": "Soliq o'zgarmadi, odamlar norozi"}
+				]
+			}
+		]
+	},
+	{
+		"id": "leaking_roof",
+		"weight": "DECISION_WEIGHT", "who": "adult",
+		"cond": {"seasons": ["SPRING", "AUTUMN"]},
+		"text": "Tomimiz oqyapti, uy zax va sovuq. Tuzatishga yog'och bera olasizmi?",
+		"choices": [
+			{
+				"label": "Yog'och bering", "hint": "-{ELDER_ROOF_WOOD} o'tin",
+				"needs": {"wood": "ELDER_ROOF_WOOD"},
+				"effects": [
+					{"type": "stock_take", "kind": "wood", "amount": "ELDER_ROOF_WOOD"},
+					{"type": "respect", "amount": "RESPECT_UP"},
+					{"type": "message", "text": "{name} uyining tomi tuzatildi"}
+				]
+			},
+			{
+				"label": "O'zingiz eplang", "hint": "oilasi sovqotadi",
+				"effects": [
+					{"type": "warmth", "amount": "ELDER_ROOF_COLD"},
+					{"type": "respect", "amount": "RESPECT_DOWN"},
+					{"type": "message", "text": "{name} oilasi zax uyda sovqotdi"}
+				]
+			}
+		]
+	},
+	{
+		"id": "sick_person",
+		"weight": "DECISION_WEIGHT_SICK", "who": "sick",
+		"cond": {},
+		"text": "Sovuqdan kasal bo'lib qoldim. Uyni yaxshi isitsam, tuzalib ketardim.",
+		"choices": [
+			{
+				"label": "Qo'shimcha o'tin bering", "hint": "-{ELDER_SICK_WOOD} o'tin, sog'ayadi",
+				"needs": {"wood": "ELDER_SICK_WOOD"},
+				"effects": [
+					{"type": "stock_take", "kind": "wood", "amount": "ELDER_SICK_WOOD"},
+					{"type": "heal"},
+					{"type": "respect", "amount": "RESPECT_UP"},
+					{"type": "message", "text": "{name} isinib, sog'ayib ketdi"}
+				]
+			},
+			{
+				"label": "O'tin hammaga kerak", "hint": "kasalligicha qoladi",
+				"effects": [
+					{"type": "respect", "amount": "RESPECT_DOWN"},
+					{"type": "message", "text": "{name} yordamsiz qoldi"}
+				]
+			}
+		]
+	},
+	{
+		"id": "old_worker",
+		"weight": "DECISION_WEIGHT", "who": "old",
+		"cond": {},
+		"text": "Yoshim o'tdi, oqsoqol. Bu ish endi og'irlik qilyapti. Dam olishga ruxsat bersangiz.",
+		"choices": [
+			{
+				"label": "Dam oling", "hint": "kasbdan bo'shaydi",
+				"effects": [
+					{"type": "job", "job": "IDLE"},
+					{"type": "respect", "amount": "RESPECT_UP"},
+					{"type": "message", "text": "{name} ishdan bo'shadi, o'rniga odam qo'ying (K)"}
+				]
+			},
+			{
+				"label": "Yana ishlab turing", "hint": "kasbi o'zgarmaydi",
+				"effects": [
+					{"type": "respect", "amount": "RESPECT_DOWN_SMALL"},
+					{"type": "message", "text": "{name} indamay ishiga qaytdi"}
+				]
+			}
+		]
+	},
+	{
+		"id": "wants_work",
+		"weight": "DECISION_WEIGHT_WORK", "who": "idle",
+		"cond": {},
+		"text": "Bekor yurishdan zerikdim. Menga ish bering, qaysi biri kerak bo'lsa shuni qilaman.",
+		"choices": [
+			{
+				"label": "O'tinchi bo'ling", "hint": "o'tin ko'payadi",
+				"effects": [
+					{"type": "job", "job": "WOODCUTTER"},
+					{"type": "respect", "amount": "RESPECT_UP_SMALL"},
+					{"type": "message", "text": "{name} endi o'tinchi"}
+				]
+			},
+			{
+				"label": "Teruvchi bo'ling", "hint": "ovqat ko'payadi",
+				"effects": [
+					{"type": "job", "job": "GATHERER"},
+					{"type": "respect", "amount": "RESPECT_UP_SMALL"},
+					{"type": "message", "text": "{name} endi teruvchi"}
+				]
+			},
+			{
+				"label": "Quruvchi bo'ling", "hint": "qurilish tezlashadi",
+				"effects": [
+					{"type": "job", "job": "BUILDER"},
+					{"type": "respect", "amount": "RESPECT_UP_SMALL"},
+					{"type": "message", "text": "{name} endi quruvchi"}
+				]
+			},
+			{
+				"label": "Hozircha ish yo'q", "hint": "bekor qoladi",
+				"effects": [
+					{"type": "respect", "amount": "RESPECT_DOWN_SMALL"},
+					{"type": "message", "text": "{name} ishsiz qoldi"}
+				]
+			}
+		]
+	},
+	{
+		"id": "rest_day",
+		"weight": "DECISION_WEIGHT", "who": "adult",
+		"cond": {"seasons": ["SUMMER", "WINTER"], "min": {"food_days": "ELDER_REST_FOOD_DAYS"}},
+		"text": "Hamma charchagan. Ertaga bir kun ishni qo'yib, maydonda birga o'tirsak bo'ladimi?",
+		"choices": [
+			{
+				"label": "Mayli, dam olinglar", "hint": "ertaga hech kim ishlamaydi",
+				"effects": [
+					{"type": "gather", "in_days": 1, "from_hour": 0},
+					{"type": "respect", "amount": "RESPECT_UP"},
+					{"type": "message", "text": "Ertaga dam olish kuni: hamma maydonga yig'iladi"}
+				]
+			},
+			{
+				"label": "Ish kutib turmaydi", "hint": "ish davom etadi",
+				"effects": [
+					{"type": "respect", "amount": "RESPECT_DOWN_SMALL"},
+					{"type": "message", "text": "Dam olish kuni berilmadi"}
+				]
+			}
+		]
+	},
+	{
+		"id": "thin_forest",
+		"weight": "DECISION_WEIGHT", "who": "adult",
+		"cond": {"seasons": ["SPRING", "SUMMER", "AUTUMN"], "min": {"cut_trees": "ELDER_PLANT_MIN_CUT"}},
+		"text": "O'rmon siyraklashib qoldi. Bir necha kishi nihol o'tqazsa, daraxtlar tezroq o'sardi.",
+		"choices": [
+			{
+				"label": "Nihol o'tqazinglar", "hint": "-{ELDER_PLANT_FOOD} ovqat, daraxtlar {ELDER_PLANT_DAYS} kun oldinroq o'sadi",
+				"needs": {"edible": "ELDER_PLANT_FOOD"},
+				"effects": [
+					{"type": "stock_take", "kind": "edible", "amount": "ELDER_PLANT_FOOD"},
+					{"type": "regrow", "days": "ELDER_PLANT_DAYS"},
+					{"type": "respect", "amount": "RESPECT_UP_SMALL"},
+					{"type": "message", "text": "Kesilgan daraxtlar o'rniga nihol o'tqazildi"}
+				]
+			},
+			{
+				"label": "O'rmon o'zi tiklanadi", "hint": "hech narsa o'zgarmaydi",
+				"effects": [
+					{"type": "message", "text": "O'rmon o'z holicha qoldirildi"}
+				]
+			}
+		]
+	},
+	{
+		"id": "mice",
+		"weight": "DECISION_WEIGHT", "who": "adult",
+		"cond": {"min": {"wheat": "ELDER_MICE_MIN_WHEAT"}},
+		"text": "Omborda sichqon ko'paydi. Bug'doyni yog'och so'riga ko'tarmasak, yeb ketishi mumkin.",
+		"choices": [
+			{
+				"label": "So'ri yasanglar", "hint": "-{ELDER_MICE_WOOD} o'tin",
+				"needs": {"wood": "ELDER_MICE_WOOD"},
+				"effects": [
+					{"type": "stock_take", "kind": "wood", "amount": "ELDER_MICE_WOOD"},
+					{"type": "respect", "amount": "RESPECT_UP_SMALL"},
+					{"type": "message", "text": "Bug'doy yog'och so'riga ko'tarildi"}
+				]
+			},
+			{
+				"label": "Hech narsa bo'lmaydi", "hint": "bug'doyning bir qismini yeb ketishi mumkin",
+				"effects": [
+					{"type": "stock_loss", "kind": "wheat", "share": "ELDER_MICE_LOSS", "chance": "ELDER_MICE_CHANCE"},
+					{"type": "message", "text": "Ombor o'z holicha qoldi (yo'qotish: {loss} bug'doy)"}
+				]
+			}
+		]
+	},
+	{
+		"id": "wolf_tracks",
+		"weight": "DECISION_WEIGHT", "who": "adult",
+		"cond": {"seasons": ["WINTER"], "min": {"food": "ELDER_WOLF_MIN_FOOD"}},
+		"text": "Ombor yonida bo'ri izini ko'rdim. Kechasi gulxan yoqib qo'riqlasak, yaqinlashmaydi.",
+		"choices": [
+			{
+				"label": "Gulxan yoqinglar", "hint": "-{ELDER_WOLF_WOOD} o'tin",
+				"needs": {"wood": "ELDER_WOLF_WOOD"},
+				"effects": [
+					{"type": "stock_take", "kind": "wood", "amount": "ELDER_WOLF_WOOD"},
+					{"type": "respect", "amount": "RESPECT_UP_SMALL"},
+					{"type": "message", "text": "Gulxan yoqildi, bo'rilar yaqinlashmadi"}
+				]
+			},
+			{
+				"label": "O'tinni tejaymiz", "hint": "bo'rilar go'shtni olib ketishi mumkin",
+				"effects": [
+					{"type": "stock_loss", "kind": "food", "share": "ELDER_WOLF_LOSS", "chance": "ELDER_WOLF_CHANCE"},
+					{"type": "message", "text": "Kecha gulxansiz o'tdi (yo'qotish: {loss} rezavor va go'sht)"}
+				]
+			}
+		]
+	}
+]

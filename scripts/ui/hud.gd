@@ -16,6 +16,7 @@ var _tools: Label
 var _stone: Label
 var _season: Label
 var _money: Label
+var _respect: Label
 var _day: Label
 var _speed_buttons: Array[Button] = []
 
@@ -70,6 +71,7 @@ func setup(c: Colony, b: BuildController) -> void:
 	colony.resources_changed.connect(_refresh_top)
 	colony.population_changed.connect(_refresh_top)
 	colony.economy.economy_changed.connect(_refresh_top)
+	colony.elder.changed.connect(_refresh_top)
 	colony.professions_changed.connect(_refresh_prof)
 	colony.clock.speed_changed.connect(_refresh_top)
 	colony.clock.day_changed.connect(func(_d: int) -> void: _refresh_top())
@@ -126,6 +128,9 @@ func _build_top_bar() -> void:
 	_food = _label("")
 	_tools = _label("")
 	_money = _label("")
+	_respect = _label("")
+	_respect.mouse_filter = Control.MOUSE_FILTER_STOP
+	_respect.tooltip_text = "Oqsoqolga hurmat: yuqori bo'lsa odamlar tezroq ishlaydi"
 	_season = _label("")
 	_day = _label("")
 	row.add_child(_pop)
@@ -134,6 +139,7 @@ func _build_top_bar() -> void:
 	res_row.add_child(_tools)
 	res_row.add_child(_food)
 	row.add_child(_money)
+	row.add_child(_respect)
 	row.add_child(_season)
 	row.add_child(_day)
 
@@ -492,6 +498,7 @@ func _refresh_top() -> void:
 	_tools.text = "Asbob: %d" % colony.tools
 	_food.text = "Ovqat: %d  (rezavor va go'sht %d, bug'doy %d, un %d, non %d)" % [colony.edible_stock(), colony.food, colony.wheat, colony.flour, colony.bread]
 	_money.text = ("Xazina: %d" % colony.economy.treasury) if colony.economy.is_open() else "Bozor yo'q"
+	_respect.text = "Hurmat: %d" % roundi(colony.elder.respect)
 	_update_clock_labels()
 	var active := 0 if colony.clock.paused else colony.clock.speed
 	for i in range(_speed_buttons.size()):

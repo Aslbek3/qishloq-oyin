@@ -4,7 +4,7 @@ extends Node3D
 ## Ma'lumot (ism, yosh, oila) `data: VillagerData` da — bu yerda emas.
 
 enum State { INDOORS, WAITING, MOVING, WORKING }
-enum Goal { NONE, HOME, TREE, BUSH, STORAGE, WANDER, ROCK, PICKUP, DELIVER, BUILD, FIELD, HUNT, MARKET, INPUT, WORKSHOP, TOOL }
+enum Goal { NONE, HOME, TREE, BUSH, STORAGE, WANDER, ROCK, PICKUP, DELIVER, BUILD, FIELD, HUNT, MARKET, INPUT, WORKSHOP, TOOL, AUDIENCE }
 enum Cargo { NONE, WOOD, FOOD, STONE, WHEAT, FLOUR, BREAD, TOOLS }
 
 ## Yuk turi -> Colony dagi resurs nomi.
@@ -215,14 +215,16 @@ func _should_be_home() -> bool:
 	var dist := Vector2(position.x - door.x, position.z - door.z).length() * 1.4
 	var hour_seconds := GameConfig.DAY_LENGTH_SECONDS / 24.0
 	var lead := dist / (GameConfig.WALK_SPEED * maxf(data.speed_factor(), 0.3)) / hour_seconds
-	return h + lead >= _home_hour
+	# bayram va dam olish kuni maydonda kechroq qolishadi
+	return h + lead >= (GameConfig.GATHER_UNTIL if colony.events.is_gathering() else _home_hour)
 
 
 func _process(delta: float) -> void:
 	var dt := delta * colony.clock.time_scale
 	if dt <= 0.0:
 		return
-	var perf := data.speed_factor()          # och yoki kasal odam sekin yuradi va sekin ishlaydi
+	# och yoki kasal odam sekin yuradi va ishlaydi; oqsoqolga hurmat ham ta'sir qiladi
+	var perf := data.speed_factor() * colony.elder.work_factor()
 
 	if controlled:
 		if state == State.WORKING:
@@ -306,7 +308,13 @@ func _decide() -> void:
 		elif not (carries_input() and _go_workshop()):
 			_go_storage()
 		return
+	if colony.elder.expects(data.id):
+		_seek_audience()
+		return
 	if colony.economy.wants_shopping(data) and _seek_market():
+		return
+	if colony.events.is_gathering():
+		_gather()
 		return
 	if data.tool_left <= 0.0 and colony.tools > 0 and VillagerData.uses_tool(data.profession) and _seek_tool():
 		return
@@ -334,6 +342,21 @@ func _decide() -> void:
 # ------------------------------------------------------------
 # Ishlar
 # ------------------------------------------------------------
+## Oqsoqolga murojaati bor odam quduq yonida javob kutadi.
+func _seek_audience() -> void:
+	var spot := Vector3(GameConfig.ELDER_SPOT.x, 0.0, GameConfig.ELDER_SPOT.y)
+	if Vector2(position.x - spot.x, position.z - spot.z).length() < 1.5 or not _start_move(spot, Goal.AUDIENCE):
+		_wait(GameConfig.IDLE_WAIT_MIN)
+
+
+## Bayram yoki dam olish kuni: hamma maydonda aylanadi.
+func _gather() -> void:
+	var r := sqrt(_rng.randf()) * GameConfig.GATHER_RADIUS
+	var p := Vector2.from_angle(_rng.randf() * TAU) * r
+	if not _start_move(Vector3(p.x, 0.0, p.y), Goal.WANDER):
+		_wait(GameConfig.IDLE_WAIT_MIN)
+
+
 func _seek_tree() -> void:
 	var idx := colony.nature.find_nearest_tree(position)
 	if idx < 0:
@@ -1167,9 +1190,15 @@ func describe_state() -> String:
 					return "Ustaxonaga xomashyo olib ketyapti"
 				Goal.TOOL:
 					return "Yangi asbob olgani ketyapti"
+				Goal.AUDIENCE:
+					return "Oqsoqol oldiga ketyapti"
 				_:
-					return "Aylanib yuribdi"
+					return "Maydonda, hamma bilan" if colony.events.is_gathering() else "Aylanib yuribdi"
 		_:
+			if colony.elder.expects(data.id):
+				return "Oqsoqol javobini kutyapti"
+			if colony.events.is_gathering():
+				return "Maydonda, hamma bilan"
 			return "Dam olyapti"
 
 

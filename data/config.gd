@@ -565,3 +565,64 @@ const EVENT_FIRE_WOOD_LOSS := 0.2
 const EVENT_WOLVES_WEIGHT := 1.0
 const EVENT_WOLVES_MIN_FOOD := 30
 const EVENT_WOLVES_FOOD_LOSS := 0.15
+
+# --- Hosil bayrami: hosil to'liq o'rilgan kunning ertasiga, yiliga bir marta ---
+const EVENT_FESTIVAL_WEIGHT := 1.0    # yiliga bir martalik voqeada og'irlik ishlatilmaydi
+const FESTIVAL_MIN_FOOD_DAYS := 8.0   # omborda shuncha kunlik ovqat bo'lmasa bayram qilinmaydi
+const FESTIVAL_PORTION := 1           # dasturxonga har odam uchun qo'shimcha ovqat
+const FESTIVAL_SATIETY := 25.0        # hammaning to'qligi shuncha oshadi
+const FESTIVAL_FROM_HOUR := 13.0      # shu soatdan ish to'xtab, hamma maydonga yig'iladi
+const FESTIVAL_RESPECT := 3.0
+const GATHER_RADIUS := 8.0            # maydonda yig'ilish radiusi
+const GATHER_UNTIL := 20.5            # yig'ilishdan uyga shu soatgacha yetib borishadi
+
+# ============================================================
+# QISHLOQ OQSOQOLI (data/decisions.json shu nomlarga havola qiladi)
+# ============================================================
+const DECISIONS_FILE := "res://data/decisions.json"
+const ELDER_SEED_OFFSET := 2323
+const ELDER_FIRST_DAY := 3            # birinchi murojaat shu kundan
+const ELDER_HOUR := 8.0               # odam shu soatda keladi
+const ELDER_CHANCE_PER_DAY := 0.45    # kutayotgan murojaat bo'lmasa, kuniga yangi odam kelish ehtimoli
+const ELDER_WAIT_DAYS := 2            # shuncha kunda javob bo'lmasa odam ranjib ketadi
+const ELDER_NO_REPEAT := 3            # oxirgi shuncha mavzu qaytarilmaydi
+const ELDER_SPOT := Vector2(0.0, 4.5) # murojaat qilgan odam quduq yonida shu yerda kutadi
+const ELDER_WINDOW_WIDTH := 560.0     # qaror oynasi (piksel)
+const ELDER_MARK_COLOR := Color("e8c14a")
+
+# --- Hurmat (0..100): odamlar oqsoqolga ishonsa tezroq ishlaydi ---
+const RESPECT_START := 50.0
+const RESPECT_WORK_BONUS := 0.1       # hurmat 100 da ish shuncha tezlashadi, 0 da shuncha sekinlashadi
+const RESPECT_DRIFT_PER_DAY := 0.5    # kuniga o'rtachaga qaytadi: hurmatni ushlab turish kerak
+const RESPECT_UP := 4.0
+const RESPECT_UP_SMALL := 2.0
+const RESPECT_DOWN := -4.0
+const RESPECT_DOWN_SMALL := -2.0
+
+# --- Qarorlar soni ---
+const DECISION_WEIGHT := 1.0          # mavzu tanlanish og'irligi
+const DECISION_WEIGHT_WORK := 2.0     # ish so'rash
+const DECISION_WEIGHT_SICK := 3.0     # kasal odam
+const ELDER_THEFT_MIN_FOOD := 30
+const ELDER_OLD_AGE := 55             # shu yoshdan og'ir ishdan bo'shatishni so'raydi
+const ELDER_POOR_BELOW := 30          # shundan kam tangasi bor oila kambag'al hisoblanadi
+const ELDER_AID_FOOD := 12
+const ELDER_AID_COINS := 20
+const ELDER_FINE_COINS := 20
+const ELDER_ROOF_WOOD := 8
+const ELDER_ROOF_COLD := -40.0        # tomi tuzatilmagan uydagilar issiqligi shuncha kamayadi
+const ELDER_SICK_WOOD := 6
+const ELDER_PLANT_FOOD := 10          # nihol ekuvchilarga ovqat
+const ELDER_PLANT_DAYS := 6           # nihollar shuncha kunga oldinga o'sadi
+const ELDER_PLANT_MIN_CUT := 15       # kamida shuncha daraxt kesilgan bo'lsa
+const ELDER_MICE_WOOD := 10
+const ELDER_MICE_MIN_WHEAT := 40
+const ELDER_MICE_CHANCE := 0.6
+const ELDER_MICE_LOSS := 0.2
+const ELDER_WOLF_WOOD := 12
+const ELDER_WOLF_MIN_FOOD := 30
+const ELDER_WOLF_CHANCE := 0.6
+const ELDER_WOLF_LOSS := 0.2
+const ELDER_HIGH_TAX := 10
+const ELDER_LOW_TAX := 5
+const ELDER_REST_FOOD_DAYS := 5.0     # shuncha kunlik ovqat bo'lsagina dam olish so'raladi

@@ -23,14 +23,14 @@ Belgilar: `[x]` tayyor va repoda, `[ ]` hali repoda yo'q.
 - [x] **Hunarmandlar:** tegirmonchi, novvoy, temirchi; dala bug'doyidan un, undan non; asbob bilan ishchilar tezroq ishlaydi
 - [x] **Saqlash va yuklash:** menyu (`M`), 3 ta saqlash joyi, har o'yin kunida va oyna yopilganda avto-saqlash
 - [x] **Voqealar:** qurg'oqchilik, yong'in, bo'rilar; `data/events.json` jadvalida
+- [x] **Hosil bayrami:** hosil yig'ib olingach yiliga bir marta, hamma maydonga chiqadi
+- [x] **Qishloq oqsoqoli:** odamlar 11 xil muammo bilan keladi, siz qaror qilasiz; qarorlar hurmatni, hurmat esa ish tezligini o'zgartiradi
 - [x] **Ssenariylarga tayyorgarlik:** nikoh qoidasi, ko'payish va voqealar alohida ulanadigan qilindi (variantlarning o'zi hali yo'q)
 
 ## Keyin qilinadi
 
 - [ ] **Chorva:** qo'y, sigir, tovuq; go'sht, sut, jun
 - [ ] **Oila hayoti:** qo'shnichilik, janjallar
-- [ ] **Hosil bayrami**
-- [ ] **Qishloq oqsoqoli:** odamlar muammo bilan keladi, siz qaror qilasiz
 
 ## G'oyalar (hali tasdiqlanmagan)
 
