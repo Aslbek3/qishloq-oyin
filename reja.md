@@ -16,13 +16,13 @@ Belgilar: `[x]` tayyor va repoda, `[ ]` hali repoda yo'q.
 - [x] **To'rt fasl:** qor, barglar rangi, ekish va o'rim vaqti
 - [x] **Omon qolish:** ochlik, sovuq, uyni isitish, kasallik, o'lim
 - [x] **Ogohlantirish:** qishga ovqat yoki o'tin yetmasligi oldindan aytiladi
+- [x] **Odamni o'zingiz boshqarish:** tanlangan odam `G` bilan olinadi, `WASD` yurish, `F` ish (daraxt kesish, ekish, o'rish, omborga topshirish)
 
 ## Hozir qilinyapti
 
 - [ ] **Avlodlar:** tug'ilish va qarish
 - [ ] **O'rmon:** kesilgan daraxtlarning qayta o'sishi
 - [ ] **Pul va bozor**
-- [ ] **Odamni o'zingiz boshqarish:** qishloqda yurish, daraxt kesish, dalada ishlash
 
 ## Keyin qilinadi
 
