@@ -88,6 +88,8 @@ func update_prices() -> void:
 		_set_price(kind, GameConfig.PRICE_FOOD_TARGET_DAYS * maxi(1, daily_food_need()), total_food())
 	_set_price("tools", colony.tool_target(), colony.tools)
 	_set_price("wood", GameConfig.PRICE_WOOD_TARGET_PER_HOUSE * houses, colony.wood)
+	_set_price("wool", GameConfig.COAT_WOOL * colony.alive_count(), colony.wool)
+	_set_price("hay", colony.livestock.hay_need(), colony.hay)
 	_set_price("stone", GameConfig.PRICE_STONE_TARGET, colony.stone)
 	economy_changed.emit()
 
@@ -141,11 +143,11 @@ func pay_delivery(d: VillagerData, cargo: int, amount: int) -> void:
 	_pay(fam, maxi(0, roundi(value * GameConfig.WORKER_SHARE)))
 
 
-## Ishchi yangi asbob oldi: oilasi narxini to'laydi (puli yetmasa boricha).
-func charge_tool(d: VillagerData) -> void:
+## Odam ombordan buyum (asbob, jun) oldi: oilasi narxini to'laydi (puli yetmasa boricha).
+func charge_item(d: VillagerData, kind: String, amount: int) -> void:
 	var fam := family_of(d)
 	if fam != null and is_open():
-		_charge(fam, int(prices["tools"]))
+		_charge(fam, amount * int(prices[kind]))
 
 
 func _pay_day_wages() -> void:

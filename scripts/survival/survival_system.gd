@@ -59,6 +59,7 @@ func _process(delta: float) -> void:
 			_feed_all()
 		if _crossed(_last_hour, h, GameConfig.HEAT_HOUR):
 			_stoke_all()
+			_give_coats()
 	_last_hour = h
 
 	for v in colony.villagers.duplicate():
@@ -105,6 +106,25 @@ func _stoke_all() -> void:
 		colony.message.emit("O'tin yetmadi: %d uy sovuq qoladi" % cold)
 
 
+## Kuz va qishda kiyimsizlarga jun kiyim: avval kichiklarga, jun yetguncha.
+func _give_coats() -> void:
+	if clock.season < GameClock.Season.AUTUMN or colony.wool < GameConfig.COAT_WOOL:
+		return
+	var order: Array = colony.villagers.filter(func(v: Villager) -> bool: return v.data.coat_left <= 0.0)
+	order.sort_custom(func(a: Villager, b: Villager) -> bool: return a.data.age < b.data.age)
+	var given := 0
+	for v: Villager in order:
+		if colony.wool < GameConfig.COAT_WOOL:
+			break
+		colony.wool -= GameConfig.COAT_WOOL
+		colony.economy.charge_item(v.data, "wool", GameConfig.COAT_WOOL)
+		v.data.coat_left = GameConfig.COAT_LAST_DAYS
+		given += 1
+	if given > 0:
+		colony.resources_changed.emit()
+		colony.message.emit("%d kishi jun kiyim oldi" % given)
+
+
 # ------------------------------------------------------------
 # Har bir odam
 # ------------------------------------------------------------
@@ -128,6 +148,10 @@ func _tick_villager(v: Villager, hours: float, days: float) -> void:
 		rate = GameConfig.WARMTH_HEATED_PER_HOUR if v.workshop.has_fire else float(GameConfig.WARMTH_COLD_HOME_PER_HOUR[season])
 	else:
 		rate = float(GameConfig.WARMTH_OUTDOOR_PER_HOUR[season])
+	if d.coat_left > 0.0 and season >= GameClock.Season.AUTUMN:
+		d.coat_left = maxf(0.0, d.coat_left - days)
+		if rate < 0.0:
+			rate *= GameConfig.COAT_COLD_FACTOR
 	d.warmth = clampf(d.warmth + rate * hours, 0.0, 100.0)
 
 	# kasallik

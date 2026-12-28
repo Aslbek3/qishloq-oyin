@@ -186,9 +186,12 @@ const BUILD_DEFS := {
 	"mill": {"name": "Tegirmon", "wood": 35, "stone": 12, "time": 60.0},
 	"bakery": {"name": "Novvoyxona", "wood": 20, "stone": 18, "time": 50.0},
 	"smithy": {"name": "Temirchilik", "wood": 25, "stone": 16, "time": 50.0},
+	"coop": {"name": "Tovuqxona", "wood": 20, "stone": 0, "time": 35.0},
+	"sheepfold": {"name": "Qo'yxona", "wood": 30, "stone": 0, "time": 45.0},
+	"cowshed": {"name": "Sigirxona", "wood": 40, "stone": 6, "time": 60.0},
 }
 # Qurilish paneli qatorlari ("field" = dala)
-const BUILD_ROWS := [["hut", "stone", "barn", "market", "field"], ["hunter", "mill", "bakery", "smithy"]]
+const BUILD_ROWS := [["hut", "stone", "barn", "market", "field"], ["hunter", "mill", "bakery", "smithy", "coop", "sheepfold", "cowshed"]]
 const BUILD_CARRY := 10               # quruvchi bir safarda ko'taradigan material
 const BUILD_MAX_WORKERS := 3          # bitta qurilishda bir vaqtda ishlovchilar
 const BUILD_MAX_HEIGHT_DIFF := 0.8    # poydevor ostida ruxsat etilgan balandlik farqi
@@ -476,7 +479,7 @@ const START_TREASURY := 500           # qishloq xazinasi
 const BIRTH_COINS := 25               # har tug'ilgan bolaga xazinada yangi tanga zarb qilinadi (aholi o'ssa pul yetsin)
 
 # --- Narxlar (tanga, 1 dona uchun). Haqiqiy narx zaxiraga qarab o'zgaradi. ---
-const PRICE_BASE := {"food": 4, "wood": 6, "stone": 8, "wheat": 3, "flour": 5, "bread": 4, "tools": 24}
+const PRICE_BASE := {"food": 4, "wood": 6, "stone": 8, "wheat": 3, "flour": 5, "bread": 4, "tools": 24, "milk": 4, "eggs": 4, "wool": 10, "hay": 1}
 const PRICE_MIN_FACTOR := 0.5         # zaxira juda ko'p bo'lsa
 const PRICE_MAX_FACTOR := 2.5         # tanqislikda
 const PRICE_FOOD_TARGET_DAYS := 15.0  # shuncha kunlik ovqat bo'lsa narx = asosiy narx
@@ -513,8 +516,9 @@ const CRAFTS := {
 }
 const WORKSHOP_MAX_WORKERS := 2       # bitta ustaxonada bir vaqtda ishlovchilar
 const CRAFT_KEEP_HEAT_DAYS := 2       # uylarni shuncha kun isitadigan o'tinga novvoy va temirchi tegmaydi
-const EDIBLE_ORDER := ["bread", "food", "flour", "wheat"]   # avval tayyor ovqat, bug'doy eng oxirida yeyiladi
-const RESOURCE_NAMES := {"wood": "o'tin", "stone": "tosh", "food": "rezavor va go'sht", "wheat": "bug'doy", "flour": "un", "bread": "non", "tools": "asbob"}
+const EDIBLE_ORDER := ["milk", "eggs", "bread", "food", "flour", "wheat"]   # avval tayyor ovqat, bug'doy eng oxirida yeyiladi
+const RESOURCE_NAMES := {"wood": "o'tin", "stone": "tosh", "food": "rezavor va go'sht", "wheat": "bug'doy", "flour": "un", "bread": "non", "tools": "asbob",
+	"milk": "sut", "eggs": "tuxum", "wool": "jun", "hay": "pichan"}
 
 # --- Asboblar: o'tinchi, toshkesar, dehqon va quruvchi asbob bilan tezroq ishlaydi ---
 const TOOL_SPEED := 1.3
@@ -526,8 +530,56 @@ const CLOTHES_MILLER := Color("b9b2a0")
 const CLOTHES_BAKER := Color("c98f5a")
 const CLOTHES_SMITH := Color("3a3436")
 const CARGO_COLORS := {"wood": WOOD_WALL_COLOR, "stone": STONE_WALL_COLOR, "food": Color("7a2f3a"),
-	"wheat": Color("c9a640"), "flour": Color("ddd6c4"), "bread": Color("a8692f"), "tools": Color("4b5057")}
+	"wheat": Color("c9a640"), "flour": Color("ddd6c4"), "bread": Color("a8692f"), "tools": Color("4b5057"),
+	"milk": Color("e6e2d6"), "eggs": Color("d8bd94"), "wool": Color("cfc8b8"), "hay": HAY_COLOR}
 const EMBER_COLOR := Color("ff7a2a")  # o'choq va qo'ra olovi
+
+# ============================================================
+# 8-BOSQICH: CHORVA (tovuq, qo'y, sigir)
+# ============================================================
+# capacity: joy (yoshlari bilan), start: birinchi molxonadagi hayvonlar, per_day: bitta katta hayvondan kuniga,
+# store: shuncha yig'ilsa mahsulot to'xtaydi, min_load: chorvador shundan kamiga bormaydi,
+# hay_per_day: qishda bir boshga pichan, birth_chance: bitta katta hayvonga kuniga, grow_days: ulg'ayish,
+# meat: so'yilganda go'sht. size, shed_height, margin, speed: ko'rinish va yurish.
+const ANIMALS := {
+	"coop": {"animal": "tovuq", "capacity": 10, "start": 4, "product": "eggs", "per_day": 0.5, "store": 20.0, "min_load": 8.0,
+		"hay_per_day": 0.25, "birth_chance": 0.08, "grow_days": 4, "meat": 2,
+		"size": Vector2(5.0, 5.0), "shed_height": 1.4, "margin": 0.45, "speed": 0.8},
+	"sheepfold": {"animal": "qo'y", "capacity": 8, "start": 3, "product": "wool", "per_day": 0.2, "store": 20.0, "min_load": 5.0,
+		"hay_per_day": 1.0, "birth_chance": 0.05, "grow_days": 6, "meat": 8,
+		"size": Vector2(7.5, 7.0), "shed_height": 1.8, "margin": 0.9, "speed": 0.6},
+	"cowshed": {"animal": "sigir", "capacity": 5, "start": 2, "product": "milk", "per_day": 2.0, "store": 30.0, "min_load": 8.0,
+		"hay_per_day": 2.0, "birth_chance": 0.05, "grow_days": 8, "meat": 20,
+		"size": Vector2(8.5, 8.0), "shed_height": 2.3, "margin": 1.3, "speed": 0.5},
+}
+const LIVESTOCK_SEED_OFFSET := 2323
+const ANIMAL_KEEP := 2                # oxirgi juftlik so'yilmaydi
+const ANIMAL_WAIT_MIN := 2.0          # o'tlab turish (o'yin sekundi)
+const ANIMAL_WAIT_MAX := 9.0
+const PEN_CARRY := 16                 # chorvador bir safarda ko'taradigan mahsulot
+const PEN_TIME := 7.0                 # sog'ish, qirqish, tuxum yig'ish (sekund)
+
+# --- Pichan ---
+const HAY_TIME := 9.0
+const HAY_PER_TRIP := 20
+const HAY_RANGE_MIN := 8.0            # molxonadan o'rim joyigacha masofa
+const HAY_RANGE_MAX := 18.0
+const HAY_STOCK_MARGIN := 1.2         # qishga keragidan shuncha baravar g'amlanadi
+
+# --- Jun kiyim: sovuq faslda ombordan beriladi, avval bolalarga ---
+const COAT_WOOL := 2                  # bitta kiyimga jun
+const COAT_LAST_DAYS := 24.0          # shuncha sovuq kunga yetadi (2 yillik kuz va qish)
+const COAT_COLD_FACTOR := 0.5         # kiyimli odam shuncha baravar sekin sovqotadi
+
+const CLOTHES_HERDER := Color("7d6a8a")
+const HEN_COLOR := Color("b5703a")
+const HEN_COMB_COLOR := Color("a83226")
+const HEN_BEAK_COLOR := Color("c9a35a")
+const SHEEP_COLOR := Color("d6cfbe")
+const SHEEP_FACE_COLOR := Color("3f362f")
+const COW_COLOR := Color("7a4c30")
+const COW_SPOT_COLOR := Color("d9d0c0")
+const COW_UDDER_COLOR := Color("c99a8c")
 
 # ============================================================
 # ODAMNI O'ZI BOSHQARISH (PlayerControl)

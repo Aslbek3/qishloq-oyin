@@ -22,6 +22,8 @@ static func create(kind: String, seed_value: int) -> Building:
 			b = Bakery.new()
 		"smithy":
 			b = Smithy.new()
+		"coop", "sheepfold", "cowshed":
+			b = AnimalPen.new(kind)
 		_:
 			b = Barn.new()
 	b.building_seed = seed_value

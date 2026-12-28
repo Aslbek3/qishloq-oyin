@@ -232,6 +232,8 @@ func _build_build_panel() -> void:
 				var tip := "Qurilish vaqti: %d sekund (bitta quruvchi)" % int(def["time"])
 				if GameConfig.CRAFTS.has(kind):
 					tip = "%s\n%s" % [_recipe_text(kind), tip]
+				elif GameConfig.ANIMALS.has(kind):
+					tip = "%s\n%s" % [_animal_text(kind), tip]
 				btn = _make_build_button("%s\n%s" % [def["name"], _cost_text(def)], tip)
 			btn.pressed.connect(_on_build_pressed.bind(kind))
 			row.add_child(btn)
@@ -256,6 +258,12 @@ func _recipe_text(kind: String) -> String:
 	if c["fuel"] != "":
 		text += " + %d %s" % [int(c["fuel_amount"]), GameConfig.RESOURCE_NAMES[c["fuel"]]]
 	return "%s = %d %s" % [text, roundi(n * float(c["ratio"])), GameConfig.RESOURCE_NAMES[c["output"]]]
+
+
+## Masalan: "Tovuq: tuxum va go'sht. Qishda pichan yeydi, Chorvador kerak."
+func _animal_text(kind: String) -> String:
+	var a: Dictionary = GameConfig.ANIMALS[kind]
+	return "%s: %s va go'sht. Qishda pichan yeydi, Chorvador kerak." % [str(a["animal"]).capitalize(), GameConfig.RESOURCE_NAMES[a["product"]]]
 
 
 func _cost_text(def: Dictionary) -> String:
@@ -489,8 +497,9 @@ func _refresh_top() -> void:
 	_pop.text = "Aholi: %d" % colony.alive_count()
 	_wood.text = "O'tin: %d" % colony.wood
 	_stone.text = "Tosh: %d" % colony.stone
-	_tools.text = "Asbob: %d" % colony.tools
-	_food.text = "Ovqat: %d  (rezavor va go'sht %d, bug'doy %d, un %d, non %d)" % [colony.edible_stock(), colony.food, colony.wheat, colony.flour, colony.bread]
+	_tools.text = "Asbob: %d    Jun: %d    Pichan: %d" % [colony.tools, colony.wool, colony.hay]
+	_food.text = "Ovqat: %d  (rezavor va go'sht %d, bug'doy %d, un %d, non %d, sut %d, tuxum %d)" % [
+		colony.edible_stock(), colony.food, colony.wheat, colony.flour, colony.bread, colony.milk, colony.eggs]
 	_money.text = ("Xazina: %d" % colony.economy.treasury) if colony.economy.is_open() else "Bozor yo'q"
 	_update_clock_labels()
 	var active := 0 if colony.clock.paused else colony.clock.speed
@@ -607,6 +616,8 @@ func _refresh_info() -> void:
 		vit += "\nOila puli: %d tanga    Uyda ovqat: %d" % [fam.money, fam.pantry]
 	if VillagerData.uses_tool(d.profession):
 		vit += "\nAsbob: %s" % ("%d%%" % ceili(d.tool_left / GameConfig.TOOL_LIFE_SECONDS * 100.0) if d.tool_left > 0.0 else "yo'q (sekinroq ishlaydi)")
+	if d.coat_left > 0.0:
+		vit += "\nJun kiyimi bor"
 	if d.sick:
 		vit += "\nKasal (sovuqdan)"
 	if d.satiety <= 0.0:
@@ -668,12 +679,27 @@ func _refresh_building() -> void:
 		for id in (b as Workshop).worker_ids:
 			names.append(colony.get_person(id).given_name)
 		lines.append("Ishlayapti: %s" % (", ".join(names) if not names.is_empty() else "hech kim"))
+	elif b is AnimalPen:
+		lines.append_array(_pen_lines(b))
 	elif b is Market:
 		lines.append_array(_market_lines())
 	var r := colony.refund_for(kind)
 	lines.append("Buzilsa qaytadi: %d o'tin, %d tosh" % [r["wood"], r["stone"]])
 	_bld_info.text = "\n".join(lines)
 	_bld_button.text = "Buzish"
+
+
+func _pen_lines(p: AnimalPen) -> Array[String]:
+	var a := p.info()
+	var out: Array[String] = [
+		"%s: %d ta katta, %d ta yosh (joy %d)" % [str(a["animal"]).capitalize(), p.adults, p.young.size(), a["capacity"]],
+		"Yig'ishga tayyor: %d %s, %d go'sht" % [int(p.product), GameConfig.RESOURCE_NAMES[a["product"]], p.meat],
+		"Qishki pichan: kerak ~%d, omborda %d (hamma molxonaga)" % [colony.livestock.hay_need(), colony.hay],
+	]
+	if p.hungry:
+		out.append("Hayvonlar och: pichan yetmadi, mahsulot yo'q")
+	out.append("Buzilsa hayvonlar shu turdagi boshqa molxonaga ko'chadi, joy bo'lmasa yo'qoladi")
+	return out
 
 
 ## Bozor oynasi: narxlar, kechagi aylanma va oilalar hamyoni (boyidan kambag'aliga).
@@ -684,6 +710,7 @@ func _market_lines() -> Array[String]:
 		"Xazina: %d tanga" % eco.treasury,
 		"Narxlar: ovqat %d, o'tin %d, tosh %d" % [eco.prices["food"], eco.prices["wood"], eco.prices["stone"]],
 		"Bug'doy %d, un %d, non %d, asbob %d" % [eco.prices["wheat"], eco.prices["flour"], eco.prices["bread"], eco.prices["tools"]],
+		"Sut %d, tuxum %d, jun %d, pichan %d" % [eco.prices["milk"], eco.prices["eggs"], eco.prices["wool"], eco.prices["hay"]],
 		"Kecha: ish haqi %d, savdo %d, soliq %d, yordam %d" % [y["wages"], y["sales"], y["tax"], y["aid"]],
 		"Oilalar (puli, uydagi ovqati):",
 	]

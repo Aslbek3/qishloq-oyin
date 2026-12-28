@@ -4,12 +4,13 @@ extends Node3D
 ## Ma'lumot (ism, yosh, oila) `data: VillagerData` da — bu yerda emas.
 
 enum State { INDOORS, WAITING, MOVING, WORKING }
-enum Goal { NONE, HOME, TREE, BUSH, STORAGE, WANDER, ROCK, PICKUP, DELIVER, BUILD, FIELD, HUNT, MARKET, INPUT, WORKSHOP, TOOL }
-enum Cargo { NONE, WOOD, FOOD, STONE, WHEAT, FLOUR, BREAD, TOOLS }
+enum Goal { NONE, HOME, TREE, BUSH, STORAGE, WANDER, ROCK, PICKUP, DELIVER, BUILD, FIELD, HUNT, MARKET, INPUT, WORKSHOP, TOOL, PEN, HAY }
+enum Cargo { NONE, WOOD, FOOD, STONE, WHEAT, FLOUR, BREAD, TOOLS, MILK, EGGS, WOOL, HAY }
 
 ## Yuk turi -> Colony dagi resurs nomi.
 const CARGO_KINDS := {Cargo.WOOD: "wood", Cargo.FOOD: "food", Cargo.STONE: "stone", Cargo.WHEAT: "wheat",
-	Cargo.FLOUR: "flour", Cargo.BREAD: "bread", Cargo.TOOLS: "tools"}
+	Cargo.FLOUR: "flour", Cargo.BREAD: "bread", Cargo.TOOLS: "tools",
+	Cargo.MILK: "milk", Cargo.EGGS: "eggs", Cargo.WOOL: "wool", Cargo.HAY: "hay"}
 
 var data: VillagerData
 var colony: Colony
@@ -29,6 +30,7 @@ var _field: Field = null                # dehqon: biriktirilgan dala
 var _field_mode: String = ""            # "plant" yoki "harvest"
 var _field_m2: float = 0.0              # band qilingan bo'lak (m2)
 var workshop: Workshop = null           # hunarmand: biriktirilgan ustaxona
+var _pen: AnimalPen = null              # chorvador: band qilingan molxona
 var _shopping: bool = false             # oila uchun bozorga ketgan
 var _cargo_from_stock: bool = false     # yuk ombordan olingan (qaytarilsa haq to'lanmaydi)
 var _warm_up: bool = false              # uyda isinish uchun qaytgan
@@ -175,6 +177,8 @@ func update_clothes() -> void:
 			_body_mat.albedo_color = GameConfig.CLOTHES_BAKER
 		VillagerData.Profession.SMITH:
 			_body_mat.albedo_color = GameConfig.CLOTHES_SMITH
+		VillagerData.Profession.HERDER:
+			_body_mat.albedo_color = GameConfig.CLOTHES_HERDER
 		_:
 			_body_mat.albedo_color = GameConfig.CLOTHES_IDLE
 	if data.sick:
@@ -325,6 +329,8 @@ func _decide() -> void:
 			_seek_hunt()
 		VillagerData.Profession.MILLER, VillagerData.Profession.BAKER, VillagerData.Profession.SMITH:
 			_seek_craft()
+		VillagerData.Profession.HERDER:
+			_seek_herd()
 		VillagerData.Profession.CHILD:
 			_wander(true)
 		_:
@@ -473,6 +479,36 @@ func _finish_craft() -> void:
 	cargo_amount = roundi(cargo_amount * float(c["ratio"]))
 	_cargo_from_stock = false
 	_release_workshop()
+
+
+## Chorvador: avval tayyor mahsulotni yig'adi, bo'lmasa qishga pichan o'radi (kuzda pichan birinchi).
+func _seek_herd() -> void:
+	var hay_first := colony.clock.season == GameClock.Season.AUTUMN and colony.livestock.wants_hay()
+	var pen: AnimalPen = null if hay_first else colony.livestock.find_pen_job(position)
+	if pen != null:
+		_claim_pen(pen)
+		if not _start_move(pen.global_transform * pen.get_door_position(), Goal.PEN):
+			_release_pen()
+			_wait(1.0)
+	elif not colony.livestock.wants_hay():
+		_wander(false)
+	elif not _start_move(colony.livestock.hay_spot(position, _rng), Goal.HAY):
+		_wait(1.0)
+
+
+func _claim_pen(pen: AnimalPen) -> void:
+	_pen = pen
+	pen.claimed_by = data.id
+
+
+func _release_pen() -> void:
+	if _pen_valid() and _pen.claimed_by == data.id:
+		_pen.claimed_by = -1
+	_pen = null
+
+
+func _pen_valid() -> bool:
+	return _pen != null and is_instance_valid(_pen) and colony.building_list.has(_pen)
 
 
 ## Oila uchun bozorga boradi. Yo'l topilmasa false (o'sha kuni qayta urinmaydi).
@@ -691,6 +727,7 @@ func _release_job() -> void:
 	_release_field()
 	_release_shopping()
 	_release_workshop()
+	_release_pen()
 	if cargo == Cargo.NONE:
 		_release_site()
 
@@ -837,6 +874,18 @@ func _arrived() -> void:
 			workshop.set_working(data.id, true)
 			var wp := workshop.global_position
 			rotation.y = atan2(wp.x - position.x, wp.z - position.z)
+		Goal.PEN:
+			if not _pen_valid():
+				_release_pen()
+				_wait(0.2)
+				return
+			state = State.WORKING
+			_timer = GameConfig.PEN_TIME
+			var pp := _pen.global_position
+			rotation.y = atan2(pp.x - position.x, pp.z - position.z)
+		Goal.HAY:
+			state = State.WORKING
+			_timer = GameConfig.HAY_TIME
 		Goal.TOOL:
 			colony.take_tool(data)
 			_wait(0.5)
@@ -944,6 +993,17 @@ func _process_working(dt: float) -> void:
 			return
 		Goal.WORKSHOP:
 			_finish_craft()
+		Goal.PEN:
+			var got_load := _pen.take_load() if _pen_valid() else {}
+			_release_pen()
+			if got_load.is_empty():
+				_wait(0.5)
+				return
+			cargo = CARGO_KINDS.find_key(got_load["kind"])
+			cargo_amount = got_load["amount"]
+		Goal.HAY:
+			cargo = Cargo.HAY
+			cargo_amount = GameConfig.HAY_PER_TRIP
 		Goal.TREE:
 			colony.nature.cut_tree(_tree_index)
 			_tree_index = -1
@@ -1099,6 +1159,21 @@ func control_craft(w: Workshop) -> bool:
 	return true
 
 
+## Molxonadan mahsulot yig'adi. false = hozir yig'adigan narsa yo'q yoki boshqasi band qilgan.
+func control_pen(pen: AnimalPen) -> bool:
+	if pen.claimed_by >= 0 or not pen.has_load():
+		return false
+	_claim_pen(pen)
+	goal = Goal.PEN
+	_arrived()
+	return true
+
+
+func control_hay() -> void:
+	goal = Goal.HAY
+	_arrived()
+
+
 func control_deposit() -> void:
 	_dump_cargo()
 
@@ -1135,6 +1210,10 @@ func describe_state() -> String:
 					return "Bozorda xarid qilyapti"
 				Goal.WORKSHOP:
 					return _craft_text()
+				Goal.PEN:
+					return "Molxonada ishlayapti"
+				Goal.HAY:
+					return "Pichan o'ryapti"
 				_:
 					return "Rezavor teryapti"
 		State.MOVING:
@@ -1167,6 +1246,10 @@ func describe_state() -> String:
 					return "Ustaxonaga xomashyo olib ketyapti"
 				Goal.TOOL:
 					return "Yangi asbob olgani ketyapti"
+				Goal.PEN:
+					return "Molxonaga ketyapti"
+				Goal.HAY:
+					return "Pichan o'rgani ketyapti"
 				_:
 					return "Aylanib yuribdi"
 		_:

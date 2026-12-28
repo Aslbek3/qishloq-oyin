@@ -16,6 +16,7 @@ const MANAGED_PROFESSIONS := [
 	VillagerData.Profession.BUILDER, VillagerData.Profession.WOODCUTTER, VillagerData.Profession.GATHERER,
 	VillagerData.Profession.STONECUTTER, VillagerData.Profession.FARMER, VillagerData.Profession.HUNTER,
 	VillagerData.Profession.MILLER, VillagerData.Profession.BAKER, VillagerData.Profession.SMITH,
+	VillagerData.Profession.HERDER,
 ]
 
 var clock: GameClock
@@ -28,6 +29,7 @@ var survival: SurvivalSystem
 var demography: DemographySystem
 var economy: EconomySystem
 var events: EventSystem
+var livestock: LivestockSystem
 var road_segments: Array = []             # [Vector2 a, Vector2 b] — qurilish tekshiruvi uchun
 var building_list: Array[Building] = []   # barcha tayyor binolar (home_id shu ro'yxatga indeks)
 var storages: Array[Building] = []        # omborlar
@@ -50,6 +52,10 @@ var wheat: int = 0
 var flour: int = 0
 var bread: int = 0
 var tools: int = 0
+var milk: int = 0
+var eggs: int = 0
+var wool: int = 0
+var hay: int = 0
 var reserved: Dictionary = {"wood": 0, "stone": 0}   # quruvchilar olib ketayotgan (band qilingan)
 
 # Qurilish
@@ -110,7 +116,11 @@ func setup(p_clock: GameClock, p_nature: VillageNature, p_terrain: VillageTerrai
 	events.name = "Events"
 	add_child(events)
 	events.setup(self)
-	nature.regrow_blocked = _tree_spot_blocked
+	livestock = LivestockSystem.new()
+	livestock.name = "Livestock"
+	add_child(livestock)
+	livestock.setup(self)
+	nature.regrow_blocked = is_spot_built
 
 	_villagers_root = Node3D.new()
 	_villagers_root.name = "Villagers"
@@ -169,7 +179,7 @@ func house_capacity(idx: int) -> int:
 
 
 ## Bino, qurilish yoki dala ustida daraxt qayta o'smaydi.
-func _tree_spot_blocked(pos: Vector3) -> bool:
+func is_spot_built(pos: Vector3) -> bool:
 	var p := Vector2(pos.x, pos.z)
 	var pad := GameConfig.TREE_NAV_RADIUS + 0.3
 	for b in building_list:
@@ -266,7 +276,10 @@ func stock_of(kind: String) -> int:
 
 ## Ombordagi yesa bo'ladigan hamma narsa (1 dona = 1 ovqat).
 func edible_stock() -> int:
-	return bread + food + flour + wheat
+	var n := 0
+	for kind in GameConfig.EDIBLE_ORDER:
+		n += stock_of(kind)
+	return n
 
 
 ## Zaxira minus quruvchilar band qilganlari.
@@ -354,7 +367,7 @@ func take_tool(d: VillagerData) -> bool:
 		return false
 	add_stock("tools", -1)
 	d.tool_left = GameConfig.TOOL_LIFE_SECONDS
-	economy.charge_tool(d)
+	economy.charge_item(d, "tools", 1)
 	return true
 
 
@@ -505,6 +518,7 @@ func _update_warning() -> void:
 	if demography.housing_short:
 		notes.append("Uy yetishmayapti: yangi oila va bolalarga joy yo'q")
 	notes.append_array(_craft_notes())
+	notes.append_array(livestock.warnings())
 	forecast_warning = "\n".join(notes)
 
 
@@ -566,6 +580,8 @@ func _on_site_completed(site: ConstructionSite) -> void:
 	var text := "%s qurildi." % b.building_name
 	if is_house(building_list.size() - 1):
 		text += " " + demography.settle_new_house(building_list.size() - 1)
+	if b is AnimalPen:
+		text += " " + livestock.on_pen_built(b)
 	message.emit(text.strip_edges())
 	sites_changed.emit()
 	population_changed.emit()
@@ -630,6 +646,11 @@ func demolish_building(b: Building) -> String:
 		var err := _rehome_residents(idx)
 		if err != "":
 			return err
+
+	if b is AnimalPen:
+		var lost := livestock.on_pen_removed(b)
+		if lost != "":
+			message.emit(lost)
 
 	var refund := refund_for(kind)
 	building_list.remove_at(idx)
