@@ -17,6 +17,7 @@ var hud: Hud
 var nav: VillageNavigation
 var build_controller: BuildController
 var lighting: VillageLighting
+var player_control: PlayerControl
 var smoke: HouseSmoke
 
 
@@ -248,8 +249,14 @@ func _start_colony() -> void:
 	add_child(build_controller)
 	build_controller.setup(colony, terrain)
 
+	player_control = PlayerControl.new()
+	player_control.name = "PlayerControl"
+	add_child(player_control)
+	player_control.setup(colony, get_node_or_null("CameraRig") as CameraRig)
+
 	hud = Hud.new()
 	hud.name = "Hud"
+	hud.player = player_control
 	add_child(hud)
 	hud.setup(colony, build_controller)
 

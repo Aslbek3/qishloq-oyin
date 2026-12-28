@@ -5,6 +5,7 @@ extends CanvasLayer
 
 var colony: Colony
 var builder: BuildController
+var player: PlayerControl
 
 var _pop: Label
 var _wood: Label
@@ -31,6 +32,7 @@ var _details: Label
 var _vitals: Label
 var _state: Label
 var _family: Label
+var _control_btn: Button
 var _job_row: HBoxContainer
 var _job_option: OptionButton
 var _job_fixed: Label
@@ -295,6 +297,16 @@ func _build_info_window() -> void:
 	_family.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_family.custom_minimum_size = Vector2(276, 0)
 	box.add_child(_family)
+	_control_btn = Button.new()
+	_control_btn.focus_mode = Control.FOCUS_NONE
+	_control_btn.pressed.connect(player.toggle)
+	player.control_changed.connect(_refresh_control_button)
+	_refresh_control_button(false)
+	box.add_child(_control_btn)
+
+
+func _refresh_control_button(active: bool) -> void:
+	_control_btn.text = "Qo'yib yuborish (G)" if active else "O'zim boshqaraman (G)"
 
 
 ## Bino (yoki qurilish maydoni) oynasi: ma'lumot va "Buzish" tugmasi.
@@ -612,7 +624,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_K:
 		_toggle_prof_window()
 		return
-	if colony.build_mode:
+	if colony.build_mode or player.is_active():
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var cam := get_viewport().get_camera_3d()

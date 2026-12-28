@@ -431,3 +431,15 @@ const SICK_TINT := Color("8ea07a")      # kasal odam rangi
 
 # --- Tutun ---
 const SMOKE_COLOR := Color(0.42, 0.42, 0.46, 0.7)
+
+# ============================================================
+# ODAMNI O'ZI BOSHQARISH (PlayerControl)
+# ============================================================
+const CONTROL_TREE_REACH := 2.4       # daraxtni shu masofadan kesish mumkin (metr)
+const CONTROL_STORAGE_REACH := 3.0    # ombor eshigigacha masofa (yukni topshirish)
+const CONTROL_NAV_TOLERANCE := 0.15   # yurish chegarasidan shuncha chiqishga ruxsat (sirpanish silliq bo'lishi uchun)
+const CONTROL_CAM_DISTANCE := 13.0
+const CONTROL_CAM_MIN_DISTANCE := 6.0
+const CONTROL_CAM_PITCH_DEG := 34.0
+const CONTROL_CAM_DRAG := 0.006       # o'rta tugma bilan burish sezgirligi (radian/piksel)
+const CONTROL_HINT_BOTTOM := 104.0    # izoh paneli ekran pastidan (piksel)

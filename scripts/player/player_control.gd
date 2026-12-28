@@ -1,0 +1,228 @@
+class_name PlayerControl
+extends CanvasLayer
+## Tanlangan odamni O'YINCHI o'zi boshqaradi: WASD bilan yuradi, F bilan ishlaydi.
+## Ishlar: daraxt kesish, dalada ekish/o'rish, yukni omborga topshirish.
+## G yoki Esc: boshqaruvni qaytarish (odam yana o'zi yashay boshlaydi).
+
+signal control_changed(active: bool)
+
+var colony: Colony
+var rig: CameraRig
+var villager: Villager                 # hozir boshqarilayotgan odam (null = hech kim)
+
+var _hint_panel: PanelContainer
+var _hint: Label
+var _action: Dictionary = {}           # F bosilsa bajariladigan ish (_find_action)
+var _planting: bool = false            # ekish bo'lakma-bo'lak o'zi davom etadi
+var _keys_released: bool = true        # ish boshlangach yurish tugmalari bir marta qo'yib yuborildimi
+
+
+func setup(p_colony: Colony, p_rig: CameraRig) -> void:
+	colony = p_colony
+	rig = p_rig
+	colony.selection_changed.connect(_on_selection_changed)
+	_build_hint()
+
+
+func is_active() -> bool:
+	return villager != null
+
+
+## Tanlangan odamni boshqarishni boshlaydi yoki to'xtatadi.
+func toggle() -> void:
+	if is_active():
+		stop()
+	elif colony.selected != null and not colony.build_mode:
+		start(colony.selected)
+
+
+func start(v: Villager) -> void:
+	stop()
+	villager = v
+	_action = {}
+	_planting = false
+	_keys_released = true
+	v.begin_control()
+	if rig != null:
+		rig.start_follow(v)
+	control_changed.emit(true)
+
+
+func stop() -> void:
+	if villager == null:
+		return
+	var v := villager
+	villager = null
+	_hint_panel.visible = false
+	if rig != null:
+		rig.stop_follow()
+	if is_instance_valid(v) and v.data.alive:
+		v.end_control()
+	control_changed.emit(false)
+
+
+## Tanlov o'zgarsa (oyna yopildi, qurilish boshlandi, odam vafot etdi), boshqaruv ham tugaydi.
+func _on_selection_changed(v: Villager) -> void:
+	if villager != null and v != villager:
+		stop()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	if event.physical_keycode == KEY_G:
+		toggle()
+		get_viewport().set_input_as_handled()
+	elif is_active() and event.physical_keycode == KEY_F:
+		act()
+		get_viewport().set_input_as_handled()
+	elif is_active() and event.keycode == KEY_ESCAPE:
+		stop()
+		get_viewport().set_input_as_handled()
+
+
+func _process(delta: float) -> void:
+	if villager == null:
+		return
+	var dt := delta * colony.clock.time_scale
+	var dir := _move_direction()
+	if dir == Vector3.ZERO:
+		_keys_released = true
+	if villager.state == Villager.State.WORKING:
+		# F bosilganda W hali bosib turilgan bo'lsa ish buzilmasin: faqat YANGI bosish to'xtatadi
+		if dir != Vector3.ZERO and _keys_released:
+			_planting = false
+			villager.cancel_control_work()
+	elif _planting:
+		_planting = false
+		_action = _find_action()
+		if _action.get("type", "") == "plant":
+			act()
+	if dt > 0.0 and villager.state != Villager.State.WORKING:
+		villager.control_move(dir, dt)
+	_action = _find_action()
+	_update_hint()
+
+
+## Yurish yo'nalishi kameraga nisbatan (W = ekranda yuqoriga).
+func _move_direction() -> Vector3:
+	var x := _axis(KEY_D, KEY_RIGHT) - _axis(KEY_A, KEY_LEFT)
+	var z := _axis(KEY_S, KEY_DOWN) - _axis(KEY_W, KEY_UP)
+	if x == 0.0 and z == 0.0:
+		return Vector3.ZERO
+	var yaw := rig.rotation.y if rig != null else 0.0
+	return (Basis(Vector3.UP, yaw) * Vector3(x, 0.0, z)).normalized()
+
+
+func _axis(a: Key, b: Key) -> float:
+	return 1.0 if Input.is_physical_key_pressed(a) or Input.is_physical_key_pressed(b) else 0.0
+
+
+# ------------------------------------------------------------
+# Ishlar
+# ------------------------------------------------------------
+## F bosilganda: yaqindagi ishni bajaradi.
+func act() -> void:
+	if villager == null or colony.clock.paused or villager.state == Villager.State.WORKING:
+		return
+	_action = _find_action()
+	match _action.get("type", ""):
+		"deposit":
+			villager.control_deposit()
+		"tree":
+			villager.control_chop(_action["index"])
+			_keys_released = false
+		"plant", "harvest":
+			if villager.control_field(_action["field"], _action["type"]):
+				_planting = _action["type"] == "plant"
+				_keys_released = false
+
+
+## Hozir nima qilish mumkin: {"type", "text", ...}. type "" = ish yo'q, faqat izoh.
+func _find_action() -> Dictionary:
+	var pos := villager.position
+	if villager.cargo != Villager.Cargo.NONE:
+		var storage := colony.nearest_storage(pos)
+		if storage != null:
+			var door := storage.global_transform * storage.get_door_position()
+			if _flat_distance(door, pos) <= GameConfig.CONTROL_STORAGE_REACH:
+				return {"type": "deposit", "text": "F: yukni omborga topshirish"}
+		return {"type": "", "text": "Yukni omborga olib boring"}
+	if villager.data.is_child():
+		return {"type": "", "text": "Bola ishlamaydi, faqat yura oladi"}
+
+	for f in colony.fields:
+		if absf(pos.x - f.position.x) <= f.size.x * 0.5 and absf(pos.z - f.position.z) <= f.size.y * 0.5:
+			return _field_action(f)
+
+	var taken := false
+	var best := -1
+	var best_d := GameConfig.CONTROL_TREE_REACH
+	for i in range(colony.nature.tree_records.size()):
+		var r: Dictionary = colony.nature.tree_records[i]
+		if not r["alive"]:
+			continue
+		var d := _flat_distance(r["pos"], pos)
+		if d > GameConfig.CONTROL_TREE_REACH:
+			continue
+		if int(r["claimed"]) != -1:
+			taken = true
+		elif d <= best_d:
+			best_d = d
+			best = i
+	if best >= 0:
+		return {"type": "tree", "index": best, "text": "F: daraxtni kesish"}
+	if taken:
+		return {"type": "", "text": "Bu daraxtni boshqa o'tinchi band qilgan"}
+	return {"type": "", "text": "Daraxt yoki dala yoniga boring"}
+
+
+## Fasl qoidasi dehqonniki bilan bir xil: bahorda ekiladi, kuzda o'riladi.
+func _field_action(f: Field) -> Dictionary:
+	if colony.clock.season == GameClock.Season.SPRING and f.can_plant():
+		return {"type": "plant", "field": f, "text": "F: dalaga ekish"}
+	if colony.clock.season == GameClock.Season.AUTUMN and f.can_harvest():
+		return {"type": "harvest", "field": f, "text": "F: hosilni o'rish"}
+	return {"type": "", "text": "Dalada hozir ish yo'q (bahorda ekiladi, kuzda o'riladi)"}
+
+
+func _flat_distance(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+# ------------------------------------------------------------
+# Izoh paneli
+# ------------------------------------------------------------
+func _build_hint() -> void:
+	_hint_panel = PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.09, 0.1, 0.12, 0.85)
+	sb.border_color = GameConfig.SELECTION_COLOR
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(4)
+	sb.set_content_margin_all(8)
+	_hint_panel.add_theme_stylebox_override("panel", sb)
+	_hint_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_hint_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_hint_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_hint_panel.offset_top = -GameConfig.CONTROL_HINT_BOTTOM
+	_hint_panel.offset_bottom = -GameConfig.CONTROL_HINT_BOTTOM
+	_hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint_panel.visible = false
+	add_child(_hint_panel)
+	_hint = Label.new()
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint.add_theme_font_size_override("font_size", 16)
+	_hint_panel.add_child(_hint)
+
+
+func _update_hint() -> void:
+	var text: String = _action.get("text", "")
+	if colony.clock.paused:
+		text = "Pauza (Space: davom ettirish)"
+	elif villager.state == Villager.State.WORKING:
+		text = "%s: %d s" % [villager.describe_state(), int(ceil(villager.work_seconds_left()))]
+	if villager.data.warmth < GameConfig.WARMTH_SEEK_HOME:
+		text += "\n%s sovqotyapti! G bosing, isinishga uyiga o'zi boradi" % villager.data.given_name
+	_hint.text = "%s\nWASD: yurish   Q/E: burish   G: qo'yib yuborish" % text
+	_hint_panel.visible = true

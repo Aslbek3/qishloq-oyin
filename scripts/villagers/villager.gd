@@ -27,6 +27,7 @@ var _field_m2: float = 0.0              # band qilingan bo'lak (m2)
 var _warm_up: bool = false              # uyda isinish uchun qaytgan
 var _home_hour: float = 19.5            # shaxsiy uyga qaytish vaqti (soat)
 var _wake_hour: float = 6.5             # shaxsiy uyg'onish vaqti (soat)
+var controlled: bool = false            # o'yinchi boshqaryapti (PlayerControl), AI to'xtatilgan
 var _timer: float = 0.0
 var _path: PackedVector3Array = PackedVector3Array()
 var _path_i: int = 0
@@ -196,6 +197,12 @@ func _process(delta: float) -> void:
 	if dt <= 0.0:
 		return
 	var perf := data.speed_factor()          # och yoki kasal odam sekin yuradi va sekin ishlaydi
+
+	if controlled:
+		if state == State.WORKING:
+			_process_working(dt * perf)
+		_update_anim(dt * perf)
+		return
 
 	if state != State.INDOORS:
 		var h := colony.clock.hour()
@@ -474,6 +481,9 @@ func _go_deliver() -> void:
 
 
 func _go_storage() -> void:
+	if controlled:
+		_wait(0.0)             # yukni o'yinchi o'zi olib boradi
+		return
 	# qurilish uchun olingan material omborga qaytayotgan bo'lsa, "yo'ldagi material" hisobini tozalaymiz
 	if _carrying_for_site and _site != null and is_instance_valid(_site):
 		var k := "wood" if cargo == Cargo.WOOD else "stone"
@@ -541,7 +551,7 @@ func _clear_cargo() -> void:
 ## Kasb o'zgarganda chaqiriladi (Colony orqali).
 func on_profession_changed() -> void:
 	update_clothes()
-	if state == State.INDOORS:
+	if controlled or state == State.INDOORS:
 		return
 	if state == State.MOVING and (goal == Goal.STORAGE or goal == Goal.HOME or goal == Goal.DELIVER):
 		return
@@ -577,7 +587,7 @@ func _start_move(target: Vector3, new_goal: int) -> bool:
 
 ## Navigatsiya yangilanganda: yurayotgan odam yo'lini yangidan topadi.
 func _repath() -> void:
-	if state != State.MOVING:
+	if controlled or state != State.MOVING:
 		return
 	var g := goal
 	if _start_move(_target, g):
@@ -784,8 +794,78 @@ func _exit_home() -> void:
 	_wait(_rng.randf_range(0.2, 2.0))
 
 
+# ------------------------------------------------------------
+# O'yinchi boshqaruvi (PlayerControl chaqiradi)
+# ------------------------------------------------------------
+func begin_control() -> void:
+	_release_job()
+	_warm_up = false
+	if state == State.INDOORS:
+		_exit_home()
+	controlled = true
+	_wait(0.0)
+
+
+## AI davom etadi: yuk bo'lsa omborga olib boradi, kech bo'lsa uyiga ketadi.
+func end_control() -> void:
+	controlled = false
+	_release_job()
+	_wait(0.2)
+
+
+## Bir kadrlik qadam. Navigatsiya mesh'i to'siq vazifasini bajaradi: devor va daraxt bo'ylab sirpanadi.
+func control_move(dir: Vector3, dt: float) -> void:
+	if dir == Vector3.ZERO:
+		state = State.WAITING
+		return
+	var next := position + dir * GameConfig.WALK_SPEED * data.speed_factor() * dt
+	next.y = colony.terrain.height_at(next.x, next.z)
+	var on_nav := NavigationServer3D.map_get_closest_point(colony.nav_map, next)
+	if Vector2(on_nav.x - next.x, on_nav.z - next.z).length() > GameConfig.CONTROL_NAV_TOLERANCE:
+		next = on_nav
+	position = Vector3(next.x, colony.terrain.height_at(next.x, next.z), next.z)
+	_face(dir, dt)
+	state = State.MOVING
+	goal = Goal.NONE
+
+
+func control_chop(tree_index: int) -> void:
+	_tree_index = tree_index
+	colony.nature.tree_records[tree_index]["claimed"] = data.id
+	goal = Goal.TREE
+	_arrived()
+
+
+## mode: "plant" yoki "harvest". false = dalada band qilinmagan joy qolmagan.
+func control_field(f: Field, mode: String) -> bool:
+	var m2 := f.claim_chunk(mode)
+	if m2 <= 0.0:
+		return false
+	_field = f
+	_field_mode = mode
+	_field_m2 = m2
+	goal = Goal.FIELD
+	_arrived()
+	return true
+
+
+func control_deposit() -> void:
+	_dump_cargo()
+
+
+func cancel_control_work() -> void:
+	_release_job()
+	_wait(0.0)
+
+
+func work_seconds_left() -> float:
+	return maxf(0.0, _timer) / data.speed_factor()
+
+
 ## Interfeys uchun joriy holat matni.
 func describe_state() -> String:
+	if controlled and state != State.WORKING:
+		return "Siz boshqaryapsiz"
 	match state:
 		State.INDOORS:
 			return "Uyda isinmoqda" if _warm_up else "Uyda dam olyapti"

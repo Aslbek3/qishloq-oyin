@@ -40,6 +40,17 @@ Xatolarni tekshirish (oynasiz): `godot --headless --path . --quit-after 120`
 
 Yuqori panel: aholi soni, o'tin, tosh, ovqat, kun raqami va vaqt, tezlik tugmalari. 1 o'yin kuni = 2 daqiqa (1x).
 
+### Odamni o'zingiz boshqarish
+
+| Amal | Tugma |
+|---|---|
+| Boshqarishni boshlash / qo'yib yuborish | odamni tanlang, so'ng `G` (yoki oynadagi "O'zim boshqaraman"); `Esc` ham qo'yib yuboradi |
+| Yurish | `W A S D` yoki strelkalar (kameraga nisbatan) |
+| Kamerani burish | `Q` / `E` yoki o'rta tugma bilan tortish |
+| Ishlash | `F`: daraxt yonida kesish, dalada ekish (bahor) yoki o'rish (kuz), ombor eshigida yukni topshirish |
+
+Kesilgan o'tin va o'rilgan hosilni omborga o'zingiz olib borasiz. Ekish butun dala bitguncha o'zi davom etadi; yursangiz ish to'xtaydi. Kasbi qanday bo'lsa ham kattalar ikkala ishni qila oladi, bolalar faqat yuradi. Boshqarilayotgan odam kechasi uyiga o'zi ketmaydi, qo'yib yuborsangiz odatdagi hayotiga qaytadi. Sozlamalar: `CONTROL_*`.
+
 ### Omon qolish bosqichidagi qo'shimcha boshqaruv (5-bosqich)
 
 | Amal | Tugma |
@@ -101,6 +112,8 @@ Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstant
     │   ├── family_data.gd   ← oila ma'lumoti
     │   ├── population_generator.gd ← boshlang'ich oilalarni yaratadi
     │   └── villager.gd      ← odamning vizuali + holat mashinasi (ish, yurish, uyqu)
+    ├── player/
+    │   └── player_control.gd ← odamni o'yinchi boshqarishi: WASD, F ish, izoh paneli
     ├── ui/
     │   └── hud.gd           ← yuqori panel va odam oynasi
     └── buildings/
