@@ -15,3 +15,7 @@ var money: int = 0                    # oila hamyoni (tanga)
 var pantry: int = 0                   # uydagi ovqat zaxirasi
 var shop_day: int = -1                # oxirgi xarid kuni
 var shopper_id: int = -1              # hozir bozorga ketayotgan a'zo
+
+
+func save_skip() -> Array:
+	return ["shopper_id"]             # yuklangach hamma ishini yangidan tanlaydi

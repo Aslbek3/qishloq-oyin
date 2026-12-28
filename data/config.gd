@@ -540,3 +540,8 @@ const CONTROL_CAM_MIN_DISTANCE := 6.0
 const CONTROL_CAM_PITCH_DEG := 34.0
 const CONTROL_CAM_DRAG := 0.006       # o'rta tugma bilan burish sezgirligi (radian/piksel)
 const CONTROL_HINT_BOTTOM := 156.0    # izoh paneli ekran pastidan (piksel)
+
+# ============================================================
+# SAQLASH
+# ============================================================
+const SAVE_SLOTS := 3                 # menyudagi qo'lda saqlash joylari (avto-saqlash alohida)

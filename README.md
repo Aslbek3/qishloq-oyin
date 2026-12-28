@@ -51,6 +51,18 @@ Yuqori panel: aholi soni, o'tin, tosh, ovqat, kun raqami va vaqt, tezlik tugmala
 
 Kesilgan o'tin va o'rilgan hosilni omborga o'zingiz olib borasiz. Ekish butun dala bitguncha o'zi davom etadi; yursangiz ish to'xtaydi. Kasbi qanday bo'lsa ham kattalar ikkala ishni qila oladi, bolalar faqat yuradi. Boshqarilayotgan odam kechasi uyiga o'zi ketmaydi, qo'yib yuborsangiz odatdagi hayotiga qaytadi. Sozlamalar: `CONTROL_*`.
 
+### Saqlash va yuklash
+
+| Amal | Tugma |
+|---|---|
+| Menyu | `M`, `Esc` yoki yuqoridagi "Menyu" tugmasi (ochiq turganda o'yin to'xtaydi) |
+
+- Menyuda 3 ta saqlash joyi bor (`SAVE_SLOTS`). Bundan tashqari o'yin har o'yin kunida va oyna yopilganda o'zi saqlanadi ("Avto").
+- O'yin qayta ochilganda menyu oxirgi saqlangan qishloqni davom ettirishni taklif qiladi.
+- Yangi qishloq boshlansa, eski avto-saqlash o'chmaydi: "Oldingi qishloq" qatoriga ko'chadi.
+- Fayllar Windows'da `%APPDATA%\Godot\app_userdata\Qishloq\saqlanganlar` papkasida.
+- Godot muharriridagi "to'xtatish" tugmasi o'yinni darhol o'chiradi, shunda oxirgi kun boshidagi avto-saqlash qoladi.
+
 ### Omon qolish bosqichidagi qo'shimcha boshqaruv (5-bosqich)
 
 | Amal | Tugma |
@@ -89,6 +101,8 @@ Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstant
     ├── atmosphere.gd        ← osmon, tuman, ambient, quyosh sozlamalari
     ├── camera_rig.gd        ← strategiya kamerasi
     ├── navigation_builder.gd ← navigatsiya: boshida sinxron, keyin FONDA qayta yasaladi
+    ├── save/
+    │   └── save_game.gd     ← saqlash va yuklash (holatni yig'ish, tiklash, fayllar)
     ├── seasons/
     │   ├── season_visuals.gd      ← faslga qarab yer, daraxt, tom qori, qor yog'ishi (5-bosqich A)
     │   ├── terrain_season.gdshader
@@ -119,7 +133,8 @@ Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstant
     ├── player/
     │   └── player_control.gd ← odamni o'yinchi boshqarishi: WASD, F ish, izoh paneli
     ├── ui/
-    │   └── hud.gd           ← yuqori panel va odam oynasi
+    │   ├── hud.gd           ← yuqori panel va odam oynasi
+    │   └── save_menu.gd     ← menyu (M): saqlash, yuklash, avto-saqlash
     └── buildings/
         ├── building.gd      ← bazaviy klass Building (yordamchi funksiyalar)
         ├── wooden_hut.gd    ← yog'och kulba
@@ -253,6 +268,17 @@ Dala endi bug'doy beradi. Bug'doyni shundayligicha yesa ham bo'ladi (1 bug'doy =
 - **Bozor:** oila avval non oladi, puli yetmasa arzon bug'doy. Hunarmandga mahsulot va xomashyo narxi farqidan haq to'lanadi. Asbobni ishchining oilasi sotib oladi.
 - Hunarmandni o'zingiz ham boshqara olasiz (`G`): ombor eshigida `F` xomashyo olish, ustaxona eshigida `F` ishlash.
 - Retseptlar: `data/config.gd` dagi `CRAFTS`.
+
+## Saqlash qanday ishlaydi
+
+`scripts/save/save_game.gd`. Xarita `WORLD_SEED` dan har safar bir xil yasaladi, faylda faqat o'zgargan narsalar turadi. Yuklash sahnani qayta ochadi va holatni ustiga qo'yadi.
+
+Yangi holat qo'shganda:
+- `Colony`, `VillagerData`, `FamilyData`, `Field`, `Building` (va subklasslari) dagi son, matn, vektor, Array va Dictionary **o'zi saqlanadi**. Colony ichiga `add_child` qilingan yangi tizimlar ham.
+- Vaqtinchalik holat (kim band qilgani va h.k.) `save_skip()` ro'yxatiga yoziladi, aks holda yuklangach band bo'lib qoladi.
+- Ob'ektga havola saqlanmaydi: `id` ishlating yoki `save_extra()` / `load_extra()` yozing.
+- Enum'ga yangi qiymat faqat oxiriga qo'shiladi.
+- Xaritadagi yangi tur (daraxt va tosh kabi) `VillageNature.save_state()` / `load_state()` ga qo'shiladi.
 
 ## Keyingi bosqichlar uchun tayyor joylar
 

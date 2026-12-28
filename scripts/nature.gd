@@ -178,7 +178,7 @@ func grow_trees_one_day() -> void:
 				_set_tree_scale(r, 0.0)
 			continue
 		r["cut_days"] = int(r["cut_days"]) + 1
-		var t := float(int(r["cut_days"]) - GameConfig.TREE_REGROW_DELAY_DAYS) / GameConfig.TREE_GROW_DAYS
+		var t := _growth_of(r)
 		if t < 0.0:
 			continue
 		if t >= 1.0:
@@ -190,6 +190,47 @@ func grow_trees_one_day() -> void:
 			_set_tree_scale(r, lerpf(GameConfig.SAPLING_MIN_SCALE, 0.95, t))
 	if matured:
 		obstacles_changed.emit()
+
+
+## Kesilgan daraxtning qayta o'sishi: < 0 = hali nihol yo'q, 1 = katta daraxt.
+func _growth_of(r: Dictionary) -> float:
+	return float(int(r["cut_days"]) - GameConfig.TREE_REGROW_DELAY_DAYS) / GameConfig.TREE_GROW_DAYS
+
+
+# ------------------------------------------------------------
+# Saqlash: faqat o'zgargan daraxt va toshlar, JOYI bo'yicha (xarita ozgina o'zgarsa ham mos tushadi)
+# ------------------------------------------------------------
+static func _spot(pos: Vector3) -> Vector2i:
+	return Vector2i(roundi(pos.x * 10.0), roundi(pos.z * 10.0))
+
+
+func save_state() -> Dictionary:
+	var cut := {}
+	for r in tree_records:
+		if not r["alive"]:
+			cut[_spot(r["pos"])] = r["cut_days"]
+	var mined := {}
+	for r in rock_records:
+		if int(r["remaining"]) < GameConfig.ROCK_STONE_AMOUNT:
+			mined[_spot(r["pos"])] = r["remaining"]
+	return {"cut": cut, "mined": mined}
+
+
+## Navigatsiya yasalishidan OLDIN chaqiriladi, shuning uchun obstacles_changed yuborilmaydi.
+func load_state(d: Dictionary) -> void:
+	for r in tree_records:
+		var key := _spot(r["pos"])
+		if d["cut"].has(key):
+			r["alive"] = false
+			r["cut_days"] = d["cut"][key]
+			var t := _growth_of(r)
+			_set_tree_scale(r, 0.0 if t < 0.0 else lerpf(GameConfig.SAPLING_MIN_SCALE, 0.95, t))
+	for r in rock_records:
+		var key := _spot(r["pos"])
+		if d["mined"].has(key):
+			r["remaining"] = d["mined"][key]
+			r["alive"] = int(r["remaining"]) > 0
+			_update_rock(r)
 
 
 ## Eng yaqin tirik, band qilinmagan tosh indeksi (yo'q bo'lsa -1).
@@ -214,16 +255,20 @@ func mine_rock(i: int) -> int:
 	var take := mini(GameConfig.STONE_PER_TRIP, int(r["remaining"]))
 	r["remaining"] = int(r["remaining"]) - take
 	r["claimed"] = -1
-	var origin: Vector3 = r["pos"]
-	if int(r["remaining"]) <= 0:
-		r["alive"] = false
-		_rock_mm.set_instance_transform(r["idx"], Transform3D(Basis.from_scale(Vector3.ZERO), origin))
+	r["alive"] = int(r["remaining"]) > 0
+	_update_rock(r)
+	if not r["alive"]:
 		obstacles_changed.emit()
-	else:
-		var f := 0.35 + 0.65 * float(r["remaining"]) / GameConfig.ROCK_STONE_AMOUNT
-		var b: Basis = r["basis"]
-		_rock_mm.set_instance_transform(r["idx"], Transform3D(b.scaled(Vector3(f, f, f)), origin))
 	return take
+
+
+## Tosh qazilgan sari kichrayadi, tugasa yo'qoladi.
+func _update_rock(r: Dictionary) -> void:
+	var f := 0.0
+	if r["alive"]:
+		f = 0.35 + 0.65 * float(r["remaining"]) / GameConfig.ROCK_STONE_AMOUNT
+	var b: Basis = r["basis"]
+	_rock_mm.set_instance_transform(r["idx"], Transform3D(b.scaled(Vector3(f, f, f)), r["pos"]))
 
 
 func _make_trunk_mesh() -> Mesh:

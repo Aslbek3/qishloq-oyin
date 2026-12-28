@@ -109,6 +109,14 @@ func jump_to(p_season: int, p_progress: float = 0.5, p_hour: float = 12.0, p_yea
 	_recalc_calendar(true)
 
 
+## Saqlangan vaqtni tiklaydi (fasl signallarisiz: bu o'tish emas).
+func restore(d: Dictionary) -> void:
+	day = d["day"]
+	time = d["time"]
+	speed = d["speed"]
+	_recalc_calendar(false)
+
+
 func set_speed(s: int) -> void:
 	speed = s
 	paused = false

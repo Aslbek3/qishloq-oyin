@@ -1010,6 +1010,31 @@ func _exit_home() -> void:
 
 
 # ------------------------------------------------------------
+# Saqlash: joyi va yuki saqlanadi, ishini (daraxt, dala, qurilish) yuklangach yangidan tanlaydi.
+# Yarim qolgan ish hech narsa yo'qotmaydi: band qilingan material hali ombordan olinmagan bo'ladi,
+# qurilishga ketayotgan yuk esa omborga qaytadi.
+# ------------------------------------------------------------
+func save_state() -> Dictionary:
+	return {"pos": position, "rot": rotation.y, "indoors": state == State.INDOORS, "warm_up": _warm_up,
+		"cargo": cargo, "amount": cargo_amount, "from_stock": _cargo_from_stock}
+
+
+func load_state(d: Dictionary) -> void:
+	position = d["pos"]
+	rotation.y = d["rot"]
+	cargo = d["cargo"]
+	cargo_amount = d["amount"]
+	_cargo_from_stock = d["from_stock"]
+	_update_pack()
+	if d["indoors"]:
+		_enter_home()
+		_warm_up = d["warm_up"]
+	else:
+		visible = true
+		_wait(_rng.randf_range(0.1, 1.0))
+
+
+# ------------------------------------------------------------
 # O'yinchi boshqaruvi (PlayerControl chaqiradi)
 # ------------------------------------------------------------
 func begin_control() -> void:

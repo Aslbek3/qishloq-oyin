@@ -84,6 +84,11 @@ func setup(center: Vector2, p_size: Vector2, y: float, clock: GameClock) -> void
 	_update_visual(true)
 
 
+## Dehqonlar yuklangach bo'lakni yangidan band qiladi; qolganlari ko'rinish uchun.
+func save_skip() -> Array:
+	return ["claimed_plant", "claimed_harvest", "_count", "_base_y", "_last_vis_key", "_last_snow_phase"]
+
+
 func area() -> float:
 	return size.x * size.y
 

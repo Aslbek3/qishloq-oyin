@@ -25,6 +25,11 @@ func _ready() -> void:
 	build()
 
 
+## Saqlashda o'tkazib yuboriladi: bularni har bino turi o'zi belgilaydi. Subklassning o'z o'zgaruvchilari saqlanadi.
+func save_skip() -> Array:
+	return ["building_seed", "building_name", "footprint", "door_clearance", "rng", "glass_materials", "chimney_top", "_tint"]
+
+
 ## Subklasslar shu funksiyani override qiladi.
 func build() -> void:
 	pass

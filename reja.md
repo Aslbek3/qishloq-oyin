@@ -21,10 +21,10 @@ Belgilar: `[x]` tayyor va repoda, `[ ]` hali repoda yo'q.
 - [x] **O'rmon tiklanishi:** kesilgan daraxt o'rnida nihol chiqib, qayta o'sadi
 - [x] **Pul va bozor:** ish haqi, zaxiraga qarab o'zgaradigan narx, soliq; pul faqat qishloq ichida aylanadi
 - [x] **Hunarmandlar:** tegirmonchi, novvoy, temirchi; dala bug'doyidan un, undan non; asbob bilan ishchilar tezroq ishlaydi
+- [x] **Saqlash va yuklash:** menyu (`M`), 3 ta saqlash joyi, har o'yin kunida va oyna yopilganda avto-saqlash
 
 ## Keyin qilinadi
 
-- [ ] **Saqlash va yuklash:** hozir o'yin yopilsa, qishloq yo'qoladi
 - [ ] **Chorva:** qo'y, sigir, tovuq; go'sht, sut, jun
 - [ ] **Oila hayoti:** qo'shnichilik, janjallar
 - [ ] **Voqealar:** qurg'oqchilik, yong'in, bo'rilar, hosil bayrami

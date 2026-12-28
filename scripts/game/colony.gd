@@ -63,7 +63,7 @@ var _warn_t: float = 0.0
 var _site_serial: int = 0
 
 
-func setup(p_clock: GameClock, p_nature: VillageNature, p_terrain: VillageTerrain, p_nav: VillageNavigation, p_buildings: Array[Building], root: Node3D, p_roads: Array) -> void:
+func setup(p_clock: GameClock, p_nature: VillageNature, p_terrain: VillageTerrain, p_nav: VillageNavigation, p_buildings: Array[Building], root: Node3D, p_roads: Array, save: Dictionary = {}) -> void:
 	clock = p_clock
 	nature = p_nature
 	terrain = p_terrain
@@ -80,12 +80,15 @@ func setup(p_clock: GameClock, p_nature: VillageNature, p_terrain: VillageTerrai
 	nature.obstacles_changed.connect(nav.request_rebake)
 	nav.rebake_done.connect(func() -> void: navigation_updated.emit())
 
-	var rng := RandomNumberGenerator.new()
-	rng.seed = GameConfig.WORLD_SEED + 555
-	var gen := PopulationGenerator.generate(rng, GameConfig.FAMILY_COUNT)
-	people = gen["people"]
-	families = gen["families"]
-	_assign_homes()
+	if save.is_empty():
+		var rng := RandomNumberGenerator.new()
+		rng.seed = GameConfig.WORLD_SEED + 555
+		var gen := PopulationGenerator.generate(rng, GameConfig.FAMILY_COUNT)
+		people = gen["people"]
+		families = gen["families"]
+		_assign_homes()
+	else:
+		SaveGame.restore_people(save, self)
 
 	survival = SurvivalSystem.new()
 	survival.name = "Survival"
@@ -106,10 +109,18 @@ func setup(p_clock: GameClock, p_nature: VillageNature, p_terrain: VillageTerrai
 	_villagers_root.name = "Villagers"
 	root.add_child(_villagers_root)
 	for d in people:
-		_spawn(d)
+		if d.alive:
+			_spawn(d)
 	_make_ring()
+	if not save.is_empty():
+		SaveGame.restore_colony(save, self)      # hamma tizim yaratilgandan keyin
 	population_changed.emit()
 	resources_changed.emit()
+
+
+## Saqlanmaydi: band qilishlar va ogohlantirishlar yuklangach qaytadan hisoblanadi.
+func save_skip() -> Array:
+	return ["reserved", "build_warning", "forecast_warning", "build_mode", "road_segments", "_warn_t"]
 
 
 func _process(delta: float) -> void:
@@ -499,12 +510,29 @@ func place_site(kind: String, pos: Vector2, rot_y: float) -> ConstructionSite:
 	site.position = Vector3(pos.x, placement_height(kind, pos, rot_y), pos.y)
 	site.rotation.y = rot_y
 	site.name = "Site_%s_%d" % [kind, _site_serial]
+	_add_site(site)
+	return site
+
+
+func _add_site(site: ConstructionSite) -> void:
 	world_root.add_child(site)
 	site.completed.connect(_on_site_completed)
 	sites.append(site)
 	nav.request_rebake()
 	sites_changed.emit()
-	return site
+
+
+## Saqlangan qurilishni o'z joyiga qaytaradi (SaveGame chaqiradi).
+func restore_site(d: Dictionary) -> void:
+	var site := ConstructionSite.new()
+	site.kind = d["kind"]
+	site.building_seed = d["seed"]
+	site.position = d["pos"]
+	site.rotation.y = d["rot"]
+	_add_site(site)
+	site.delivered = d["delivered"]
+	site.progress = d["progress"]
+	site._update_visual()
 
 
 ## Tugallanmagan qurilishni bekor qiladi: yetkazilgan material qaytariladi, navigatsiya yangilanadi.
@@ -726,10 +754,14 @@ func place_field(center: Vector2, size: Vector2) -> Field:
 		return null
 	wood -= GameConfig.FIELD_COST_WOOD
 	resources_changed.emit()
+	return add_field(center, size, field_height(center, size) + 0.04)
+
+
+func add_field(center: Vector2, size: Vector2, y: float) -> Field:
 	var f := Field.new()
 	f.name = "Field_%d" % fields.size()
 	world_root.add_child(f)
-	f.setup(center, size, field_height(center, size) + 0.04, clock)
+	f.setup(center, size, y, clock)
 	fields.append(f)
 	return f
 

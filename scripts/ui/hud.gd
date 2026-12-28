@@ -3,6 +3,8 @@ extends CanvasLayer
 ## Yuqori panel (fasl, resurslar, tezlik), qurilish paneli (pastda), ogohlantirishlar,
 ## odam oynasi, bino oynasi ("Buzish") va kasblar oynasi (K).
 
+signal menu_requested
+
 var colony: Colony
 var builder: BuildController
 var player: PlayerControl
@@ -144,6 +146,12 @@ func _build_top_bar() -> void:
 	prof_btn.focus_mode = Control.FOCUS_NONE
 	prof_btn.pressed.connect(_toggle_prof_window)
 	row.add_child(prof_btn)
+
+	var menu_btn := Button.new()
+	menu_btn.text = "Menyu (M)"
+	menu_btn.focus_mode = Control.FOCUS_NONE
+	menu_btn.pressed.connect(func() -> void: menu_requested.emit())
+	row.add_child(menu_btn)
 
 	var labels := ["II", "1x", "2x", "3x"]
 	for i in range(labels.size()):

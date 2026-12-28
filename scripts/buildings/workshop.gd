@@ -8,6 +8,11 @@ var has_fire: bool = false            # ichida o'choq bor: ishlayotgan odam isiy
 var _working: Dictionary = {}         # hozir ish ustida turganlar (odam id -> true)
 
 
+## Yuklangach hunarmandlar ustaxonani yangidan band qiladi.
+func save_skip() -> Array:
+	return super() + ["worker_ids", "has_fire", "_working"]
+
+
 func has_room() -> bool:
 	return worker_ids.size() < GameConfig.WORKSHOP_MAX_WORKERS
 

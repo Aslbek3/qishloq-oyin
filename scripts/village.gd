@@ -19,13 +19,20 @@ var build_controller: BuildController
 var lighting: VillageLighting
 var player_control: PlayerControl
 var smoke: HouseSmoke
+var save_menu: SaveMenu
+
+var _save: Dictionary = {}            # yuklanayotgan holat (bo'sh = yangi qishloq)
 
 
 func _ready() -> void:
+	_save = SaveGame.take_pending()
 	rng.seed = GameConfig.WORLD_SEED
 	clock = GameClock.new()
 	clock.name = "Clock"
 	add_child(clock)
+	if not _save.is_empty():
+		clock.restore(_save["clock"])
+	clock.time_scale = 0.0                # hamma narsa tayyor bo'lguncha vaqt yurmaydi
 	var atmo := get_node_or_null("WorldEnvironment")
 	if atmo != null:
 		atmo.clock = clock
@@ -35,6 +42,9 @@ func _ready() -> void:
 	_place_buildings()
 	_build_roads()
 	_build_nature()
+	if not _save.is_empty():
+		SaveGame.restore_buildings(_save, buildings, self)
+		nature.load_state(_save["nature"])
 	_build_season_visuals()
 	_setup_camera()
 	_start_colony()
@@ -242,7 +252,7 @@ func _start_colony() -> void:
 	colony = Colony.new()
 	colony.name = "Colony"
 	add_child(colony)
-	colony.setup(clock, nature, terrain, nav, buildings, self, _road_segments)
+	colony.setup(clock, nature, terrain, nav, buildings, self, _road_segments, _save)
 
 	build_controller = BuildController.new()
 	build_controller.name = "BuildController"
@@ -269,6 +279,18 @@ func _start_colony() -> void:
 	smoke.name = "HouseSmoke"
 	add_child(smoke)
 	smoke.setup(colony)
+
+	var rig := get_node_or_null("CameraRig") as CameraRig
+	if rig != null and not _save.is_empty() and not _save["camera"].is_empty():
+		rig.load_state(_save["camera"])
+	_save = {}
+	clock.set_speed(clock.speed)
+
+	save_menu = SaveMenu.new()
+	save_menu.name = "SaveMenu"
+	add_child(save_menu)
+	save_menu.setup(colony, rig, player_control)
+	hud.menu_requested.connect(save_menu.open)
 
 
 ## Fasl vizuali (5-bosqich A): yer, daraxt, tom qori, qor yog'ishi faslga qarab o'zgaradi.

@@ -41,6 +41,20 @@ func stop_follow() -> void:
 	_clamp_target()
 
 
+func save_state() -> Dictionary:
+	return {"pos": target_pos, "yaw": target_yaw, "dist": _free_dist if _follow != null else target_dist}
+
+
+func load_state(d: Dictionary) -> void:
+	target_pos = d["pos"]
+	target_yaw = d["yaw"]
+	target_dist = d["dist"]
+	position = target_pos
+	_yaw = target_yaw
+	_dist = target_dist
+	_apply()
+
+
 func _key(code: Key) -> bool:
 	return Input.is_physical_key_pressed(code)
 
