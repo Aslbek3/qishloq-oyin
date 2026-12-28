@@ -4,7 +4,7 @@ extends Node3D
 ## Ma'lumot (ism, yosh, oila) `data: VillagerData` da — bu yerda emas.
 
 enum State { INDOORS, WAITING, MOVING, WORKING }
-enum Goal { NONE, HOME, TREE, BUSH, STORAGE, WANDER, ROCK, PICKUP, DELIVER, BUILD, FIELD, HUNT }
+enum Goal { NONE, HOME, TREE, BUSH, STORAGE, WANDER, ROCK, PICKUP, DELIVER, BUILD, FIELD, HUNT, MARKET }
 enum Cargo { NONE, WOOD, FOOD, STONE }
 
 var data: VillagerData
@@ -24,6 +24,8 @@ var _target: Vector3 = Vector3.ZERO     # joriy manzil (yo'lni qayta topish uchu
 var _field: Field = null                # dehqon: biriktirilgan dala
 var _field_mode: String = ""            # "plant" yoki "harvest"
 var _field_m2: float = 0.0              # band qilingan bo'lak (m2)
+var _shopping: bool = false             # oila uchun bozorga ketgan
+var _cargo_from_stock: bool = false     # yuk ombordan olingan (qaytarilsa haq to'lanmaydi)
 var _warm_up: bool = false              # uyda isinish uchun qaytgan
 var _home_hour: float = 19.5            # shaxsiy uyga qaytish vaqti (soat)
 var _wake_hour: float = 6.5             # shaxsiy uyg'onish vaqti (soat)
@@ -63,69 +65,87 @@ func setup(p_data: VillagerData, p_colony: Colony) -> void:
 # ------------------------------------------------------------
 # Vizual
 # ------------------------------------------------------------
+## Hamma odam uchun umumiy shakl va materiallar (aholi ko'payganda xotira va chizish yengil bo'lishi uchun).
+static var _shared: Dictionary = {}
+
+
+static func _ensure_shared() -> void:
+	if not _shared.is_empty():
+		return
+	var body := CapsuleMesh.new()
+	body.radius = 0.2
+	body.height = 0.9
+	body.radial_segments = 8
+	body.rings = 3
+	var head := SphereMesh.new()
+	head.radius = 0.15
+	head.height = 0.3
+	head.radial_segments = 8
+	head.rings = 4
+	var hat := SphereMesh.new()
+	hat.radius = 0.16
+	hat.height = 0.2
+	hat.radial_segments = 8
+	hat.rings = 3
+	var pack := BoxMesh.new()
+	pack.size = Vector3(0.34, 0.3, 0.2)
+	_shared = {"body": body, "head": head, "hat": hat, "pack": pack}
+	for m in [["skin", GameConfig.SKIN_COLOR], ["cover_f", GameConfig.HEAD_COVER_FEMALE_COLOR], ["cover_m", GameConfig.HAIR_MALE_COLOR]]:
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = m[1]
+		mat.roughness = 1.0
+		_shared[m[0]] = mat
+
+
 func _build_visual() -> void:
 	_visual = Node3D.new()
-	var s := GameConfig.VILLAGER_SCALE
-	if data.age < GameConfig.CHILD_AGE:
-		s *= 0.55 + 0.45 * float(data.age) / GameConfig.CHILD_AGE
-	_visual.scale = Vector3(s, s, s)
 	add_child(_visual)
+	update_age_scale()
 
 	_body_mat = StandardMaterial3D.new()
 	_body_mat.roughness = 1.0
-	var skin := StandardMaterial3D.new()
-	skin.albedo_color = GameConfig.SKIN_COLOR
-	skin.roughness = 1.0
-	var cover := StandardMaterial3D.new()
-	cover.albedo_color = GameConfig.HEAD_COVER_FEMALE_COLOR if data.female else GameConfig.HAIR_MALE_COLOR
-	cover.roughness = 1.0
+	_ensure_shared()
+	var skin: StandardMaterial3D = _shared["skin"]
+	var cover: StandardMaterial3D = _shared["cover_f" if data.female else "cover_m"]
 
-	var cap := CapsuleMesh.new()
-	cap.radius = 0.2
-	cap.height = 0.9
-	cap.radial_segments = 8
-	cap.rings = 3
 	_body = MeshInstance3D.new()
-	_body.mesh = cap
+	_body.mesh = _shared["body"]
 	_body.material_override = _body_mat
 	_body.position = Vector3(0, 0.5, 0)
 	_visual.add_child(_body)
 
-	var head_mesh := SphereMesh.new()
-	head_mesh.radius = 0.15
-	head_mesh.height = 0.3
-	head_mesh.radial_segments = 8
-	head_mesh.rings = 4
 	var head := MeshInstance3D.new()
-	head.mesh = head_mesh
+	head.mesh = _shared["head"]
 	head.material_override = skin
 	head.position = Vector3(0, 1.08, 0)
 	_visual.add_child(head)
 
-	var hat_mesh := SphereMesh.new()
-	hat_mesh.radius = 0.16
-	hat_mesh.height = 0.2
-	hat_mesh.radial_segments = 8
-	hat_mesh.rings = 3
 	var hat := MeshInstance3D.new()
-	hat.mesh = hat_mesh
+	hat.mesh = _shared["hat"]
+	hat.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	hat.material_override = cover
 	hat.position = Vector3(0, 1.15, -0.01)
 	_visual.add_child(hat)
 
 	# orqadagi yuk (o'tin, ovqat yoki tosh)
-	var box := BoxMesh.new()
-	box.size = Vector3(0.34, 0.3, 0.2)
 	_pack_mat = StandardMaterial3D.new()
 	_pack_mat.roughness = 1.0
 	_pack = MeshInstance3D.new()
-	_pack.mesh = box
+	_pack.mesh = _shared["pack"]
 	_pack.material_override = _pack_mat
 	_pack.position = Vector3(0, 0.62, -0.26)
 	_pack.visible = false
 	_visual.add_child(_pack)
 
 	update_clothes()
+
+
+## Bola ulg'aygan sari bo'yi o'sadi.
+func update_age_scale() -> void:
+	var s := GameConfig.VILLAGER_SCALE
+	if data.is_child():
+		s *= 0.55 + 0.45 * float(data.age) / GameConfig.CHILD_AGE
+	_visual.scale = Vector3(s, s, s)
 
 
 func update_clothes() -> void:
@@ -166,7 +186,7 @@ func _update_anim(dt: float) -> void:
 		_anim_t += dt * 9.0
 		_visual.position.y = absf(sin(_anim_t)) * 0.06
 		_visual.rotation.x = 0.0
-	elif state == State.WORKING:
+	elif state == State.WORKING and goal != Goal.MARKET:
 		_anim_t += dt * 6.0
 		_visual.position.y = 0.0
 		_visual.rotation.x = sin(_anim_t) * 0.25
@@ -258,8 +278,7 @@ func _dump_cargo() -> void:
 	if _carrying_for_site and _site != null and is_instance_valid(_site):
 		var k := "wood" if cargo == Cargo.WOOD else "stone"
 		_site.incoming[k] = maxi(0, int(_site.incoming[k]) - cargo_amount)
-	colony.deposit(cargo, cargo_amount)
-	_clear_cargo()
+	_deposit_cargo()
 	_release_site()
 
 
@@ -280,6 +299,8 @@ func _decide() -> void:
 			_go_deliver()
 		else:
 			_go_storage()
+		return
+	if colony.economy.wants_shopping(data) and _seek_market():
 		return
 	match data.profession:
 		VillagerData.Profession.WOODCUTTER:
@@ -350,6 +371,30 @@ func _seek_rock() -> void:
 		rec["claimed"] = -1
 		_rock_index = -1
 		_wait(1.0)
+
+
+## Oila uchun bozorga boradi. Yo'l topilmasa false (o'sha kuni qayta urinmaydi).
+func _seek_market() -> bool:
+	var market := colony.nearest_building_of_kind("market", position)
+	var fam := colony.economy.family_of(data)
+	if market == null or fam == null:
+		return false
+	var door := market.global_transform * market.get_door_position()
+	door += Vector3(_rng.randf_range(-1.0, 1.0), 0.0, _rng.randf_range(-1.0, 1.0))
+	if not _start_move(door, Goal.MARKET):
+		fam.shop_day = colony.clock.day
+		return false
+	fam.shopper_id = data.id
+	_shopping = true
+	return true
+
+
+func _release_shopping() -> void:
+	if _shopping:
+		_shopping = false
+		var fam := colony.economy.family_of(data)
+		if fam != null and fam.shopper_id == data.id:
+			fam.shopper_id = -1
 
 
 func _seek_field() -> void:
@@ -491,14 +536,12 @@ func _go_storage() -> void:
 	_carrying_for_site = false
 	var storage := colony.nearest_storage(position)
 	if storage == null:
-		colony.deposit(cargo, cargo_amount)
-		_clear_cargo()
+		_deposit_cargo()
 		_wait(2.0)
 		return
 	var door := storage.global_transform * storage.get_door_position()
 	if not _start_move(door, Goal.STORAGE):
-		colony.deposit(cargo, cargo_amount)
-		_clear_cargo()
+		_deposit_cargo()
 		_wait(1.0)
 
 
@@ -521,6 +564,13 @@ func _go_home() -> void:
 		_enter_home()
 
 
+## Yangi uyga ko'chdi: uyda bo'lsa o'sha uydan chiqadi, uyga ketayotgan bo'lsa yangi manzilga buriladi.
+func on_home_changed() -> void:
+	_warm_up = false
+	if state == State.MOVING and goal == Goal.HOME:
+		_go_home()
+
+
 func _wait(seconds: float) -> void:
 	state = State.WAITING
 	goal = Goal.NONE
@@ -537,12 +587,22 @@ func _release_job() -> void:
 		_rock_index = -1
 	_release_fetch()
 	_release_field()
+	_release_shopping()
 	if cargo == Cargo.NONE:
 		_release_site()
 
 
+## Yukni omborga topshiradi; o'zi ishlab topgan mahsulot uchun oilasi haq oladi.
+func _deposit_cargo() -> void:
+	colony.deposit(cargo, cargo_amount)
+	if not _cargo_from_stock:
+		colony.economy.pay_delivery(data, cargo, cargo_amount)
+	_clear_cargo()
+
+
 func _clear_cargo() -> void:
 	cargo = Cargo.NONE
+	_cargo_from_stock = false
 	cargo_amount = 0
 	_carrying_for_site = false
 	_update_pack()
@@ -653,9 +713,12 @@ func _arrived() -> void:
 		Goal.HUNT:
 			state = State.WORKING
 			_timer = GameConfig.HUNT_TIME
+		Goal.MARKET:
+			state = State.WORKING
+			_timer = GameConfig.SHOP_TIME
+			_face_market()
 		Goal.STORAGE:
-			colony.deposit(cargo, cargo_amount)
-			_clear_cargo()
+			_deposit_cargo()
 			_wait(0.3)
 		Goal.PICKUP:
 			_arrive_pickup()
@@ -673,6 +736,13 @@ func _arrived() -> void:
 			_wait(_rng.randf_range(GameConfig.IDLE_WAIT_MIN, GameConfig.IDLE_WAIT_MAX))
 
 
+func _face_market() -> void:
+	var market := colony.nearest_building_of_kind("market", position)
+	if market != null:
+		var c := market.global_position
+		rotation.y = atan2(c.x - position.x, c.z - position.z)
+
+
 func _arrive_pickup() -> void:
 	var taken := colony.take_reserved(_fetch_kind, _fetch_amount)
 	var kind := _fetch_kind
@@ -688,6 +758,7 @@ func _arrive_pickup() -> void:
 	cargo = Cargo.WOOD if kind == "wood" else Cargo.STONE
 	cargo_amount = taken
 	_carrying_for_site = true
+	_cargo_from_stock = true
 	_update_pack()
 	# yuk hozir ko'tarilgan: qurilishga keladigan material sifatida qayta hisobga olamiz
 	_site.incoming[kind] = int(_site.incoming[kind]) + taken
@@ -717,6 +788,7 @@ func _process_working(dt: float) -> void:
 			_wait(0.2)
 			return
 		_site.add_work(dt)
+		data.worked_today = true
 		if _site.done:
 			_release_site()
 			_wait(0.3)
@@ -730,6 +802,11 @@ func _process_working(dt: float) -> void:
 	if _timer > 0.0:
 		return
 	match goal:
+		Goal.MARKET:
+			colony.economy.shop(data)
+			_release_shopping()
+			_wait(0.5)
+			return
 		Goal.TREE:
 			colony.nature.cut_tree(_tree_index)
 			_tree_index = -1
@@ -752,6 +829,7 @@ func _process_working(dt: float) -> void:
 				return
 			if mode == "plant":
 				f.finish_plant(m2)
+				data.worked_today = true
 				_wait(0.3)
 				return
 			var amount := f.finish_harvest(m2)
@@ -881,6 +959,8 @@ func describe_state() -> String:
 					return "Ekmoqda" if _field_mode == "plant" else "O'rim o'rmoqda"
 				Goal.HUNT:
 					return "Ovda"
+				Goal.MARKET:
+					return "Bozorda xarid qilyapti"
 				_:
 					return "Rezavor teryapti"
 		State.MOVING:
@@ -905,6 +985,8 @@ func describe_state() -> String:
 					return "Dalaga ketyapti"
 				Goal.HUNT:
 					return "Ovga ketyapti"
+				Goal.MARKET:
+					return "Bozorga ketyapti"
 				_:
 					return "Aylanib yuribdi"
 		_:

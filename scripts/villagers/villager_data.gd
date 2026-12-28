@@ -8,6 +8,7 @@ enum Profession { IDLE, WOODCUTTER, GATHERER, CHILD, BUILDER, STONECUTTER, FARME
 var id: int = -1
 var given_name: String = ""
 var age: int = 20
+var age_days: int = 0                 # joriy yoshda o'tgan kunlar (AGE_DAYS_PER_YEAR ga yetsa +1 yosh)
 var female: bool = false
 var profession: int = Profession.IDLE
 var family_id: int = -1
@@ -24,6 +25,7 @@ var satiety: float = GameConfig.SATIETY_START      # to'qlik 0..100
 var warmth: float = 100.0                          # issiqlik 0..100
 var sick: bool = false
 var starving_days: float = 0.0        # to'qlik 0 da necha kun turdi
+var worked_today: bool = false        # kunlik haq oladigan ish qildi (quruvchi, ekayotgan dehqon)
 
 
 func is_child() -> bool:

@@ -8,3 +8,10 @@ var mother_id: int = -1
 var member_ids: Array[int] = []
 var home_id: int = -1                 # Colony.building_list dagi indeks
 var display_name: String = ""
+
+# --- Avlodlar va iqtisod (6-bosqich) ---
+var last_birth_day: int = -1000
+var money: int = 0                    # oila hamyoni (tanga)
+var pantry: int = 0                   # uydagi ovqat zaxirasi
+var shop_day: int = -1                # oxirgi xarid kuni
+var shopper_id: int = -1              # hozir bozorga ketayotgan a'zo

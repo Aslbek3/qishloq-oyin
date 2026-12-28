@@ -12,6 +12,7 @@ var _wood: Label
 var _food: Label
 var _stone: Label
 var _season: Label
+var _money: Label
 var _day: Label
 var _speed_buttons: Array[Button] = []
 
@@ -42,6 +43,8 @@ var _bld_panel: PanelContainer
 var _bld_title: Label
 var _bld_info: Label
 var _bld_button: Button
+var _tax_row: HBoxContainer
+var _tax_buttons: Array[Button] = []
 var _bld_refresh: float = 0.0
 
 var _prof_panel: PanelContainer
@@ -63,6 +66,7 @@ func setup(c: Colony, b: BuildController) -> void:
 	_build_prof_window()
 	colony.resources_changed.connect(_refresh_top)
 	colony.population_changed.connect(_refresh_top)
+	colony.economy.economy_changed.connect(_refresh_top)
 	colony.professions_changed.connect(_refresh_prof)
 	colony.clock.speed_changed.connect(_refresh_top)
 	colony.clock.day_changed.connect(func(_d: int) -> void: _refresh_top())
@@ -111,12 +115,14 @@ func _build_top_bar() -> void:
 	_wood = _label("")
 	_stone = _label("")
 	_food = _label("")
+	_money = _label("")
 	_season = _label("")
 	_day = _label("")
 	row.add_child(_pop)
 	row.add_child(_wood)
 	row.add_child(_stone)
 	row.add_child(_food)
+	row.add_child(_money)
 	row.add_child(_season)
 	row.add_child(_day)
 
@@ -198,7 +204,6 @@ func _build_build_panel() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	col.add_child(row)
-	row.add_child(_label("Qurilish:", 15))
 	for kind in GameConfig.BUILD_ORDER:
 		var def: Dictionary = GameConfig.BUILD_DEFS[kind]
 		var btn := _make_build_button("%s\n%s" % [def["name"], _cost_text(def)], "Qurilish vaqti: %d sekund (bitta quruvchi)" % int(def["time"]))
@@ -342,6 +347,20 @@ func _build_building_window() -> void:
 	_bld_info.custom_minimum_size = Vector2(276, 0)
 	box.add_child(_bld_info)
 
+	# soliq tanlash (faqat bozor oynasida)
+	_tax_row = HBoxContainer.new()
+	_tax_row.add_theme_constant_override("separation", 6)
+	box.add_child(_tax_row)
+	_tax_row.add_child(_label("Kunlik soliq:", 15))
+	for rate in GameConfig.TAX_RATES:
+		var tb := Button.new()
+		tb.text = "%d%%" % rate
+		tb.toggle_mode = true
+		tb.focus_mode = Control.FOCUS_NONE
+		tb.pressed.connect(_on_tax_pressed.bind(rate))
+		_tax_row.add_child(tb)
+		_tax_buttons.append(tb)
+
 	_bld_button = Button.new()
 	_bld_button.focus_mode = Control.FOCUS_NONE
 	_bld_button.add_theme_color_override("font_color", Color(1.0, 0.7, 0.65))
@@ -440,6 +459,7 @@ func _refresh_top() -> void:
 	_wood.text = "O'tin: %d" % colony.wood
 	_stone.text = "Tosh: %d" % colony.stone
 	_food.text = "Ovqat: %d" % colony.food
+	_money.text = ("Xazina: %d" % colony.economy.treasury) if colony.economy.is_open() else "Bozor yo'q"
 	_update_clock_labels()
 	var active := 0 if colony.clock.paused else colony.clock.speed
 	for i in range(_speed_buttons.size()):
@@ -550,6 +570,9 @@ func _refresh_info() -> void:
 	_title.text = d.given_name
 	_details.text = "Yosh: %d    Jins: %s\nUy: %s" % [d.age, d.gender_text(), colony.home_text(d)]
 	var vit := "To'qlik: %d%%    Issiqlik: %d%%" % [int(d.satiety), int(d.warmth)]
+	var fam := colony.economy.family_of(d)
+	if fam != null and colony.economy.is_open():
+		vit += "\nOila puli: %d tanga    Uyda ovqat: %d" % [fam.money, fam.pantry]
 	if d.sick:
 		vit += "\nKasal (sovuqdan)"
 	if d.satiety <= 0.0:
@@ -585,6 +608,7 @@ func _refresh_building() -> void:
 		var s: ConstructionSite = t
 		var def: Dictionary = GameConfig.BUILD_DEFS[s.kind]
 		_bld_title.text = "Qurilish: %s" % def["name"]
+		_tax_row.visible = false
 		_bld_info.text = "Tayyorlik: %d%%\nO'tin: %d/%d    Tosh: %d/%d" % [int(s.progress * 100.0),
 			int(s.delivered["wood"]), int(s.cost["wood"]), int(s.delivered["stone"]), int(s.cost["stone"])]
 		_bld_button.text = "Qurilishni bekor qilish (yetkazilgan material qaytadi)"
@@ -593,17 +617,46 @@ func _refresh_building() -> void:
 	var kind := colony.building_kind_of(b)
 	var idx := colony.building_list.find(b)
 	_bld_title.text = b.building_name
+	_tax_row.visible = b is Market
 	var lines: Array[String] = []
 	if colony.is_house(idx):
 		var res := colony.residents_text(idx)
-		lines.append("Yashovchilar: %s" % (res if res != "" else "yo'q"))
+		lines.append("Yashovchilar (%d/%d): %s" % [colony.occupants_of(idx), colony.house_capacity(idx), res if res != "" else "yo'q"])
 		lines.append("Isitilmoqda: %s" % ("ha" if colony.survival.is_heated(idx) else "yo'q"))
 	elif b is Barn:
 		lines.append("Ombor (resurslar umumiy)")
+	elif b is Market:
+		lines.append_array(_market_lines())
 	var r := colony.refund_for(kind)
 	lines.append("Buzilsa qaytadi: %d o'tin, %d tosh" % [r["wood"], r["stone"]])
 	_bld_info.text = "\n".join(lines)
 	_bld_button.text = "Buzish"
+
+
+## Bozor oynasi: narxlar, kechagi aylanma va oilalar hamyoni (boyidan kambag'aliga).
+func _market_lines() -> Array[String]:
+	var eco := colony.economy
+	var y := eco.yesterday
+	var out: Array[String] = [
+		"Xazina: %d tanga" % eco.treasury,
+		"Narxlar: ovqat %d, o'tin %d, tosh %d" % [eco.prices["food"], eco.prices["wood"], eco.prices["stone"]],
+		"Kecha: ish haqi %d, savdo %d, soliq %d, yordam %d" % [y["wages"], y["sales"], y["tax"], y["aid"]],
+		"Oilalar (puli, uydagi ovqati):",
+	]
+	var fams := eco.living_families()
+	fams.sort_custom(func(a: FamilyData, b: FamilyData) -> bool: return a.money > b.money)
+	for i in range(mini(fams.size(), 10)):
+		out.append("  %s: %d tanga, %d ovqat" % [fams[i].display_name, fams[i].money, fams[i].pantry])
+	if fams.size() > 10:
+		out.append("  ... yana %d oila" % (fams.size() - 10))
+	for i in range(_tax_buttons.size()):
+		_tax_buttons[i].set_pressed_no_signal(int(GameConfig.TAX_RATES[i]) == eco.tax_rate)
+	return out
+
+
+func _on_tax_pressed(rate: int) -> void:
+	colony.economy.tax_rate = rate
+	_refresh_building()
 
 
 func _on_demolish_pressed() -> void:

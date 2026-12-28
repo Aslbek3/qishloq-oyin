@@ -78,6 +78,10 @@ static func generate(rng: RandomNumberGenerator, family_count: int) -> Dictionar
 				kid2.profession = VillagerData.Profession.CHILD
 			else:
 				kid2.profession = VillagerData.Profession.BUILDER if f == 1 else VillagerData.Profession.WOODCUTTER
+		fam.money = GameConfig.START_FAMILY_MONEY
 		families.append(fam)
 
+	# tug'ilgan kunlar bir kunga to'planib qolmasin
+	for p in people:
+		p.age_days = p.id % GameConfig.AGE_DAYS_PER_YEAR
 	return {"people": people, "families": families}

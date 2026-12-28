@@ -96,6 +96,10 @@ Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstant
     ├── survival/
     │   ├── survival_system.gd     ← ovqat, ochlik, sovuq, isitish, kasallik, o'lim, bashorat
     │   └── house_smoke.gd         ← isitilayotgan uylar mo'risidan tutun
+    ├── population/
+    │   └── demography_system.gd  ← qarish, nikoh, tug'ilish, yetimlar, uyga joylashish
+    ├── economy/
+    │   └── economy_system.gd     ← pul, narx, ish haqi, soliq, bozor xaridi
     ├── lighting/
     │   ├── torch.gd              ← mash'ala / qo'l fonusi (OmniLight3D, soyasiz, miltillaydi)
     │   └── village_lighting.gd   ← mash'alalar, deraza nuri, fonuslar; yonish/o'chish jadvali
@@ -213,12 +217,29 @@ Eslatma: o'yin mexanikasi (odamlar uyga qaytishi) eski `NIGHT_START`/`NIGHT_END`
 
 Muvozanat `data/config.gd` dagi "5-BOSQICH B" blokida (ratsion, hosildorlik, issiqlik tezliklari, narxlar).
 
+## Avlodlar, o'rmon va bozor (6-bosqich)
+
+**Avlodlar** (`scripts/population/demography_system.gd`, yarim tunda bir marta hisoblanadi).
+- Odam har `AGE_DAYS_PER_YEAR` kunda 1 yosh ulg'ayadi. 14 yoshda bola voyaga yetadi va "Bekor" bo'ladi: kasbni `K` oynasida berasiz.
+- 18-50 yoshdagi, yaqin qarindosh bo'lmagan yolg'izlar turmush quradi. Er-xotin bo'sh uyga, bo'lmasa joyi bor uyga joylashadi.
+- Bola tug'ilishi uchun uyda joy (`HOUSE_CAPACITY`: kulba 5, tosh uy 7) va kamida `BIRTH_FOOD_DAYS` kunlik ovqat kerak. Joy yetmasa sariq ogohlantirish chiqadi.
+- `OLD_AGE_FROM` yoshdan qarilikdan o'lish ehtimoli ortib boradi. Ishchi vafot etsa, o'rnini bo'sh kattalardan biri egallaydi.
+- `POPULATION_LIMIT` (80) dan keyin bola tug'ilmaydi (kuchsiz kompyuter uchun chegara).
+
+**O'rmon.** Kesilgan daraxt o'rnida `TREE_REGROW_DELAY_DAYS` kundan keyin nihol chiqadi, `TREE_GROW_DAYS` kunda katta daraxt bo'ladi. Ustiga bino yoki dala qo'yilsa o'smaydi. Tosh qayta tiklanmaydi.
+
+**Pul va bozor** (`scripts/economy/economy_system.gd`). Tashqi savdo yo'q, tanga xazina va oilalar orasida aylanadi. "Bozor" binosi qurilguncha pul ishlamaydi, hamma ombordan teng ratsion oladi.
+- Ishchi omborga topshirgan mahsuloti uchun narxning `WORKER_SHARE` ulushini oladi; quruvchi va ekayotgan dehqon `DAY_WAGE` oladi.
+- Har oiladan bir kishi kunduzi bozorga borib, `PANTRY_DAYS` kunlik ovqat oladi. Uy isitiladigan o'tin ham pullik.
+- Narx zaxiraga qarab har kuni o'zgaradi. Kunlik soliq bozor oynasida tanlanadi (0, 5, 10, 20%).
+- Puli yetmagan oila ham ovqat oladi, lekin tanqislikda navbati oxirida. Bolalar doim birinchi.
+
+**Muvozanat.** Aholi o'sishi uchun teruvchi bir safarda 4 ovqat (oldin 3), dehqon bir safarda 24 m² (oldin 12) ishlaydigan qilindi.
+
 ## Keyingi bosqichlar uchun tayyor joylar
 
-- **Qarish, avlodlar, o'lim:** `VillagerData` (yosh, ota-ona, bolalar, juft) tayyor. `GameClock.day_changed` signalida yoshni oshirish, tug'ilish/o'limni `Colony` ga qo'shing.
 - **Hukmdor tizimi:** `FamilyData` va `Colony.families` ustiga quring.
 - **Ovqat iste'moli, ob-havo, fasllar:** `Colony.food` / `wood` hisobi va `atmosphere.gd` dagi `_apply_time` tayyor.
 - **Yangi kasblar (quruvchi, dehqon...):** `VillagerData.Profession` ga qo'shing, `villager.gd` dagi `_decide()` va `update_clothes()` ni kengaytiring, `hud.gd` dagi ro'yxatga qo'shing.
 - **Tayyor binoni buzish:** `building_list` indekslari `home_id` bilan bog'langan — buzishda indekslarni saqlash yo'lini tanlash kerak (masalan, bo'sh joy qoldirish).
 - **Joyni tozalash:** daraxtlarni qurilishdan oldin kesish buyrug'i (`VillageNature.cut_tree` tayyor).
-- **Bino sig'imi:** `Building` ga `capacity` qo'shing; hozir oila-uy bog'lanishi `FamilyData.home_id` orqali.

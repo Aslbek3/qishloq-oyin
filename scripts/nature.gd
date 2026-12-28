@@ -5,6 +5,9 @@ extends Node3D
 ## Daraxt kesilganda yoki tosh tugaganda — navigatsiyani qayta yasash uchun.
 signal obstacles_changed
 
+## Shu nuqtada daraxt o'sishi mumkin emasmi (bino, dala)? Colony beradi.
+var regrow_blocked: Callable = Callable()
+
 var terrain: VillageTerrain
 var rng := RandomNumberGenerator.new()
 # Band joylar: doiralar Vector3(x, z, radius), yo'llar [Vector2 a, Vector2 b]
@@ -94,7 +97,8 @@ func _build_trees() -> void:
 		var xf := Transform3D(basis, pos)
 		var rec := {"pos": Vector3(p.x, pos.y + 0.1, p.y), "alive": true, "claimed": -1, "bad": false,
 			"trunk_idx": all_trunks.size(), "conifer": is_conifer,
-			"foliage_idx": conifers.size() if is_conifer else rounds.size()}
+			"foliage_idx": conifers.size() if is_conifer else rounds.size(),
+			"xform": xf, "cut_days": 0}
 		tree_records.append(rec)
 		var col: Color
 		if is_conifer:
@@ -148,13 +152,44 @@ func cut_tree(i: int) -> void:
 		return
 	r["alive"] = false
 	r["claimed"] = -1
-	var zero := Transform3D(Basis.from_scale(Vector3.ZERO), r["pos"])
-	_trunk_mm.set_instance_transform(r["trunk_idx"], zero)
-	if r["conifer"]:
-		_conifer_mm.set_instance_transform(r["foliage_idx"], zero)
-	else:
-		_round_mm.set_instance_transform(r["foliage_idx"], zero)
+	r["cut_days"] = 0
+	_set_tree_scale(r, 0.0)
 	obstacles_changed.emit()
+
+
+func _set_tree_scale(r: Dictionary, s: float) -> void:
+	var xf: Transform3D = r["xform"]
+	xf.basis = xf.basis * Basis.from_scale(Vector3(s, s, s))
+	_trunk_mm.set_instance_transform(r["trunk_idx"], xf)
+	var mm := _conifer_mm if r["conifer"] else _round_mm
+	mm.set_instance_transform(r["foliage_idx"], xf)
+
+
+## Har o'yin kunida bir marta: kesilgan daraxtlar o'rnida nihol chiqadi va asta katta daraxtga aylanadi.
+## Nihol to'siq emas va kesilmaydi; ustiga bino yoki dala qo'yilsa, o'smaydi.
+func grow_trees_one_day() -> void:
+	var matured := false
+	for r in tree_records:
+		if r["alive"]:
+			continue
+		if regrow_blocked.is_valid() and regrow_blocked.call(r["pos"]):
+			if int(r["cut_days"]) > 0:
+				r["cut_days"] = 0
+				_set_tree_scale(r, 0.0)
+			continue
+		r["cut_days"] = int(r["cut_days"]) + 1
+		var t := float(int(r["cut_days"]) - GameConfig.TREE_REGROW_DELAY_DAYS) / GameConfig.TREE_GROW_DAYS
+		if t < 0.0:
+			continue
+		if t >= 1.0:
+			r["alive"] = true
+			r["bad"] = false
+			matured = true
+			_set_tree_scale(r, 1.0)
+		else:
+			_set_tree_scale(r, lerpf(GameConfig.SAPLING_MIN_SCALE, 0.95, t))
+	if matured:
+		obstacles_changed.emit()
 
 
 ## Eng yaqin tirik, band qilinmagan tosh indeksi (yo'q bo'lsa -1).

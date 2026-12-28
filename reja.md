@@ -17,19 +17,16 @@ Belgilar: `[x]` tayyor va repoda, `[ ]` hali repoda yo'q.
 - [x] **Omon qolish:** ochlik, sovuq, uyni isitish, kasallik, o'lim
 - [x] **Ogohlantirish:** qishga ovqat yoki o'tin yetmasligi oldindan aytiladi
 - [x] **Odamni o'zingiz boshqarish:** tanlangan odam `G` bilan olinadi, `WASD` yurish, `F` ish (daraxt kesish, ekish, o'rish, omborga topshirish)
-
-## Hozir qilinyapti
-
-- [ ] **Avlodlar:** tug'ilish va qarish
-- [ ] **O'rmon:** kesilgan daraxtlarning qayta o'sishi
-- [ ] **Pul va bozor**
+- [x] **Avlodlar:** qarish, to'y, tug'ilish, qarilikdan o'lim; yetimlarni qarindoshi oladi, oila puli merosga o'tadi
+- [x] **O'rmon tiklanishi:** kesilgan daraxt o'rnida nihol chiqib, qayta o'sadi
+- [x] **Pul va bozor:** ish haqi, zaxiraga qarab o'zgaradigan narx, soliq; pul faqat qishloq ichida aylanadi
 
 ## Keyin qilinadi
 
 - [ ] **Saqlash va yuklash:** hozir o'yin yopilsa, qishloq yo'qoladi
 - [ ] **Hunarmandlar:** tegirmonchi, novvoy, temirchi (bug'doydan un, undan non)
 - [ ] **Chorva:** qo'y, sigir, tovuq; go'sht, sut, jun
-- [ ] **Oila hayoti:** to'y, meros, qo'shnichilik, janjallar
+- [ ] **Oila hayoti:** qo'shnichilik, janjallar
 - [ ] **Voqealar:** qurg'oqchilik, yong'in, bo'rilar, hosil bayrami
 - [ ] **Qishloq oqsoqoli:** odamlar muammo bilan keladi, siz qaror qilasiz
 

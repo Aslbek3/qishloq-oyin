@@ -24,6 +24,8 @@ var nav: VillageNavigation
 var nav_map: RID
 var world_root: Node3D
 var survival: SurvivalSystem
+var demography: DemographySystem
+var economy: EconomySystem
 var road_segments: Array = []             # [Vector2 a, Vector2 b] — qurilish tekshiruvi uchun
 var building_list: Array[Building] = []   # barcha tayyor binolar (home_id shu ro'yxatga indeks)
 var storages: Array[Building] = []        # omborlar
@@ -85,14 +87,21 @@ func setup(p_clock: GameClock, p_nature: VillageNature, p_terrain: VillageTerrai
 	add_child(survival)
 	survival.setup(self)
 
+	economy = EconomySystem.new()
+	economy.name = "Economy"
+	add_child(economy)
+	economy.setup(self)
+	demography = DemographySystem.new()
+	demography.name = "Demography"
+	add_child(demography)
+	demography.setup(self)
+	nature.regrow_blocked = _tree_spot_blocked
+
 	_villagers_root = Node3D.new()
 	_villagers_root.name = "Villagers"
 	root.add_child(_villagers_root)
 	for d in people:
-		var v := Villager.new()
-		_villagers_root.add_child(v)
-		v.setup(d, self)
-		villagers.append(v)
+		_spawn(d)
 	_make_ring()
 	population_changed.emit()
 	resources_changed.emit()
@@ -103,6 +112,53 @@ func _process(delta: float) -> void:
 	if _warn_t <= 0.0:
 		_warn_t = 0.5
 		_update_warning()
+
+
+func _spawn(d: VillagerData) -> Villager:
+	var v := Villager.new()
+	_villagers_root.add_child(v)
+	v.setup(d, self)
+	villagers.append(v)
+	return v
+
+
+## Yangi tug'ilgan odamni qo'shadi (indeks = id qoidasi saqlanadi).
+func add_person(d: VillagerData) -> Villager:
+	d.id = people.size()
+	people.append(d)
+	var v := _spawn(d)
+	population_changed.emit()
+	professions_changed.emit()
+	return v
+
+
+func villager_of(id: int) -> Villager:
+	for v in villagers:
+		if v.data.id == id:
+			return v
+	return null
+
+
+func house_capacity(idx: int) -> int:
+	if not is_house(idx):
+		return 0
+	return int(GameConfig.HOUSE_CAPACITY[building_kind_of(building_list[idx])])
+
+
+## Bino, qurilish yoki dala ustida daraxt qayta o'smaydi.
+func _tree_spot_blocked(pos: Vector3) -> bool:
+	var p := Vector2(pos.x, pos.z)
+	var pad := GameConfig.TREE_NAV_RADIUS + 0.3
+	for b in building_list:
+		if Geometry2D.is_point_in_polygon(p, b.get_nav_polygon(pad)):
+			return true
+	for s in sites:
+		if Geometry2D.is_point_in_polygon(p, s.building.get_nav_polygon(pad)):
+			return true
+	for f in fields:
+		if absf(p.x - f.position.x) < f.size.x * 0.5 + 0.9 and absf(p.y - f.position.z) < f.size.y * 0.5 + 0.9:
+			return true
+	return false
 
 
 ## Katta oilalarga katta uylarni beradi.
@@ -285,10 +341,19 @@ func kill_villager(v: Villager, cause: String) -> void:
 		var fam := families[d.family_id]
 		fam.member_ids.erase(d.id)
 		_refresh_family(fam)
+		economy.settle_inheritance(fam, d)
+		demography.adopt_orphans(fam)
+	_replace_worker(d.profession)
 	v.queue_free()
-	message.emit("%s %s vafot etdi" % [d.given_name, cause])
+	message.emit("%s %s vafot etdi (%d yosh)" % [d.given_name, cause, d.age])
 	population_changed.emit()
 	professions_changed.emit()
+
+
+## Vafot etgan ishchining o'rnini bo'sh (Bekor) kattalardan biri egallaydi.
+func _replace_worker(prof: int) -> void:
+	if prof in MANAGED_PROFESSIONS:
+		adjust_profession(prof, 1)
 
 
 ## Oila yangilanadi: boshliq vafot etsa, tirik eng katta a'zo yangi boshliq bo'ladi.
@@ -347,7 +412,10 @@ func _update_warning() -> void:
 	if active > 0 and builders == 0:
 		texts.append("Qurilish uchun Quruvchi yo'q (kasbni odam oynasidan o'zgartiring)")
 	build_warning = "\n".join(texts)
-	forecast_warning = "\n".join(survival.forecast_warnings())
+	var notes := survival.forecast_warnings()
+	if demography.housing_short:
+		notes.append("Uy yetishmayapti: yangi oila va bolalarga joy yo'q")
+	forecast_warning = "\n".join(notes)
 
 
 ## Qurilish maydonini qo'yadi (material hali yo'q — quruvchilar olib keladi).
@@ -390,55 +458,10 @@ func _on_site_completed(site: ConstructionSite) -> void:
 		storages.append(b)
 	var text := "%s qurildi." % b.building_name
 	if is_house(building_list.size() - 1):
-		text += " " + _move_new_family(building_list.size() - 1)
+		text += " " + demography.settle_new_house(building_list.size() - 1)
 	message.emit(text.strip_edges())
 	sites_changed.emit()
 	population_changed.emit()
-
-
-## Eng ko'p odamli uydan eng katta voyaga yetgan bola (va uning juftligi) yangi uyga ko'chadi — yangi oila.
-func _move_new_family(new_home: int) -> String:
-	var counts: Dictionary = {}
-	for v in villagers:
-		counts[v.data.home_id] = int(counts.get(v.data.home_id, 0)) + 1
-	var best_home := -1
-	var best_n := 0
-	for h in counts:
-		var hi: int = h
-		if hi != new_home and is_house(hi) and int(counts[h]) > best_n:
-			best_n = int(counts[h])
-			best_home = hi
-	if best_home < 0:
-		return ""
-	var cand: VillagerData = null
-	for v in villagers:
-		var p := v.data
-		if p.home_id == best_home and not p.is_child() and p.father_id >= 0:
-			if cand == null or p.age > cand.age:
-				cand = p
-	if cand == null:
-		return "Uy bo'sh turibdi (ko'chadigan katta bola yo'q)."
-	var movers: Array[VillagerData] = [cand]
-	var spouse := get_person(cand.spouse_id)
-	if spouse != null and spouse.alive and spouse.home_id == best_home:
-		movers.append(spouse)
-
-	var fam := FamilyData.new()
-	fam.id = families.size()
-	fam.home_id = new_home
-	fam.display_name = "%s oilasi" % cand.given_name
-	if cand.female:
-		fam.mother_id = cand.id
-	else:
-		fam.father_id = cand.id
-	for m in movers:
-		if m.family_id >= 0 and m.family_id < families.size():
-			families[m.family_id].member_ids.erase(m.id)
-		m.family_id = fam.id
-		m.home_id = new_home
-		fam.member_ids.append(m.id)
-	families.append(fam)
-	return "%s yangi uyga ko'chdi (%s)." % [cand.given_name, fam.display_name]
 
 
 func occupants_of(home_id: int) -> int:

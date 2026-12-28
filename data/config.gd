@@ -141,7 +141,7 @@ const PICK_RADIUS_PX := 34.0          # odamni bosganda tanlash masofasi (piksel
 const CHOP_TIME := 8.0                # bitta daraxtni kesish (sekund)
 const GATHER_TIME := 6.0              # bir marta rezavor terish
 const WOOD_PER_TREE := 5              # bitta daraxtdan o'tin
-const FOOD_PER_TRIP := 3              # bir safar terilgan ovqat
+const FOOD_PER_TRIP := 4              # bir safar terilgan ovqat
 const TREE_NAV_RADIUS := 0.7          # daraxt atrofida yurib bo'lmaydigan doira
 
 # Vaqt (0..1: 0 = yarim tun, 0.25 = tong, 0.5 = tush, 0.75 = shom)
@@ -182,8 +182,9 @@ const BUILD_DEFS := {
 	"stone": {"name": "Tosh uy", "wood": 15, "stone": 30, "time": 70.0},
 	"barn": {"name": "Ombor", "wood": 40, "stone": 0, "time": 55.0},
 	"hunter": {"name": "Ovchi kulbasi", "wood": 30, "stone": 0, "time": 45.0},
+	"market": {"name": "Bozor", "wood": 25, "stone": 5, "time": 45.0},
 }
-const BUILD_ORDER := ["hut", "stone", "barn", "hunter"]
+const BUILD_ORDER := ["hut", "stone", "barn", "hunter", "market"]
 const BUILD_CARRY := 10               # quruvchi bir safarda ko'taradigan material
 const BUILD_MAX_WORKERS := 3          # bitta qurilishda bir vaqtda ishlovchilar
 const BUILD_MAX_HEIGHT_DIFF := 0.8    # poydevor ostida ruxsat etilgan balandlik farqi
@@ -402,9 +403,9 @@ const FIELD_MIN_SIDE := 5.0           # dala tomonlari chegarasi (metr)
 const FIELD_MAX_SIDE := 16.0
 const FIELD_MAX_HEIGHT_DIFF := 0.7    # dala ostida ruxsat etilgan qiyalik
 const FIELD_GROW_DAYS := 9.0          # ekilgandan pishgunga qadar (o'yin kuni)
-const FIELD_CHUNK_M2 := 12.0          # dehqon bir safarda ishlaydigan maydon
-const FIELD_PLANT_TIME := 6.0         # bir bo'lakni ekish (sekund)
-const FIELD_HARVEST_TIME := 7.0       # bir bo'lakni o'rish (sekund)
+const FIELD_CHUNK_M2 := 24.0          # dehqon bir safarda ishlaydigan maydon
+const FIELD_PLANT_TIME := 9.0         # bir bo'lakni ekish (sekund)
+const FIELD_HARVEST_TIME := 9.0       # bir bo'lakni o'rish (sekund)
 const FIELD_YIELD_PER_M2 := 0.8       # 1 m² dan hosil (ovqat)
 const FIELD_SOIL_COLOR := Color("4a3a28")
 const FIELD_CROP_YOUNG := Color("7da04a")
@@ -433,6 +434,68 @@ const SICK_TINT := Color("8ea07a")      # kasal odam rangi
 const SMOKE_COLOR := Color(0.42, 0.42, 0.46, 0.7)
 
 # ============================================================
+# 6-BOSQICH A: AVLODLAR (qarish, nikoh, tug'ilish) VA O'RMON TIKLANISHI
+# ============================================================
+# --- Qarish ---
+const AGE_DAYS_PER_YEAR := 4          # odam necha o'yin kunida 1 yosh ulg'ayadi (kichik = avlodlar tez almashadi)
+const OLD_AGE_FROM := 58              # shu yoshdan qarilikdan o'lish xavfi boshlanadi
+const OLD_AGE_DEATH_BASE := 0.03      # OLD_AGE_FROM yoshida bir yosh ichida o'lish ehtimoli
+const OLD_AGE_DEATH_STEP := 0.02      # har keyingi yoshda ehtimol shuncha ortadi
+
+# --- Nikoh ---
+const MARRY_AGE := 18
+const MARRY_MAX_AGE := 50
+const MARRY_MAX_AGE_DIFF := 14
+const MARRY_CHANCE_PER_DAY := 0.35    # mos juftlik bor kuni to'y bo'lish ehtimoli
+
+# --- Tug'ilish ---
+const HOUSE_CAPACITY := {"hut": 5, "stone": 7}   # uyga sig'adigan odam (to'la uyda bola tug'ilmaydi)
+const BIRTH_MOTHER_MIN_AGE := 18
+const BIRTH_MOTHER_MAX_AGE := 42
+const BIRTH_CHANCE_PER_DAY := 0.10
+const BIRTH_COOLDOWN_DAYS := 10       # ikki farzand orasidagi eng kam kun
+const BIRTH_FOOD_DAYS := 4.0          # zaxira shuncha kunga yetmasa, bola tug'ilmaydi
+const BIRTH_MIN_SATIETY := 45.0
+const POPULATION_LIMIT := 80          # shundan keyin bola tug'ilmaydi (kuchsiz kompyuter uchun chegara)
+
+# --- Daraxtlarning qayta o'sishi ---
+const TREE_REGROW_DELAY_DAYS := 4     # kesilgandan keyin nihol chiqquncha
+const TREE_GROW_DAYS := 32            # nihol katta daraxt bo'lguncha (kesish mumkin bo'ladi)
+const SAPLING_MIN_SCALE := 0.15
+
+# ============================================================
+# 6-BOSQICH B: PUL VA QISHLOQ ICHIDAGI BOZOR
+# ============================================================
+# Pul faqat qishloq ichida aylanadi: xazina -> ishchilar (mahsulot haqi) -> bozor xaridi va soliq -> xazina.
+const START_FAMILY_MONEY := 60        # har bir oilaning boshlang'ich tangasi
+const START_TREASURY := 500           # qishloq xazinasi
+const BIRTH_COINS := 25               # har tug'ilgan bolaga xazinada yangi tanga zarb qilinadi (aholi o'ssa pul yetsin)
+
+# --- Narxlar (tanga, 1 dona uchun). Haqiqiy narx zaxiraga qarab o'zgaradi. ---
+const PRICE_BASE := {"food": 4, "wood": 6, "stone": 8}
+const PRICE_MIN_FACTOR := 0.5         # zaxira juda ko'p bo'lsa
+const PRICE_MAX_FACTOR := 2.5         # tanqislikda
+const PRICE_FOOD_TARGET_DAYS := 15.0  # shuncha kunlik ovqat bo'lsa narx = asosiy narx
+const PRICE_WOOD_TARGET_PER_HOUSE := 14.0
+const PRICE_STONE_TARGET := 40.0
+
+# --- Ish haqi va soliq ---
+const WORKER_SHARE := 0.8             # ishchi topshirgan mahsulot narxining shu ulushini oladi
+const DAY_WAGE := 12                  # quruvchi va ekayotgan dehqonning kunlik haqi
+const TAX_RATES := [0, 5, 10, 20]     # tanlash mumkin bo'lgan soliqlar (kuniga, % oila pulidan)
+const TAX_DEFAULT := 5
+const TAX_FREE_BELOW := 20            # shundan kam puli bor oiladan soliq olinmaydi
+
+# --- Xarid ---
+const SHOP_FROM_HOUR := 8.0
+const SHOP_WORKERS_FROM_HOUR := 13.0  # oilada bo'sh odam bo'lsa, u ertaroq boradi; ishchilar shu soatdan
+const SHOP_TO_HOUR := 17.0
+const SHOP_TIME := 4.0                # bozorda turish (sekund)
+const PANTRY_DAYS := 2                # oila uyida necha kunlik ovqat saqlaydi
+
+const MARKET_SIZE := Vector3(7.0, 2.3, 5.0)
+const MARKET_CLOTH_COLORS := [Color("8a3f34"), Color("a8894a"), Color("4f6a5c")]
+
 # ODAMNI O'ZI BOSHQARISH (PlayerControl)
 # ============================================================
 const CONTROL_TREE_REACH := 2.4       # daraxtni shu masofadan kesish mumkin (metr)

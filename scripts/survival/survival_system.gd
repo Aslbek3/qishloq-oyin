@@ -72,12 +72,11 @@ func _process(delta: float) -> void:
 func _feed_all() -> void:
 	var unfed := 0
 	var order: Array = colony.villagers.duplicate()
-	order.sort_custom(func(a: Villager, b: Villager) -> bool: return a.data.age < b.data.age)   # bolalar birinchi
+	colony.economy.sort_meal_order(order)   # bolalar birinchi, keyin puli bor oilalar
 	for v: Villager in order:
 		var d := v.data
 		var need := d.ration()
-		if colony.food >= need:
-			colony.food -= need
+		if colony.economy.serve_meal(d, need):
 			d.satiety = minf(100.0, d.satiety + GameConfig.SATIETY_PER_MEAL)
 		else:
 			unfed += 1
@@ -94,9 +93,10 @@ func _stoke_all() -> void:
 	if cost <= 0:
 		return
 	var cold := 0
-	for idx in colony.occupied_houses():
+	for idx in colony.economy.heating_order(cost):
 		if colony.wood >= cost:
 			colony.wood -= cost
+			colony.economy.charge_heating(idx, cost)
 			fuel[idx] = 1.0
 		else:
 			cold += 1
@@ -128,6 +128,7 @@ func _tick_villager(v: Villager, hours: float, days: float) -> void:
 	d.warmth = clampf(d.warmth + rate * hours, 0.0, 100.0)
 
 	# kasallik
+	var was_sick := d.sick
 	if d.warmth <= 0.0 and not d.sick:
 		d.sick = true
 		# bir odam haqida kuniga bir martadan ko'p xabar bermaymiz
@@ -136,7 +137,8 @@ func _tick_villager(v: Villager, hours: float, days: float) -> void:
 			colony.message.emit("%s sovuqdan kasal bo'ldi" % d.given_name)
 	elif d.sick and d.warmth >= GameConfig.SICK_RECOVER_ABOVE:
 		d.sick = false
-	v.update_clothes()
+	if d.sick != was_sick:
+		v.update_clothes()
 
 	# o'lim
 	if d.starving_days >= GameConfig.STARVE_DEATH_DAYS:
@@ -161,13 +163,14 @@ func forecast_warnings() -> Array[String]:
 	var sd := float(GameConfig.SEASON_DAYS)
 
 	# zaxira bir kundan kam
-	if colony.food < daily_food:
+	var total_food := colony.economy.total_food()
+	if total_food < daily_food:
 		out.append("Ovqat tugab bormoqda!")
 
 	if phase >= GameConfig.FORECAST_START_PHASE:
 		var days_left := (4.0 - phase) * sd            # qish oxirigacha
 		# hali o'rilmagan hosil ham hisobga olinadi
-		var expected := float(colony.food) + colony.expected_harvest()
+		var expected := float(total_food) + colony.expected_harvest()
 		if expected < daily_food * days_left:
 			out.append("Qishga ovqat yetmaydi (zaxira ~%d kunga, qish oxirigacha %d kun)" % [int(expected / maxf(1.0, daily_food)), int(ceil(days_left))])
 		var autumn_days := maxf(0.0, 3.0 - maxf(phase, 2.0)) * sd

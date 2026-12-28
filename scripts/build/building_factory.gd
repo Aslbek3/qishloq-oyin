@@ -14,6 +14,8 @@ static func create(kind: String, seed_value: int) -> Building:
 			b = StoneHouse.new()
 		"hunter":
 			b = HunterLodge.new()
+		"market":
+			b = Market.new()
 		_:
 			b = Barn.new()
 	b.building_seed = seed_value
