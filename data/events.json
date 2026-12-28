@@ -25,5 +25,16 @@
 			{"type": "stock_loss", "kind": "food", "share": "EVENT_WOLVES_FOOD_LOSS"},
 			{"type": "message", "text": "Bo'rilar omborga kirdi (-{loss} rezavor va go'sht)"}
 		]
+	},
+	{
+		"id": "harvest_festival",
+		"weight": "EVENT_FESTIVAL_WEIGHT",
+		"cond": {"yearly": true, "seasons": ["AUTUMN"], "min": {"harvest_done": 1, "food_days": "FESTIVAL_MIN_FOOD_DAYS"}},
+		"effects": [
+			{"type": "feast", "portion": "FESTIVAL_PORTION", "satiety": "FESTIVAL_SATIETY"},
+			{"type": "gather", "in_days": 0, "from_hour": "FESTIVAL_FROM_HOUR"},
+			{"type": "respect", "amount": "FESTIVAL_RESPECT"},
+			{"type": "message", "text": "Hosil bayrami! Hosil yig'ildi, tushdan keyin hamma maydonga chiqadi (dasturxonga {loss} ovqat)"}
+		]
 	}
 ]

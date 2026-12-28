@@ -30,6 +30,7 @@ var demography: DemographySystem
 var economy: EconomySystem
 var events: EventSystem
 var livestock: LivestockSystem
+var elder: ElderSystem
 var road_segments: Array = []             # [Vector2 a, Vector2 b] — qurilish tekshiruvi uchun
 var building_list: Array[Building] = []   # barcha tayyor binolar (home_id shu ro'yxatga indeks)
 var storages: Array[Building] = []        # omborlar
@@ -120,6 +121,10 @@ func setup(p_clock: GameClock, p_nature: VillageNature, p_terrain: VillageTerrai
 	livestock.name = "Livestock"
 	add_child(livestock)
 	livestock.setup(self)
+	elder = ElderSystem.new()
+	elder.name = "Elder"
+	add_child(elder)
+	elder.setup(self)
 	nature.regrow_blocked = is_spot_built
 
 	_villagers_root = Node3D.new()
