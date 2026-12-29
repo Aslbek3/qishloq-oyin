@@ -18,6 +18,8 @@ Tashqi asset ishlatilmagan: hamma narsa kod orqali primitiv shakllardan (Box, Pr
 Terminaldan: `godot --path .`
 Xatolarni tekshirish (oynasiz): `godot --headless --path . --quit-after 120`
 
+**Interfeys ko'rinishi.** Yog'och taxta, pergament va belgilar rasm faylisiz, kodda chiziladi: `scripts/ui/ui_theme.gd` (to'qima, tugma, yozuv) va `scripts/ui/ui_icons.gd` (belgilar). Ranglar va o'lchamlar `data/config.gd` dagi `UI_*` da. Yangi oyna uchun `UiTheme.wood_panel()` yoki `UiTheme.paper_panel()` ni chaqiring. Shrift kompyuterdagidan olinadi (Windows'da Palatino Linotype).
+
 **FPS va grafika.** O'ng pastki chetda FPS doim ko'rinib turadi. Grafika sifati `data/config.gd` dagi `GFX_*` da va o'rnatilgan videokartaga (Intel Iris Xe) moslangan: katta oynada 3D qism ko'pi bilan `GFX_MAX_3D_PIXELS` pikselda chiziladi, yozuvlar to'liq aniqlikda qoladi. Kuchli kompyuterda shu qiymatlarni oshirish mumkin.
 
 ## Kamera boshqaruvi
@@ -86,7 +88,7 @@ Odam muammo bilan kelganda o'ngda eslatma chiqadi va uning boshida sariq undov b
 | Joylashtirish | chap tugma (rejim yoqiq qoladi — ketma-ket bir nechta qo'yish mumkin) |
 | Bekor qilish / rejimdan chiqish | o'ng tugma yoki `Esc` |
 
-Arvoh bino: **yashil** = qurish mumkin, **qizil** = mumkin emas (sababi panelda yoziladi: daraxt, tosh, boshqa bino, yo'l, maydon, qiya yer, xarita chegarasi). Eshik boshida markazga qaraydi.
+Arvoh bino: **yashil** = qurish mumkin, **qizil** = mumkin emas (sababi panel ustidagi xatda yoziladi: daraxt, tosh, boshqa bino, yo'l, maydon, qiya yer, xarita chegarasi). Eshik boshida markazga qaraydi.
 
 Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstantalarida.
 
@@ -172,6 +174,8 @@ Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstant
     ├── player/
     │   └── player_control.gd ← odamni o'yinchi boshqarishi: WASD, F ish, izoh paneli
     ├── ui/
+    │   ├── ui_theme.gd      ← umumiy ko'rinish: yog'och, pergament, tugmalar
+    │   ├── ui_icons.gd      ← kodda chizilgan belgilar
     │   ├── hud.gd           ← yuqori panel va odam oynasi
     │   ├── elder_panel.gd   ← murojaat eslatmasi va qaror oynasi
     │   └── save_menu.gd     ← menyu (M): saqlash, yuklash, avto-saqlash

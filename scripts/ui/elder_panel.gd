@@ -84,7 +84,7 @@ func _refresh_choices() -> void:
 	for i in range(row["choices"].size()):
 		var choice: Dictionary = row["choices"][i]
 		var can := elder.can_choose(choice)
-		var btn := _button("%s\n%s%s" % [elder.text_of(choice["label"]), elder.hint_of(choice), "" if can else " (yetmaydi)"], _on_choice.bind(i))
+		var btn := UiTheme.button("%s\n%s%s" % [elder.text_of(choice["label"]), elder.hint_of(choice), "" if can else " (yetmaydi)"], _on_choice.bind(i))
 		btn.disabled = not can
 		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_choices.add_child(btn)
@@ -136,84 +136,64 @@ func _clear_mark() -> void:
 # Ko'rinish
 # ------------------------------------------------------------
 func _build_notice() -> void:
-	_notice = _panel(Color(0.2, 0.17, 0.07, 0.92), Color(0.9, 0.75, 0.3))
+	_notice = UiTheme.paper_panel(self)
 	_notice.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_notice.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_notice.offset_left = -12
-	_notice.offset_right = -12
-	_notice.offset_top = 108
+	_notice.offset_left = -GameConfig.UI_GAP
+	_notice.offset_right = -GameConfig.UI_GAP
+	_notice.offset_top = GameConfig.UI_BAR_HEIGHT + GameConfig.UI_GAP
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
 	_notice.add_child(col)
-	_notice_label = _label("", 16)
-	col.add_child(_notice_label)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 9)
+	col.add_child(head)
+	head.add_child(UiTheme.icon("quill", 24))
+	_notice_label = UiTheme.label("")
+	head.add_child(_notice_label)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	row.alignment = BoxContainer.ALIGNMENT_END
 	col.add_child(row)
-	_show_btn = _button("Ko'rsatish", _on_show)
+	_show_btn = UiTheme.button("Ko'rsatish", _on_show)
 	row.add_child(_show_btn)
-	row.add_child(_button("Tinglash", open))
+	row.add_child(UiTheme.button("Tinglash", open))
 
 
 func _build_window() -> void:
-	_window = _panel(Color(0.09, 0.1, 0.12, 0.96), Color(0.6, 0.5, 0.3))
-	_window.visible = false
-	_window.custom_minimum_size = Vector2(GameConfig.ELDER_WINDOW_WIDTH, 0)
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
-	_window.reparent(center, false)
+	var frame := UiTheme.framed_paper(center)
+	_window = frame[0]
+	_window.visible = false
+	_window.custom_minimum_size = Vector2(GameConfig.ELDER_WINDOW_WIDTH, 0)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
-	_window.add_child(col)
+	frame[1].add_child(col)
 	var head := HBoxContainer.new()
 	col.add_child(head)
-	_title = _label("", 20)
+	_title = UiTheme.title("")
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(_title)
-	head.add_child(_button("Keyinroq", _on_later))
-	_text = _label("", 17)
+	head.add_child(UiTheme.button("Keyinroq", _on_later))
+	col.add_child(UiTheme.divider())
+	_text = UiTheme.label("", 18)
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_text.custom_minimum_size = Vector2(GameConfig.ELDER_WINDOW_WIDTH - 40.0, 0)
+	_text.custom_minimum_size = Vector2(GameConfig.ELDER_WINDOW_WIDTH - 90.0, 0)
 	col.add_child(_text)
 	_choices = VBoxContainer.new()
 	_choices.add_theme_constant_override("separation", 6)
 	col.add_child(_choices)
-	_respect = _label("", 14)
-	col.add_child(_respect)
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 6)
+	col.add_child(foot)
+	foot.add_child(UiTheme.icon("respect"))
+	_respect = UiTheme.dim_label("")
+	foot.add_child(_respect)
 
 
 func _on_later() -> void:
 	close()
 	_refresh()
-
-
-func _panel(bg: Color, border: Color) -> PanelContainer:
-	var p := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.border_color = border
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(4)
-	sb.set_content_margin_all(12)
-	p.add_theme_stylebox_override("panel", sb)
-	add_child(p)
-	return p
-
-
-func _label(text: String, size: int) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", Color(0.9, 0.87, 0.8))
-	return l
-
-
-func _button(text: String, action: Callable) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.focus_mode = Control.FOCUS_NONE
-	b.pressed.connect(action)
-	return b

@@ -10,11 +10,10 @@ var builder: BuildController
 var player: PlayerControl
 
 var _pop: Label
-var _wood: Label
 var _food: Label
-var _water: Label
-var _tools: Label
-var _stone: Label
+var _stock: Dictionary = {}             # zaxira nomi -> son yozuvi (Label)
+var _season_icon: TextureRect
+var _day_icon: TextureRect
 var _season: Label
 var _money: Label
 var _respect: Label
@@ -25,12 +24,13 @@ var _warn_panel: PanelContainer
 var _warn_label: Label
 var _forecast_panel: PanelContainer
 var _forecast_label: Label
-var _msg_panel: PanelContainer
-var _msg_label: Label
-var _messages: Array = []               # [{"text": String, "t": float}]
+var _msg_box: VBoxContainer
+var _messages: Array = []               # [{"t": qolgan vaqt, "age": float, "panel": PanelContainer}]
 
 var _build_buttons: Dictionary = {}     # kind -> Button
+var _build_costs: Dictionary = {}       # kind -> {"wood": Label, "stone": Label}
 var _build_status: Label
+var _build_status_panel: PanelContainer
 
 var _info: PanelContainer
 var _title: Label
@@ -88,157 +88,136 @@ func setup(c: Colony, b: BuildController) -> void:
 # ------------------------------------------------------------
 # Qurilish
 # ------------------------------------------------------------
-func _style(bg: Color = Color(0.09, 0.1, 0.12, 0.85), border: Color = Color(0.4, 0.35, 0.27, 1.0)) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.border_color = border
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(4)
-	sb.content_margin_left = 12
-	sb.content_margin_right = 12
-	sb.content_margin_top = 6
-	sb.content_margin_bottom = 6
-	return sb
-
-
-func _label(text: String, size: int = 16) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", Color(0.9, 0.87, 0.8))
-	return l
-
-
+## Tepa taxta: 1-qatorda qishloq holati va tugmalar, 2-qatorda ashyolar, 3-qatorda ovqat turlari.
 func _build_top_bar() -> void:
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", _style())
-	panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	add_child(panel)
+	var panel := UiTheme.wood_panel(self)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	panel.custom_minimum_size = Vector2(0, GameConfig.UI_BAR_HEIGHT)
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 2)
+	col.add_theme_constant_override("separation", 5)
 	panel.add_child(col)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 22)
-	col.add_child(row)
-	var res_row := HBoxContainer.new()
-	res_row.add_theme_constant_override("separation", 22)
-	col.add_child(res_row)
+	var rows: Array[HBoxContainer] = []
+	for i in range(3):
+		var r := HBoxContainer.new()
+		r.add_theme_constant_override("separation", 18)
+		col.add_child(r)
+		rows.append(r)
+	var row := rows[0]
 
-	_pop = _label("")
-	_wood = _label("")
-	_stone = _label("")
-	_food = _label("")
-	_tools = _label("")
-	_water = _label("")
-	_money = _label("")
-	_respect = _label("")
-	_respect.mouse_filter = Control.MOUSE_FILTER_STOP
-	_respect.tooltip_text = "Oqsoqolga hurmat: yuqori bo'lsa odamlar tezroq ishlaydi"
-	_season = _label("")
-	_day = _label("")
-	row.add_child(_pop)
-	res_row.add_child(_wood)
-	res_row.add_child(_stone)
-	res_row.add_child(_tools)
-	res_row.add_child(_water)
-	col.add_child(_food)                      # uzun ro'yxat: o'z qatorida, 1280 pikselga ham sig'adi
-	row.add_child(_money)
-	row.add_child(_respect)
-	row.add_child(_season)
-	row.add_child(_day)
+	_pop = _chip(row, "people", "Aholi")
+	_money = _chip(row, "coin", "")
+	_respect = _chip(row, "respect", "Hurmat", "Oqsoqolga hurmat: yuqori bo'lsa odamlar tezroq ishlaydi")
+	_season = _chip(row, "spring", "")
+	_season_icon = _season.get_parent().get_child(0)
+	_day = _chip(row, "day", "")
+	_day_icon = _day.get_parent().get_child(0)
+	for item in [["wood", "O'tin"], ["stone", "Tosh"], ["tools", "Asbob"], ["wool", "Jun"], ["hay", "Pichan"], ["herbs", "Dorivor o't"], ["salt", "Tuz"], ["water", "Quduqda suv"]]:
+		_stock[item[0]] = _chip(rows[1], item[0], item[1])
+	_food = _chip(rows[2], "food", "Ovqat", "Omborda yeyishga tayyor hamma ovqat")
+	_food.add_theme_color_override("font_color", GameConfig.UI_GOLD)
+	rows[2].add_child(VSeparator.new())
+	for item in [["food", "Rezavor va go'sht", "berries"], ["wheat", "Bug'doy"], ["flour", "Un"], ["bread", "Non"], ["milk", "Sut"], ["eggs", "Tuxum"], ["dried", "Tuzlangan"]]:
+		_stock[item[0]] = _chip(rows[2], item[-1] if item.size() > 2 else item[0], item[1])
 
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(spacer)
-
-	var prof_btn := Button.new()
-	prof_btn.text = "Kasblar (K)"
-	prof_btn.focus_mode = Control.FOCUS_NONE
-	prof_btn.pressed.connect(_toggle_prof_window)
-	row.add_child(prof_btn)
-
-	var menu_btn := Button.new()
-	menu_btn.text = "Menyu (M)"
-	menu_btn.focus_mode = Control.FOCUS_NONE
-	menu_btn.pressed.connect(func() -> void: menu_requested.emit())
-	row.add_child(menu_btn)
-
-	var labels := ["II", "1x", "2x", "3x"]
-	for i in range(labels.size()):
-		var btn := Button.new()
-		btn.text = labels[i]
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 6)
+	row.add_child(buttons)
+	buttons.add_child(UiTheme.button("Kasblar (K)", _toggle_prof_window, "tools"))
+	buttons.add_child(UiTheme.button("Menyu (M)", func() -> void: menu_requested.emit(), "menu"))
+	var speeds := [["pause", "Pauza (Space)"], ["speed1", "Oddiy tezlik"], ["speed2", "2 baravar tez"], ["speed3", "3 baravar tez"]]
+	for i in range(speeds.size()):
+		var btn := UiTheme.button("", _on_speed_pressed.bind(i), speeds[i][0])
 		btn.toggle_mode = true
-		btn.focus_mode = Control.FOCUS_NONE
-		btn.custom_minimum_size = Vector2(40, 0)
-		btn.pressed.connect(_on_speed_pressed.bind(i))
-		row.add_child(btn)
+		btn.tooltip_text = speeds[i][1]
+		buttons.add_child(btn)
 		_speed_buttons.append(btn)
 
 
-## Yuqori o'rtada: qizil (qurilish), sariq (qishga bashorat) ogohlantirishlar va xabarlar.
+## Belgi + nom + son. Son yozuvini qaytaradi.
+func _chip(row: HBoxContainer, icon: String, title: String, tip: String = "") -> Label:
+	var box := HBoxContainer.new()
+	box.add_theme_constant_override("separation", 5)
+	box.tooltip_text = tip
+	row.add_child(box)
+	box.add_child(UiTheme.icon(icon))
+	if title != "":
+		box.add_child(UiTheme.dim_label(title))
+	var value := UiTheme.label("")
+	value.theme_type_variation = "Bold"
+	box.add_child(value)
+	return value
+
+
+func _set_stock(kind: String, amount: int) -> void:
+	var l: Label = _stock[kind]
+	l.text = str(amount)
+	(l.get_parent() as Control).modulate.a = 1.0 if amount > 0 else GameConfig.UI_ZERO_ALPHA
+
+
+## Yuqori o'rtada: qurilish va qish ogohlantirishlari, ostida muhrli xabarlar (har biri alohida xat).
 func _build_notice_area() -> void:
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	box.offset_top = 98
+	box.offset_top = GameConfig.UI_BAR_HEIGHT + GameConfig.UI_GAP
+	box.add_theme_constant_override("separation", 5)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(box)
+	_warn_panel = _note(box, "warning", GameConfig.UI_PAPER_WARN)
+	_warn_label = _note_label(_warn_panel)
+	_forecast_panel = _note(box, "frost", GameConfig.UI_PAPER_FORECAST)
+	_forecast_label = _note_label(_forecast_panel)
+	_msg_box = box
 
-	_warn_panel = PanelContainer.new()
-	_warn_panel.add_theme_stylebox_override("panel", _style(Color(0.35, 0.09, 0.08, 0.9), Color(0.75, 0.25, 0.2)))
-	_warn_label = _label("", 15)
-	_warn_label.add_theme_color_override("font_color", Color(1.0, 0.82, 0.78))
-	_warn_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_warn_panel.add_child(_warn_label)
-	_warn_panel.visible = false
-	box.add_child(_warn_panel)
 
-	_forecast_panel = PanelContainer.new()
-	_forecast_panel.add_theme_stylebox_override("panel", _style(Color(0.33, 0.27, 0.04, 0.92), Color(0.9, 0.75, 0.2)))
-	_forecast_label = _label("", 15)
-	_forecast_label.add_theme_color_override("font_color", Color(1.0, 0.95, 0.6))
-	_forecast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_forecast_panel.add_child(_forecast_label)
-	_forecast_panel.visible = false
-	box.add_child(_forecast_panel)
+## Pergament parchasi: chapda belgi, o'ngda yozuv. Boshida ko'rinmaydi.
+func _note(parent: Node, icon: String, tint: Color) -> PanelContainer:
+	var p := UiTheme.paper_panel(parent, tint)
+	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.visible = false
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 9)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(row)
+	row.add_child(UiTheme.icon(icon, 24))
+	row.add_child(UiTheme.label(""))
+	return p
 
-	_msg_panel = PanelContainer.new()
-	_msg_panel.add_theme_stylebox_override("panel", _style(Color(0.2, 0.17, 0.07, 0.9), Color(0.75, 0.62, 0.25)))
-	_msg_label = _label("", 15)
-	_msg_label.add_theme_color_override("font_color", Color(1.0, 0.94, 0.7))
-	_msg_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_msg_panel.add_child(_msg_label)
-	_msg_panel.visible = false
-	box.add_child(_msg_panel)
+
+func _note_label(note: PanelContainer) -> Label:
+	return note.get_child(0).get_child(1)
 
 
 func _build_build_panel() -> void:
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", _style())
-	panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	panel.offset_bottom = -12
-	add_child(panel)
+	var stack := VBoxContainer.new()
+	stack.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	stack.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	stack.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	stack.offset_bottom = -GameConfig.UI_GAP
+	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(stack)
+	_build_status_panel = _note(stack, "tools", GameConfig.UI_PAPER)
+	_build_status = _note_label(_build_status_panel)
+	var panel := UiTheme.wood_panel(stack)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 4)
 	panel.add_child(col)
 
-	_build_status = _label("", 14)
-	_build_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(_build_status)
-
 	for kinds in GameConfig.BUILD_ROWS:
 		var row := HBoxContainer.new()
-		row.alignment = BoxContainer.ALIGNMENT_CENTER
-		row.add_theme_constant_override("separation", 8)
+		row.add_theme_constant_override("separation", 5)
 		col.add_child(row)
 		for kind: String in kinds:
 			var btn: Button
 			if kind == BuildController.FIELD_KIND:
-				btn = _make_build_button("Dala\n%d o'tin" % GameConfig.FIELD_COST_WOOD, "Chap tugmani bosib tortib to'rtburchak chizing. Dehqon bahorda ekadi, kuzda bug'doy o'radi.")
+				btn = _make_build_button(kind, "Dala", {"wood": GameConfig.FIELD_COST_WOOD}, "Chap tugmani bosib tortib to'rtburchak chizing. Dehqon bahorda ekadi, kuzda bug'doy o'radi.")
 			elif kind == BuildController.ROAD_KIND:
-				btn = _make_build_button("Yo'l\n1 tosh / %d m" % roundi(1.0 / GameConfig.ROAD_STONE_PER_M), "Chap tugmani bosib torting. Yo'lda odamlar %d%% tez yuradi, arava ham sekinlashmaydi." % roundi((GameConfig.ROAD_SPEED - 1.0) * 100.0))
+				btn = _make_build_button(kind, "Yo'l", {"stone": 1}, "Chap tugmani bosib torting. Yo'lda odamlar %d%% tez yuradi, arava ham sekinlashmaydi." % roundi((GameConfig.ROAD_SPEED - 1.0) * 100.0),
+					"/ %d m" % roundi(1.0 / GameConfig.ROAD_STONE_PER_M))
 			else:
 				var def: Dictionary = GameConfig.BUILD_DEFS[kind]
 				var tip := "Qurilish vaqti: %d sekund (bitta quruvchi)" % int(def["time"])
@@ -256,19 +235,50 @@ func _build_build_panel() -> void:
 					tip = "Salqin joy: %d ovqat bu yerda ancha sekin buziladi. Ovqat o'zi joylashadi, ishchi kerak emas.\n%s" % [GameConfig.CELLAR_CAPACITY, tip]
 				elif kind == "school":
 					tip = "Muallim %d yoshdan katta bolalarni o'qitadi: savodli odam kasbni tezroq o'rganadi.\n%s" % [GameConfig.SCHOOL_AGE, tip]
-				btn = _make_build_button("%s\n%s" % [def["name"], _cost_text(def)], tip)
+				btn = _make_build_button(kind, def["name"], {"wood": int(def["wood"]), "stone": int(def["stone"])}, tip)
 			btn.pressed.connect(_on_build_pressed.bind(kind))
 			row.add_child(btn)
 			_build_buttons[kind] = btn
 
 
-func _make_build_button(text: String, tip: String) -> Button:
-	var btn := Button.new()
+## Chapda bino belgisi, o'ngda nomi, ostida narxi (o'tin va tosh belgilari bilan).
+func _make_build_button(kind: String, title: String, cost: Dictionary, tip: String, suffix: String = "") -> Button:
+	var btn := UiTheme.button("", Callable())
 	btn.toggle_mode = true
-	btn.focus_mode = Control.FOCUS_NONE
-	btn.add_theme_font_size_override("font_size", 14)
-	btn.text = text
-	btn.tooltip_text = tip
+	btn.tooltip_text = "%s\n%s" % [title, tip]
+	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var box := HBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	btn.add_child(box)
+	box.add_child(UiTheme.icon(UiIcons.building(kind), GameConfig.UI_BUILD_ICON))
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", -2)
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(col)
+	col.add_child(UiTheme.label(title, GameConfig.UI_FONT_SMALL))
+	var costs := HBoxContainer.new()
+	costs.add_theme_constant_override("separation", 3)
+	costs.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(costs)
+	_build_costs[kind] = {}
+	for res: String in cost:
+		if int(cost[res]) <= 0:
+			continue
+		costs.add_child(UiTheme.icon(res, 15))
+		var l := UiTheme.dim_label("%d " % int(cost[res]))
+		costs.add_child(l)
+		_build_costs[kind][res] = {"need": int(cost[res]), "label": l}
+	if suffix != "":
+		costs.add_child(UiTheme.dim_label(suffix))
+	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE)
+	box.offset_left = 7
+	box.offset_right = -5
+	# Button ichidagi qutiga qarab o'zi kengaymaydi
+	var fit := func() -> void: btn.custom_minimum_size = box.get_combined_minimum_size() + Vector2(12, 8)
+	box.minimum_size_changed.connect(fit)
+	btn.ready.connect(fit)
 	return btn
 
 
@@ -297,15 +307,6 @@ func _animal_text(kind: String) -> String:
 	return "%s: %s va go'sht. Qishda pichan yeydi, Chorvador kerak." % [str(a["animal"]).capitalize(), GameConfig.RESOURCE_NAMES[a["product"]]]
 
 
-func _cost_text(def: Dictionary) -> String:
-	var parts: Array[String] = []
-	if int(def["wood"]) > 0:
-		parts.append("%d o'tin" % int(def["wood"]))
-	if int(def["stone"]) > 0:
-		parts.append("%d tosh" % int(def["stone"]))
-	return " + ".join(parts)
-
-
 func _on_build_pressed(kind: String) -> void:
 	if builder.active_kind == kind:
 		builder.cancel()
@@ -320,18 +321,17 @@ func _on_build_mode_changed(kind: String) -> void:
 		(_build_buttons[k] as Button).set_pressed_no_signal(k == kind)
 
 
+## Chapda, tepa taxta ostidagi pergament oyna (odam yoki bino): qurilish paneliga tegmaydi.
+func _side_window() -> PanelContainer:
+	var p := UiTheme.paper_panel(self)
+	p.custom_minimum_size = Vector2(300, 0)
+	p.position = Vector2(GameConfig.UI_GAP, GameConfig.UI_BAR_HEIGHT + GameConfig.UI_GAP)
+	p.visible = false
+	return p
+
+
 func _build_info_window() -> void:
-	_info = PanelContainer.new()
-	_info.add_theme_stylebox_override("panel", _style())
-	_info.custom_minimum_size = Vector2(300, 0)
-	_info.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_info.offset_left = 12
-	_info.offset_right = 12
-	_info.offset_top = -12
-	_info.offset_bottom = -12
-	_info.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_info.visible = false
-	add_child(_info)
+	_info = _side_window()
 
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 4)
@@ -339,23 +339,20 @@ func _build_info_window() -> void:
 
 	var head := HBoxContainer.new()
 	box.add_child(head)
-	_title = _label("", 20)
+	_title = UiTheme.title("")
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(_title)
-	var close := Button.new()
-	close.text = "X"
-	close.focus_mode = Control.FOCUS_NONE
-	close.pressed.connect(func() -> void: colony.select(null))
-	head.add_child(close)
+	head.add_child(UiTheme.close_button(func() -> void: colony.select(null)))
+	box.add_child(UiTheme.divider())
 
-	_details = _label("", 15)
+	_details = UiTheme.label("", 15)
 	box.add_child(_details)
-	_vitals = _label("", 15)
+	_vitals = UiTheme.label("", 15)
 	box.add_child(_vitals)
 
 	_job_row = HBoxContainer.new()
 	box.add_child(_job_row)
-	_job_row.add_child(_label("Kasb: ", 15))
+	_job_row.add_child(UiTheme.label("Kasb: ", 15))
 	_job_option = OptionButton.new()
 	_job_option.focus_mode = Control.FOCUS_NONE
 	for prof in [VillagerData.Profession.IDLE] + Colony.MANAGED_PROFESSIONS:
@@ -364,7 +361,7 @@ func _build_info_window() -> void:
 	_job_row.add_child(_job_option)
 	_wish_row = HBoxContainer.new()
 	box.add_child(_wish_row)
-	_wish_row.add_child(_label("O'rganadi: ", 15))
+	_wish_row.add_child(UiTheme.label("O'rganadi: ", 15))
 	_wish_option = OptionButton.new()
 	_wish_option.focus_mode = Control.FOCUS_NONE
 	_wish_option.add_item("o'zi tanlaydi", VillagerData.Profession.CHILD)
@@ -373,15 +370,13 @@ func _build_info_window() -> void:
 	_wish_option.item_selected.connect(_on_wish_selected)
 	_wish_row.add_child(_wish_option)
 
-	_state = _label("", 15)
+	_state = UiTheme.label("", 15)
 	box.add_child(_state)
-	_family = _label("", 14)
+	_family = UiTheme.label("", 14)
 	_family.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_family.custom_minimum_size = Vector2(276, 0)
 	box.add_child(_family)
-	_control_btn = Button.new()
-	_control_btn.focus_mode = Control.FOCUS_NONE
-	_control_btn.pressed.connect(player.toggle)
+	_control_btn = UiTheme.button("", player.toggle, "people")
 	player.control_changed.connect(_refresh_control_button)
 	_refresh_control_button(false)
 	box.add_child(_control_btn)
@@ -393,33 +388,20 @@ func _refresh_control_button(active: bool) -> void:
 
 ## Bino (yoki qurilish maydoni) oynasi: ma'lumot va "Buzish" tugmasi.
 func _build_building_window() -> void:
-	_bld_panel = PanelContainer.new()
-	_bld_panel.add_theme_stylebox_override("panel", _style())
-	_bld_panel.custom_minimum_size = Vector2(300, 0)
-	_bld_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_bld_panel.offset_left = 12
-	_bld_panel.offset_right = 12
-	_bld_panel.offset_top = -12
-	_bld_panel.offset_bottom = -12
-	_bld_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_bld_panel.visible = false
-	add_child(_bld_panel)
+	_bld_panel = _side_window()
 
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
 	_bld_panel.add_child(box)
 	var head := HBoxContainer.new()
 	box.add_child(head)
-	_bld_title = _label("", 20)
+	_bld_title = UiTheme.title("")
 	_bld_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(_bld_title)
-	var close := Button.new()
-	close.text = "X"
-	close.focus_mode = Control.FOCUS_NONE
-	close.pressed.connect(func() -> void: colony.select_building(null))
-	head.add_child(close)
+	head.add_child(UiTheme.close_button(func() -> void: colony.select_building(null)))
+	box.add_child(UiTheme.divider())
 
-	_bld_info = _label("", 15)
+	_bld_info = UiTheme.label("", 15)
 	_bld_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_bld_info.custom_minimum_size = Vector2(276, 0)
 	box.add_child(_bld_info)
@@ -428,78 +410,68 @@ func _build_building_window() -> void:
 	_tax_row = HBoxContainer.new()
 	_tax_row.add_theme_constant_override("separation", 6)
 	box.add_child(_tax_row)
-	_tax_row.add_child(_label("Kunlik soliq:", 15))
+	_tax_row.add_child(UiTheme.label("Kunlik soliq:", 15))
 	for rate in GameConfig.TAX_RATES:
-		var tb := Button.new()
-		tb.text = "%d%%" % rate
+		var tb := UiTheme.button("%d%%" % rate, _on_tax_pressed.bind(rate))
 		tb.toggle_mode = true
-		tb.focus_mode = Control.FOCUS_NONE
-		tb.pressed.connect(_on_tax_pressed.bind(rate))
 		_tax_row.add_child(tb)
 		_tax_buttons.append(tb)
 
-	_bld_button = Button.new()
-	_bld_button.focus_mode = Control.FOCUS_NONE
-	_bld_button.add_theme_color_override("font_color", Color(1.0, 0.7, 0.65))
-	_bld_button.pressed.connect(_on_demolish_pressed)
+	_bld_button = UiTheme.button("", _on_demolish_pressed)
+	_bld_button.theme_type_variation = "Danger"
 	box.add_child(_bld_button)
 
 
 ## Kasblar oynasi (K): har kasb yonida soni va +/- tugmalari.
 func _build_prof_window() -> void:
-	_prof_panel = PanelContainer.new()
-	_prof_panel.add_theme_stylebox_override("panel", _style())
-	_prof_panel.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	_prof_panel = UiTheme.paper_panel(self)
+	_prof_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_prof_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_prof_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	_prof_panel.offset_right = -12
-	_prof_panel.offset_left = -12
+	_prof_panel.offset_right = -GameConfig.UI_GAP
+	_prof_panel.offset_left = -GameConfig.UI_GAP
 	_prof_panel.visible = false
-	add_child(_prof_panel)
 
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 4)
+	col.add_theme_constant_override("separation", 0)
 	_prof_panel.add_child(col)
 	var head := HBoxContainer.new()
 	col.add_child(head)
-	var t := _label("Kasblar", 20)
+	var t := UiTheme.title("Kasblar")
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(t)
-	var close := Button.new()
-	close.text = "X"
-	close.focus_mode = Control.FOCUS_NONE
-	close.pressed.connect(_toggle_prof_window)
-	head.add_child(close)
+	head.add_child(UiTheme.close_button(_toggle_prof_window))
+	col.add_child(UiTheme.divider())
 
 	for prof in Colony.MANAGED_PROFESSIONS:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
 		col.add_child(row)
-		var name_l := _label(VillagerData.profession_text(prof), 16)
+		row.add_child(UiTheme.icon(UiIcons.profession(prof)))
+		var name_l := UiTheme.label(VillagerData.profession_text(prof), 16)
 		name_l.custom_minimum_size = Vector2(110, 0)
 		row.add_child(name_l)
-		var minus := Button.new()
-		minus.text = "-"
-		minus.focus_mode = Control.FOCUS_NONE
-		minus.custom_minimum_size = Vector2(32, 0)
-		minus.pressed.connect(_on_prof_adjust.bind(prof, -1))
+		var minus := _small_button("minus", _on_prof_adjust.bind(prof, -1))
 		row.add_child(minus)
-		var cnt := _label("0", 16)
+		var cnt := UiTheme.label("0", 16)
 		cnt.custom_minimum_size = Vector2(28, 0)
 		cnt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		row.add_child(cnt)
-		var plus := Button.new()
-		plus.text = "+"
-		plus.focus_mode = Control.FOCUS_NONE
-		plus.custom_minimum_size = Vector2(32, 0)
-		plus.pressed.connect(_on_prof_adjust.bind(prof, 1))
+		var plus := _small_button("plus", _on_prof_adjust.bind(prof, 1))
 		row.add_child(plus)
 		_prof_counts[prof] = cnt
 		_prof_plus[prof] = plus
 		_prof_minus[prof] = minus
-	col.add_child(HSeparator.new())
-	_prof_idle = _label("", 15)
+	col.add_child(UiTheme.divider())
+	_prof_idle = UiTheme.label("", 15)
 	col.add_child(_prof_idle)
+
+
+func _small_button(icon: String, action: Callable) -> Button:
+	var b := UiTheme.button("", action)
+	b.icon = UiIcons.get_icon(icon, 12)
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.custom_minimum_size = Vector2(30, 22)
+	return b
 
 
 func _toggle_prof_window() -> void:
@@ -533,29 +505,28 @@ func _refresh_prof() -> void:
 # Yangilash
 # ------------------------------------------------------------
 func _refresh_top() -> void:
-	_pop.text = "Aholi: %d" % colony.alive_count()
-	_wood.text = "O'tin: %d" % colony.wood
-	_stone.text = "Tosh: %d" % colony.stone
-	_tools.text = "Asbob: %d    Jun: %d    Pichan: %d    Dorivor o't: %d    Tuz: %d" % [colony.tools, colony.wool, colony.hay, colony.herbs, colony.salt]
-	_food.text = "Ovqat: %d  (rezavor va go'sht %d, bug'doy %d, un %d, non %d, sut %d, tuxum %d, tuzlangan %d)" % [
-		colony.edible_stock(), colony.food, colony.wheat, colony.flour, colony.bread, colony.milk, colony.eggs, colony.dried]
+	_pop.text = str(colony.alive_count())
+	var stock := {"wood": colony.wood, "stone": colony.stone, "tools": colony.tools, "wool": colony.wool, "hay": colony.hay,
+		"herbs": colony.herbs, "salt": colony.salt, "food": colony.food, "wheat": colony.wheat, "flour": colony.flour,
+		"bread": colony.bread, "milk": colony.milk, "eggs": colony.eggs, "dried": colony.dried}
+	for kind in stock:
+		_set_stock(kind, stock[kind])
+	_food.text = str(colony.edible_stock())
 	_money.text = ("Xazina: %d" % colony.economy.treasury) if colony.economy.is_open() else "Bozor yo'q"
-	_respect.text = "Hurmat: %d" % roundi(colony.elder.respect)
+	_respect.text = str(roundi(colony.elder.respect))
 	_update_clock_labels()
 	var active := 0 if colony.clock.paused else colony.clock.speed
 	for i in range(_speed_buttons.size()):
 		_speed_buttons[i].set_pressed_no_signal(i == active)
-	# yetmaydigan narxlar qizil
-	for kind in _build_buttons:
+	# faqat yetmaydigan ashyo narxi qizil, bunday bino belgisi xiraroq
+	for kind in _build_costs:
 		var enough := true
-		if kind == BuildController.FIELD_KIND:
-			enough = colony.wood >= GameConfig.FIELD_COST_WOOD
-		elif kind == BuildController.ROAD_KIND:
-			enough = colony.stone > 0
-		else:
-			var def: Dictionary = GameConfig.BUILD_DEFS[kind]
-			enough = colony.wood >= int(def["wood"]) and colony.stone >= int(def["stone"])
-		(_build_buttons[kind] as Button).add_theme_color_override("font_color", Color(0.9, 0.87, 0.8) if enough else Color(0.95, 0.55, 0.5))
+		for res in _build_costs[kind]:
+			var c: Dictionary = _build_costs[kind][res]
+			var lack: bool = int(stock[res]) < int(c["need"])
+			(c["label"] as Label).add_theme_color_override("font_color", GameConfig.UI_LACK if lack else GameConfig.UI_CREAM)
+			enough = enough and not lack
+		(_build_buttons[kind].get_child(0) as Control).modulate.a = 1.0 if enough else 0.75
 
 
 func _update_clock_labels() -> void:
@@ -565,21 +536,31 @@ func _update_clock_labels() -> void:
 	if sky != "":
 		_season.text += ", " + sky
 	_day.text = "Kun %d  %s" % [clock.day, clock.time_text()]
+	_season_icon.texture = UiIcons.get_icon(UiIcons.SEASONS[clock.season], GameConfig.UI_ICON)
+	_day_icon.texture = UiIcons.get_icon("night" if clock.is_night() else "day", GameConfig.UI_ICON)
 
 
 func _show_message(text: String) -> void:
-	_messages.append({"text": text, "t": 9.0})
-	while _messages.size() > 4:
-		_messages.pop_front()
-	_render_messages()
+	var note := _note(_msg_box, "seal", GameConfig.UI_PAPER)
+	_note_label(note).text = text
+	note.modulate.a = 0.0
+	note.visible = true
+	_messages.append({"t": GameConfig.UI_MESSAGE_TIME, "age": 0.0, "panel": note})
+	while _messages.size() > GameConfig.UI_MESSAGE_MAX:
+		(_messages.pop_front()["panel"] as Node).queue_free()
 
 
-func _render_messages() -> void:
-	var lines: Array[String] = []
-	for m in _messages:
-		lines.append(m["text"])
-	_msg_label.text = "\n".join(lines)
-	_msg_panel.visible = not lines.is_empty()
+## Xabar asta paydo bo'ladi va vaqti tugaganda so'nadi.
+func _update_messages(delta: float) -> void:
+	for m in _messages.duplicate():
+		m["t"] = float(m["t"]) - delta
+		m["age"] = float(m["age"]) + delta
+		var note: PanelContainer = m["panel"]
+		if float(m["t"]) <= 0.0:
+			_messages.erase(m)
+			note.queue_free()
+		else:
+			note.modulate.a = clampf(minf(m["age"], m["t"]) / GameConfig.UI_MESSAGE_FADE, 0.0, 1.0)
 
 
 func _process(delta: float) -> void:
@@ -587,21 +568,13 @@ func _process(delta: float) -> void:
 		return
 	_update_clock_labels()
 
-	_water.text = "Quduqda suv: %d" % colony.water.total()
+	_set_stock("water", colony.water.total())
 	_warn_label.text = colony.build_warning
 	_warn_panel.visible = colony.build_warning != ""
 	_forecast_label.text = colony.forecast_warning
 	_forecast_panel.visible = colony.forecast_warning != ""
 
-	if not _messages.is_empty():
-		var changed := false
-		for m in _messages.duplicate():
-			m["t"] = float(m["t"]) - delta
-			if float(m["t"]) <= 0.0:
-				_messages.erase(m)
-				changed = true
-		if changed:
-			_render_messages()
+	_update_messages(delta)
 
 	if builder.is_active():
 		if builder.is_field_mode():
@@ -622,7 +595,7 @@ func _process(delta: float) -> void:
 			_build_status.text = "Bu yerga qurib bo'lmaydi: %s" % builder.status
 	else:
 		_build_status.text = ""
-	_build_status.visible = _build_status.text != ""
+	_build_status_panel.visible = _build_status.text != ""
 
 	if _info.visible:
 		_refresh_t -= delta
@@ -635,6 +608,9 @@ func _process(delta: float) -> void:
 			_bld_refresh = 0.3
 			_refresh_building()
 	if _prof_panel.visible:
+		# murojaat xati turgan bo'lsa, oyna uning ostiga tushadi
+		var below := 0.0 if colony.elder.current().is_empty() else GameConfig.UI_ELDER_NOTICE_HEIGHT
+		_prof_panel.offset_top = GameConfig.UI_BAR_HEIGHT + GameConfig.UI_GAP + below
 		_prof_refresh -= delta
 		if _prof_refresh <= 0.0:
 			_prof_refresh = 0.5
