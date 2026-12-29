@@ -348,6 +348,15 @@ Yomg'ir olovni pasaytiradi. Quduq qurib qolsa yong'inni o'chirish cho'ziladi va 
 - Tabib uyi qurilganda oilalar zaxirani 10 dorivor o'tgacha to'ldiradi.
 - O'zingiz boshqarganda (`G`): o't yonida `F` terish, tabib kasal yotgan uy eshigida `F` davolash.
 
+**Sinov** (1 yil, 3x, har holat 5 xil tasodif bilan, o'rtacha):
+
+| Holat | Tabibsiz | Tabib bilan |
+|---|---|---|
+| (a) yetarli: jami kasal kunlar | 22 | 14 (tabib uyi yil o'rtasida quriladi) |
+| (c) o'tinsiz: 18 kishidan omon qolgani | 4,6 | 8,4 |
+
+(a) holatda ikkalasida ham 18 kishining hammasi omon qoldi.
+
 ## Ob-havo va tovushlar
 
 - **Ob-havo** (`weather_system.gd`): har kuni `WEATHER_CHANCE` ehtimol bilan 4-11 soatlik yog'in bo'ladi: kuz oxiri va qishda qor, qolgan vaqtda yomg'ir. Osmon bulutlanadi, yer va yo'llar ho'l bo'lib qorayadi, keyin quriydi. Yuqori panelda fasl yonida yoziladi. Hosil, sovuq va ishga ta'sir qilmaydi, faqat yomg'ir yong'inni pasaytiradi. Qurg'oqchilikdan keyin `DROUGHT_DRY_DAYS` kun yomg'ir yog'maydi.
