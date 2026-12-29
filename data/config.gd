@@ -211,15 +211,14 @@ const BUILD_DEFS := {
 	"mill": {"name": "Tegirmon", "wood": 35, "stone": 12, "time": 60.0},
 	"bakery": {"name": "Novvoyxona", "wood": 20, "stone": 18, "time": 50.0},
 	"smithy": {"name": "Temirchilik", "wood": 25, "stone": 16, "time": 50.0},
+	"cart_shed": {"name": "Aravaxona", "wood": 40, "stone": 6, "time": 50.0},
 	"coop": {"name": "Tovuqxona", "wood": 20, "stone": 0, "time": 35.0},
 	"sheepfold": {"name": "Qo'yxona", "wood": 30, "stone": 0, "time": 45.0},
 	"cowshed": {"name": "Sigirxona", "wood": 40, "stone": 6, "time": 60.0},
 	"healer": {"name": "Tabib uyi", "wood": 25, "stone": 6, "time": 45.0},
-	"cellar": {"name": "Yerto'la", "wood": 15, "stone": 16, "time": 50.0},
-	"dryhouse": {"name": "Quritxona", "wood": 25, "stone": 6, "time": 45.0},
 }
-# Qurilish paneli qatorlari ("field" = dala)
-const BUILD_ROWS := [["hut", "stone", "barn", "market", "well", "field"], ["hunter", "mill", "bakery", "smithy", "healer"], ["coop", "sheepfold", "cowshed", "cellar", "dryhouse"]]
+# Qurilish paneli qatorlari ("field" = dala, "road" = yo'l)
+const BUILD_ROWS := [["hut", "stone", "barn", "market", "well", "field", "road"], ["hunter", "mill", "bakery", "smithy", "healer", "cart_shed"], ["coop", "sheepfold", "cowshed"]]
 const BUILD_CARRY := 10               # quruvchi bir safarda ko'taradigan material
 const BUILD_MAX_WORKERS := 3          # bitta qurilishda bir vaqtda ishlovchilar
 const BUILD_MAX_HEIGHT_DIFF := 0.8    # poydevor ostida ruxsat etilgan balandlik farqi
@@ -580,7 +579,7 @@ const START_TREASURY := 500           # qishloq xazinasi
 const BIRTH_COINS := 25               # har tug'ilgan bolaga xazinada yangi tanga zarb qilinadi (aholi o'ssa pul yetsin)
 
 # --- Narxlar (tanga, 1 dona uchun). Haqiqiy narx zaxiraga qarab o'zgaradi. ---
-const PRICE_BASE := {"food": 4, "wood": 6, "stone": 8, "wheat": 3, "flour": 5, "bread": 4, "tools": 24, "milk": 4, "eggs": 4, "wool": 10, "hay": 1, "herbs": 6, "dried": 5, "salt": 4}
+const PRICE_BASE := {"food": 4, "wood": 6, "stone": 8, "wheat": 3, "flour": 5, "bread": 4, "tools": 24, "milk": 4, "eggs": 4, "wool": 10, "hay": 1, "herbs": 6}
 const PRICE_MIN_FACTOR := 0.5         # zaxira juda ko'p bo'lsa
 const PRICE_MAX_FACTOR := 2.5         # tanqislikda
 const PRICE_FOOD_TARGET_DAYS := 15.0  # shuncha kunlik ovqat bo'lsa narx = asosiy narx
@@ -614,16 +613,12 @@ const CRAFTS := {
 	"mill": {"input": "wheat", "batch": 10, "min": 5, "fuel": "", "fuel_amount": 0, "output": "flour", "ratio": 1.0, "time": 8.0},
 	"bakery": {"input": "flour", "batch": 10, "min": 5, "fuel": "wood", "fuel_amount": 1, "output": "bread", "ratio": 2.0, "time": 10.0},
 	"smithy": {"input": "stone", "batch": 2, "min": 2, "fuel": "wood", "fuel_amount": 2, "output": "tools", "ratio": 1.0, "time": 14.0},
-	"dry": {"input": "food", "batch": 20, "min": 8, "fuel": "", "fuel_amount": 0, "output": "dried", "ratio": 1.0, "time": 12.0},
-	"salt": {"input": "wood", "batch": 4, "min": 2, "fuel": "", "fuel_amount": 0, "output": "salt", "ratio": 2.0, "time": 12.0},
 }
-# Ustaxona -> retseptlari: birinchi mumkin bo'lgani tanlanadi
-const WORKSHOP_RECIPES := {"mill": ["mill"], "bakery": ["bakery"], "smithy": ["smithy"], "dryhouse": ["salt", "dry"]}
 const WORKSHOP_MAX_WORKERS := 2       # bitta ustaxonada bir vaqtda ishlovchilar
 const CRAFT_KEEP_HEAT_DAYS := 2       # uylarni shuncha kun isitadigan o'tinga novvoy va temirchi tegmaydi
-const EDIBLE_ORDER := ["milk", "eggs", "bread", "food", "dried", "flour", "wheat"]   # avval tayyor ovqat, bug'doy eng oxirida yeyiladi
+const EDIBLE_ORDER := ["milk", "eggs", "bread", "food", "flour", "wheat"]   # avval tayyor ovqat, bug'doy eng oxirida yeyiladi
 const RESOURCE_NAMES := {"wood": "o'tin", "stone": "tosh", "food": "rezavor va go'sht", "wheat": "bug'doy", "flour": "un", "bread": "non", "tools": "asbob",
-	"milk": "sut", "eggs": "tuxum", "wool": "jun", "hay": "pichan", "herbs": "dorivor o't", "dried": "tuzlangan va quritilgan ovqat", "salt": "tuz"}
+	"milk": "sut", "eggs": "tuxum", "wool": "jun", "hay": "pichan", "herbs": "dorivor o't"}
 
 # --- Asboblar: o'tinchi, toshkesar, dehqon va quruvchi asbob bilan tezroq ishlaydi ---
 const TOOL_SPEED := 1.3
@@ -637,7 +632,7 @@ const CLOTHES_SMITH := Color("3a3436")
 const CARGO_COLORS := {"wood": WOOD_WALL_COLOR, "stone": STONE_WALL_COLOR, "food": Color("7a2f3a"),
 	"wheat": Color("c9a640"), "flour": Color("ddd6c4"), "bread": Color("a8692f"), "tools": Color("4b5057"),
 	"milk": Color("e6e2d6"), "eggs": Color("d8bd94"), "wool": Color("cfc8b8"), "hay": HAY_COLOR,
-	"water": Color("3f7f9c"), "herbs": HERB_LEAF_COLOR, "dried": Color("6e3a26"), "salt": Color("e4e2dc")}
+	"water": Color("3f7f9c"), "herbs": HERB_LEAF_COLOR}
 const EMBER_COLOR := Color("ff7a2a")  # o'choq va qo'ra olovi
 
 # ============================================================
@@ -768,25 +763,34 @@ const HERB_LEAF_COLOR := Color("6f9a55")
 const HERB_FLOWER_COLOR := Color("8f6fb8")
 
 # ============================================================
-# 12-BOSQICH: OVQATNING BUZILISHI, YERTO'LA, TUZLASH VA QURITISH
+# YO'LLAR VA ARAVALAR
 # ============================================================
-# Ombordagi ovqatning kuniga buziladigan ulushi (yerto'lasiz, bahor va kuzda)
-const SPOIL_PER_DAY := {"milk": 0.2, "eggs": 0.06, "bread": 0.06, "food": 0.06, "dried": 0.005, "flour": 0.008, "wheat": 0.004}
-const SPOIL_SEASON := [1.0, 1.4, 1.0, 0.3]   # bahor, yoz, kuz, qish: issiqda tez, sovuqda sekin buziladi
-const SPOIL_SAFE_DAYS := 2            # shuncha kunda yeyiladigan ovqat buzilmaydi: och qishloq hech narsa yo'qotmaydi
-const SPOIL_WARN_SHARE := 0.1         # kuniga buzilgani kunlik ovqatning shu ulushidan oshsa ogohlantirish chiqadi
-const CELLAR_CAPACITY := 200          # bitta yerto'laga sig'adigan ovqat (tez buziladigani birinchi)
-const CELLAR_SPOIL := 0.3             # yerto'lada buzilish shuncha baravar sekin
+const ROAD_SPEED := 1.4               # yo'l va maydonda yurish shuncha baravar tez
+const ROAD_STONE_PER_M := 0.2         # yo'l narxi: har metrga tosh (darhol to'lanadi)
+const ROAD_MIN_LENGTH := 4.0
+const ROAD_MAX_LENGTH := 40.0         # bir marta tortishda
+const ROAD_SNAP := 2.5                # yo'l uchi shu masofadagi eshik yoki yo'lga yopishadi
+const ROAD_CORE_HALF := 0.6           # yo'lning odam yuradigan o'rtasi (yarim kenglik): to'siqsiz bo'lishi shart
+const ROAD_WELL_RADIUS := 2.4         # maydondagi quduq atrofi
+const ROAD_MAX_OVERLAP := 0.7         # shundan ko'pi eski yo'l ustiga tushsa, yangi yo'l qurilmaydi
+const ROAD_LIFT := 0.085              # tasma yerdan shuncha baland
+const ROAD_NODE_STEP := 3.0           # yo'l grafi nuqtalari orasi
+const ROAD_CLEAR_TOLERANCE := 0.4     # graf nuqtasi yurish chegarasidan shuncha chiqishi mumkin
+const ROAD_ROUTE_MIN := 10.0          # bundan yaqin manzilga yo'l qidirilmaydi
+const ROAD_ROUTE_GAIN := 0.97         # yo'l orqali borish kamida 3% tezroq bo'lsagina tanlanadi
+const ROAD_SAMPLE_STEP := 2.0         # yurish vaqtini hisoblash qadami (metr)
 
-const DRY_FOOD_PER_SALT := 10         # 1 tuz shuncha ovqatga yetadi
-const DRY_UNSALTED_RATIO := 0.8       # tuzsiz, faqat quritilganda qoladigan ulush
-const DRY_UNSALTED_TIME := 1.5        # tuzsiz quritish shuncha baravar sekin
-const DRY_MAX_RAIN := 0.15            # tuzsiz quritish uchun yog'in shundan kuchsiz bo'lsin
-const SALT_STOCK := 8                 # sho'r suv shuncha tuz to'planguncha qaynatiladi
-const BREAD_STOCK_DAYS := 5           # novvoy shuncha kunlik non bo'lsa to'xtaydi (non buziladi, un va bug'doy turadi)
-
-const CLOTHES_PRESERVER := Color("7f8a80")
-const CELLAR_EARTH_COLOR := Color("4d5a34")
+const CARTS_PER_SHED := 3             # bitta aravaxonadagi aravalar
+const CART_LOADS := 3                 # aravada odatdagidan shuncha baravar ko'p yuk
+const CART_OFFROAD_SPEED := 0.8       # yukli arava yo'lsiz joyda sekin
+const CART_LAST_LOAD_HOUR := 17.0     # shundan keyin yana yuk yig'ilmaydi, bori topshiriladi
+const CART_SHED_REFRESH := 1.0        # aravaxona ko'rinishi yangilanishi (sekund)
+const CART_BEHIND := 1.55             # arava odamdan shuncha orqada (metr)
+const CART_BOX_SIZE := Vector3(0.85, 0.32, 1.15)
+const CART_WHEEL_RADIUS := 0.36
+const CART_SHAFT := 1.15              # shoti uzunligi
+const CART_SHED_SIZE := Vector3(6.6, 2.3, 3.6)
+const CART_SHED_ROOF_HEIGHT := 1.2
 
 # ============================================================
 # ODAMNI O'ZI BOSHQARISH (PlayerControl)

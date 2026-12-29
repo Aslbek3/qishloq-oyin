@@ -8,6 +8,7 @@ var buildings: Array[Building] = []   # keyingi bosqichlar uchun: barcha binolar
 var _placed: Array = []               # [Vector2 pos, float radius]
 var _road_segments: Array = []        # [Vector2 a, Vector2 b]
 var _road_mat: StandardMaterial3D
+var road_paths: Array = []            # yo'llarning haqiqiy (egri) nuqtalari: TransportSystem uchun
 
 # 2-bosqich
 var clock: GameClock
@@ -163,6 +164,7 @@ func _add_road(a: Vector2, b: Vector2, width: float) -> void:
 		if k > 0 and k < segs:
 			p += perp * rng.randf_range(-0.9, 0.9)
 		pts.append(p)
+	road_paths.append(pts)
 	for k in range(segs):
 		_add_road_piece(pts[k], pts[k + 1], width)
 	for k in range(1, segs + 1):
