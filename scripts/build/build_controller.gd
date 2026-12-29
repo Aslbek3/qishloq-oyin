@@ -2,7 +2,6 @@ class_name BuildController
 extends Node3D
 ## Qurilish rejimi: sichqoncha ortidan arvoh bino (yashil = mumkin, qizil = yo'q).
 ## R — burish, chap tugma — joylashtirish, o'ng tugma yoki Esc — bekor qilish.
-## "road" rejimi: bosib tortib yo'l chiziladi; X sichqoncha ostidagi (o'yinchi qurgan) yo'lni o'chiradi.
 ## "field" rejimi: chap tugmani bosib tortib to'rtburchak dala chiziladi, qo'yib yuborilganda qo'yiladi.
 
 signal mode_changed(kind: String)       # "" = rejim o'chiq
@@ -10,7 +9,6 @@ signal placed(site: ConstructionSite)
 signal field_placed(field: Field)
 
 const FIELD_KIND := "field"
-const ROAD_KIND := "road"
 
 var colony: Colony
 var terrain: VillageTerrain
@@ -48,11 +46,7 @@ func is_field_mode() -> bool:
 	return active_kind == FIELD_KIND
 
 
-func is_road_mode() -> bool:
-	return active_kind == ROAD_KIND
-
-
-## Qurilish rejimini yoqadi (bino turi kaliti, "field" yoki "road") yoki o'chiradi ("").
+## Qurilish rejimini yoqadi (bino turi kaliti yoki "field") yoki o'chiradi ("").
 func start(kind: String) -> void:
 	_clear_ghost()
 	active_kind = kind
@@ -61,7 +55,7 @@ func start(kind: String) -> void:
 	_has_pos = false
 	_dragging = false
 	status = ""
-	if kind == FIELD_KIND or kind == ROAD_KIND:
+	if kind == FIELD_KIND:
 		_make_field_pad()
 	elif kind != "":
 		_ghost = BuildingFactory.create(kind, 1)
@@ -149,9 +143,6 @@ func _process(_delta: float) -> void:
 	if is_field_mode():
 		_update_field_pad(p)
 		return
-	if is_road_mode():
-		_update_road_pad(p)
-		return
 
 	_pos = Vector2(p.x, p.z)
 	_has_pos = true
@@ -196,29 +187,6 @@ func _update_field_pad(p: Vector3) -> void:
 	_ghost_mat.albedo_color = GameConfig.GHOST_OK_COLOR if ok else GameConfig.GHOST_BAD_COLOR
 
 
-func _update_road_pad(p: Vector3) -> void:
-	var cur := Vector2(p.x, p.z)
-	if _dragging:
-		cur = _drag_start + (cur - _drag_start).limit_length(GameConfig.ROAD_MAX_LENGTH)
-	_pos = colony.transport.snap(cur)
-	_has_pos = true
-	var a := _drag_start if _dragging else _pos
-	status = colony.transport.validate_road(a, _pos) if _dragging else ""
-	var d := _pos - a
-	var mid := (a + _pos) * 0.5
-	var y := maxf(maxf(terrain.height_at(a.x, a.y), terrain.height_at(_pos.x, _pos.y)), terrain.height_at(mid.x, mid.y))
-	(_pad.mesh as BoxMesh).size = Vector3(GameConfig.ROAD_WIDTH, 0.08, d.length() + GameConfig.ROAD_WIDTH * 0.5)
-	_pad.position = Vector3(mid.x, y + 0.14, mid.y)
-	_pad.rotation.y = atan2(d.x, d.y)
-	_pad.visible = true
-	_ghost_mat.albedo_color = GameConfig.GHOST_OK_COLOR if status == "" else GameConfig.GHOST_BAD_COLOR
-
-
-## Chizilayotgan yo'l narxi (interfeys uchun).
-func road_stone() -> int:
-	return TransportSystem.road_cost(_drag_start, _pos) if _dragging else 0
-
-
 ## Eshik markazga qaragan holat + R bilan qo'shilgan burilish.
 func _current_rotation() -> float:
 	var base := 0.0
@@ -231,12 +199,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not is_active():
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.physical_keycode == KEY_X and is_road_mode():
-			var i := colony.transport.road_at(_pos) if _has_pos and not _dragging else -1
-			if i >= 0:
-				colony.transport.remove_road(i)
-			get_viewport().set_input_as_handled()
-		elif event.physical_keycode == KEY_R and _ghost != null:
+		if event.physical_keycode == KEY_R and not is_field_mode():
 			_rot_offset += deg_to_rad(GameConfig.BUILD_ROTATE_STEP_DEG)
 			get_viewport().set_input_as_handled()
 		elif event.keycode == KEY_ESCAPE:
@@ -246,7 +209,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				cancel()
 			get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton:
-		if is_field_mode() or is_road_mode():
+		if is_field_mode():
 			_field_mouse(event)
 		elif event.pressed:
 			if event.button_index == MOUSE_BUTTON_LEFT:
@@ -270,11 +233,6 @@ func _field_mouse(event: InputEventMouseButton) -> void:
 			get_viewport().set_input_as_handled()
 		elif _dragging:
 			_dragging = false
-			if is_road_mode():
-				if colony.transport.validate_road(_drag_start, _pos) == "":
-					colony.transport.add_road(_drag_start, _pos)
-				get_viewport().set_input_as_handled()
-				return
 			var ok := _field_size.x >= GameConfig.FIELD_MIN_SIDE and _field_size.y >= GameConfig.FIELD_MIN_SIDE
 			if ok and colony.validate_field(_field_center, _field_size) == "":
 				var f := colony.place_field(_field_center, _field_size)

@@ -132,9 +132,6 @@ Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstant
     │   ├── event_system.gd       ← voqealar jadvalini o'qiydi, shartni tekshiradi, ta'sirni bajaradi
     │   ├── fire_system.gd        ← yong'in: olov kuchi, yongan o'tin, yordamchilar
     │   └── fire_visual.gd        ← olov, tutun va yorug'i
-    ├── transport/
-    │   ├── transport_system.gd   ← yo'llar (tezlik, yo'nalish tanlash) va aravalar hisobi
-    │   └── cart_visual.gd        ← arava ko'rinishi va ustidagi yuk
     ├── water/
     │   └── water_system.gd       ← quduqlar, uydagi suv, chanqoq
     ├── elder/
@@ -143,6 +140,8 @@ Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstant
     │   └── livestock_system.gd   ← chorva: yem, mahsulot, ko'payish, pichan
     ├── health/
     │   └── health_system.gd      ← isitma, dorivor o't, tabib
+    ├── storage/
+    │   └── spoilage_system.gd    ← ovqatning buzilishi, yerto'la joyi, tuz sarfi
     ├── economy/
     │   └── economy_system.gd     ← pul, narx, ish haqi, soliq, bozor xaridi
     ├── lighting/
@@ -175,7 +174,8 @@ Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstant
         ├── stone_house.gd   ← tosh uy
         ├── barn.gd          ← ombor
         ├── workshop.gd      ← ustaxonalar bazasi; mill.gd, bakery.gd, smithy.gd undan yasalgan
-        ├── cart_shed.gd     ← aravaxona
+        ├── dryhouse.gd      ← Quritxona (ustaxona)
+        ├── cellar.gd        ← Yerto'la
         ├── animal_pen.gd    ← tovuqxona, qo'yxona, sigirxona va hayvonlar ko'rinishi
         ├── healer_hut.gd    ← Tabib uyi
         └── well.gd          ← quduq
@@ -265,9 +265,9 @@ Eslatma: o'yin mexanikasi (odamlar uyga qaytishi) eski `NIGHT_START`/`NIGHT_END`
 
 | Holat | Kasblar | Dastlabki 18 kishidan omon qolgani |
 |---|---|---|
-| (a) yetarli | 3 o'tinchi, 4 teruvchi, 3 dehqon (3 ta 12x12 dala), 1 ovchi, 1 quruvchi | 18/18 (hammasida); 2-5 bola tug'ildi, ovqat zaxirasi eng ko'pi 280-390 |
-| (b) dehqonsiz va ovchisiz | 5 o'tinchi, 3 teruvchi, 1 quruvchi, 1 toshkesar | 0-2/18, qolganlari ochlikdan vafot etdi |
-| (c) o'tinsiz | 9 teruvchi, o'tinchi yo'q, o'tin 0 | 2-7/18, ovqat mo'l, lekin qishda sovuq va kasallikdan vafot etdi |
+| (a) yetarli | 3 o'tinchi, 4 teruvchi, 3 dehqon (3 ta 12x12 dala), 1 ovchi, 1 quruvchi | 18/18 (hammasida); 2-4 bola tug'ildi, ovqat zaxirasi eng ko'pi 240-380 |
+| (b) dehqonsiz va ovchisiz | 5 o'tinchi, 3 teruvchi, 1 quruvchi, 1 toshkesar | 0-4/18, qolganlari ochlikdan vafot etdi |
+| (c) o'tinsiz | 9 teruvchi, o'tinchi yo'q, o'tin 0 | 1-6/18, ovqat mo'l, lekin qishda sovuq va kasallikdan vafot etdi |
 
 Muvozanat `data/config.gd` dagi "5-BOSQICH B" blokida (ratsion, hosildorlik, issiqlik tezliklari, narxlar).
 
@@ -361,17 +361,33 @@ Yomg'ir olovni pasaytiradi. Quduq qurib qolsa yong'inni o'chirish cho'ziladi va 
 
 (a) holatda ikkalasida ham 18 kishining hammasi omon qoldi.
 
-## Yo'llar va aravalar (12-bosqich)
+## Ovqatning buzilishi va saqlash (12-bosqich)
 
-`scripts/transport/transport_system.gd`.
-- **Yo'l:** pastdagi "Yo'l" tugmasi, so'ng chap tugmani bosib torting. Har 5 metri 1 tosh, darhol quriladi. Uchi yaqindagi eshik yoki yo'lga o'zi yopishadi. Shu rejimda `X` sichqoncha ostidagi yo'lni o'chiradi (toshning yarmi qaytadi); xaritada boshidan bor yo'llar o'chmaydi.
-- Yo'l va maydonda hamma `ROAD_SPEED` (1.4) baravar tez yuradi, o'zingiz boshqargan odam ham. Odam uzoqqa borayotganda yo'l orqali borish tezroq bo'lsa, o'shani tanlaydi.
-- **Arava:** Aravaxona (40 o'tin + 6 tosh) 3 ta arava beradi. O'tinchi, toshkesar, dehqon (o'rimda), quruvchi va chorvador o'zi borib oladi, ishi qolmasa qaytaradi. Aravada `CART_LOADS` (3) baravar ko'p yuk ketadi: o'tinchi uchta daraxt kesib, keyin omborga boradi.
-- Yukli arava yo'lsiz joyda sekin (`CART_OFFROAD_SPEED`), yo'lda sekinlashmaydi. O'rmon va omborni yo'l bilan ulash foydali.
-- O'zingiz boshqarganda (`G`): aravaxona oldida `F` arava olish yoki qaytarish; joy bor bo'lsa, yana daraxt kesib yoki hosil o'rib to'ldirasiz.
-- Sonlar: `data/config.gd` dagi `ROAD_*` va `CART_*`.
+Har yarim tunda ombordagi ovqatning bir qismi buziladi (`scripts/storage/spoilage_system.gd`).
 
-**Sinov** ((a) holat, 4 xil tasodif). Birinchi kundan aravaxona qurilsa, 3 o'tinchi bir yilda yig'gan o'tin 310-355 dan 470-540 ga oshdi, hamma omon qoldi. Aravaxonasiz, faqat xaritadagi yo'llar bilan 3 yil o'tkazilganda (kasblar o'zgartirilmaydi) ochlikdan jami 37 kishi vafot etdi, yo'l tezligi qo'shilmasdan oldin 64 kishi edi.
+| Ovqat | Kuniga buziladi (bahor, kuz) |
+|---|---|
+| Sut | 20% |
+| Rezavor va go'sht, non, tuxum | 6% |
+| Un | 0.8% |
+| Tuzlangan va quritilgan ovqat | 0.5% |
+| Bug'doy | 0.4% |
+
+- Yozda 1.4 baravar tez, qishda 3 baravar sekin buziladi.
+- Yaqin 2 kunda yeyiladigan ovqat buzilmaydi. Shuning uchun zaxirasi kam qishloq hech narsa yo'qotmaydi, faqat ortiqcha ovqat buziladi. Oilalar uyidagi ovqat ham buzilmaydi.
+- **Yerto'la** (15 o'tin + 16 tosh): 200 ovqat bu yerda 3 baravar sekin buziladi, tez buziladigani birinchi joylanadi. Ishchi kerak emas.
+- **Quritxona** (25 o'tin + 6 tosh) va **Tuzlovchi** kasbi: ortiqcha rezavor va go'shtni tuzlaydi. Tuz tashqaridan kelmaydi: Tuzlovchi sho'r suvni qaynatadi, 4 o'tindan 8 tuz chiqadi, 1 tuz 10 ovqatga yetadi. Tuz bo'lmasa quruq havoda (qishda va yomg'irda emas) quritadi, unda ovqatning 80% i qoladi.
+- Novvoy 5 kunlik non to'planganda to'xtaydi: non buziladi, un va bug'doy esa turadi.
+- Ko'p ovqat buzilsa sariq ogohlantirish chiqadi. Kecha nima buzilgani ombor va yerto'la oynasida yoziladi. Qishga yetarlilik bashorati buziladigan ovqatni ham hisoblaydi.
+- O'zingiz boshqarganda (`G`): ombor eshigida `F` xomashyo olish, quritxona eshigida `F` ishlash.
+- Sonlar: `data/config.gd` dagi `SPOIL_*`, `CELLAR_*`, `DRY_*`, `SALT_STOCK`.
+
+**Sinov** (4 yil, 3x; kasb, uy va dalani skript boshqaradi, har holat 6 xil tasodif bilan). Hech bir holatda hech kim ochlikdan o'lmadi va och qolgan kun bo'lmadi.
+
+| Holat | 4 yilda buzilgan ovqat | Eng katta zaxira |
+|---|---|---|
+| Yerto'la va quritxonasiz | 1020-1360 | 1090-1290 |
+| Yerto'la va quritxona bilan | 260-320 | 1660-1840 |
 
 ## Ob-havo va tovushlar
 

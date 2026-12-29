@@ -16,7 +16,7 @@ const MANAGED_PROFESSIONS := [
 	VillagerData.Profession.BUILDER, VillagerData.Profession.WOODCUTTER, VillagerData.Profession.GATHERER,
 	VillagerData.Profession.STONECUTTER, VillagerData.Profession.FARMER, VillagerData.Profession.HUNTER,
 	VillagerData.Profession.MILLER, VillagerData.Profession.BAKER, VillagerData.Profession.SMITH,
-	VillagerData.Profession.HERDER, VillagerData.Profession.HEALER,
+	VillagerData.Profession.HERDER, VillagerData.Profession.HEALER, VillagerData.Profession.PRESERVER,
 ]
 
 var clock: GameClock
@@ -34,9 +34,9 @@ var elder: ElderSystem
 var family_life: FamilyLifeSystem
 var water: WaterSystem
 var fire: FireSystem
-var transport: TransportSystem
 var health: HealthSystem
 var weather: WeatherSystem
+var spoilage: SpoilageSystem
 var road_segments: Array = []             # [Vector2 a, Vector2 b] — qurilish tekshiruvi uchun
 var building_list: Array[Building] = []   # barcha tayyor binolar (home_id shu ro'yxatga indeks)
 var storages: Array[Building] = []        # omborlar
@@ -64,6 +64,8 @@ var eggs: int = 0
 var wool: int = 0
 var hay: int = 0
 var herbs: int = 0                        # dorivor o't
+var dried: int = 0                       # tuzlangan va quritilgan ovqat
+var salt: int = 0
 var reserved: Dictionary = {"wood": 0, "stone": 0}   # quruvchilar olib ketayotgan (band qilingan)
 
 # Qurilish
@@ -152,10 +154,10 @@ func setup(p_clock: GameClock, p_nature: VillageNature, p_terrain: VillageTerrai
 	weather.name = "Weather"
 	add_child(weather)
 	weather.setup(self)             # voqealardan keyin: qurg'oqchilik o'sha kungi yomg'irni ham to'xtatadi
-	transport = TransportSystem.new()
-	transport.name = "Transport"
-	add_child(transport)
-	transport.setup(self, root.get("road_paths"))
+	spoilage = SpoilageSystem.new()
+	spoilage.name = "Spoilage"
+	add_child(spoilage)
+	spoilage.setup(self)
 	nature.regrow_blocked = is_spot_built
 
 	_villagers_root = Node3D.new()
@@ -214,7 +216,7 @@ func house_capacity(idx: int) -> int:
 	return int(GameConfig.HOUSE_CAPACITY[building_kind_of(building_list[idx])])
 
 
-## Bino, qurilish, dala yoki yo'l ustida daraxt qayta o'smaydi.
+## Bino, qurilish yoki dala ustida daraxt qayta o'smaydi.
 func is_spot_built(pos: Vector3) -> bool:
 	var p := Vector2(pos.x, pos.z)
 	var pad := GameConfig.TREE_NAV_RADIUS + 0.3
@@ -227,7 +229,7 @@ func is_spot_built(pos: Vector3) -> bool:
 	for f in fields:
 		if absf(p.x - f.position.x) < f.size.x * 0.5 + 0.9 and absf(p.y - f.position.z) < f.size.y * 0.5 + 0.9:
 			return true
-	return transport.blocks_tree(pos)
+	return false
 
 
 ## Katta oilalarga katta uylarni beradi.
@@ -351,7 +353,7 @@ func deposit(cargo: int, amount: int) -> void:
 # ------------------------------------------------------------
 # Ustaxonalar va asboblar
 # ------------------------------------------------------------
-## Hunarmandga bo'sh joyi bor eng yaqin ustaxona (kind: "mill", "bakery", "smithy"); yo'q bo'lsa null.
+## Hunarmandga bo'sh joyi bor eng yaqin ustaxona (kind: GameConfig.WORKSHOP_RECIPES kaliti); yo'q bo'lsa null.
 func find_workshop(kind: String, from: Vector3) -> Workshop:
 	var best: Workshop = null
 	var best_d := INF
@@ -365,16 +367,43 @@ func find_workshop(kind: String, from: Vector3) -> Workshop:
 	return best
 
 
-## Bitta partiya uchun qancha xomashyo olish mumkin (0 = hozir ish yo'q).
+## Ustaxonada hozir bajarsa bo'ladigan birinchi retsept (GameConfig.CRAFTS kaliti); "" = ish yo'q.
+func craft_recipe(kind: String) -> String:
+	for recipe: String in GameConfig.WORKSHOP_RECIPES.get(kind, []):
+		if craft_input(recipe) > 0:
+			return recipe
+	return ""
+
+
+## Retseptning bitta partiyasiga qancha xomashyo olish mumkin (0 = hozir ish yo'q).
 ## Qurilishlar kutayotgan o'tin va tosh, uylarni isitishga kerakli o'tin hunarmandga berilmaydi.
-func craft_input(kind: String) -> int:
-	var c: Dictionary = GameConfig.CRAFTS[kind]
-	if c["output"] == "tools" and tools >= tool_target():
-		return 0
+func craft_input(recipe: String) -> int:
+	var c: Dictionary = GameConfig.CRAFTS[recipe]
+	match c["output"]:
+		"tools":
+			if tools >= tool_target():
+				return 0
+		"bread":
+			if bread >= economy.daily_food_need() * GameConfig.BREAD_STOCK_DAYS:
+				return 0
+		"salt":
+			if salt >= GameConfig.SALT_STOCK:
+				return 0
+		"dried":
+			if not spoilage.can_dry():
+				return 0
 	if c["fuel"] != "" and _spare(c["fuel"]) < int(c["fuel_amount"]):
 		return 0
 	var n := mini(int(c["batch"]), _spare(c["input"]))
 	return n if n >= int(c["min"]) else 0
+
+
+## Ustaxonaga kerakli xomashyolar, masalan "o'tin, rezavor va go'sht".
+func recipe_inputs_text(kind: String) -> String:
+	var out: Array[String] = []
+	for recipe: String in GameConfig.WORKSHOP_RECIPES[kind]:
+		out.append(GameConfig.RESOURCE_NAMES[GameConfig.CRAFTS[recipe]["input"]])
+	return ", ".join(out)
 
 
 func _spare(kind: String) -> int:
@@ -383,6 +412,8 @@ func _spare(kind: String) -> int:
 		for s in sites:
 			if not s.done and not s.dead:
 				n -= maxi(0, s.missing(kind))
+	if kind == "food":
+		n = mini(n, spoilage.surplus("food"))       # yaqin kunlarda yeyiladigani yangiligicha qoladi
 	if kind == "wood":
 		n -= occupied_houses().size() * int(GameConfig.HEAT_WOOD_PER_DAY[clock.season]) * GameConfig.CRAFT_KEEP_HEAT_DAYS
 	return n
@@ -519,8 +550,7 @@ func _refresh_family(fam: FamilyData) -> void:
 # Qurilish
 # ------------------------------------------------------------
 ## Quruvchiga ish topadi: {"type": "build", "site"} yoki {"type": "fetch", "site", "kind", "amount"}; bo'sh = ish yo'q.
-## carry: quruvchi bir safarda ko'tara oladigan material.
-func find_build_job(carry: int) -> Dictionary:
+func find_build_job() -> Dictionary:
 	for s in sites:
 		if s.can_work():
 			return {"type": "build", "site": s}
@@ -533,7 +563,7 @@ func find_build_job(carry: int) -> Dictionary:
 				continue
 			var avail := available(kind)
 			if avail > 0:
-				return {"type": "fetch", "site": s, "kind": kind, "amount": mini(mini(miss, avail), carry)}
+				return {"type": "fetch", "site": s, "kind": kind, "amount": mini(mini(miss, avail), GameConfig.BUILD_CARRY)}
 	return {}
 
 
@@ -568,6 +598,7 @@ func _update_warning() -> void:
 	notes.append_array(livestock.warnings())
 	notes.append_array(water.warnings())
 	notes.append_array(health.warnings())
+	notes.append_array(spoilage.warnings())
 	forecast_warning = "\n".join(notes)
 
 

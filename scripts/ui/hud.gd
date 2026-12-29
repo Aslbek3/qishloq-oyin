@@ -140,7 +140,7 @@ func _build_top_bar() -> void:
 	res_row.add_child(_stone)
 	res_row.add_child(_tools)
 	res_row.add_child(_water)
-	res_row.add_child(_food)
+	col.add_child(_food)                      # uzun ro'yxat: o'z qatorida, 1280 pikselga ham sig'adi
 	row.add_child(_money)
 	row.add_child(_respect)
 	row.add_child(_season)
@@ -179,7 +179,7 @@ func _build_notice_area() -> void:
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	box.offset_top = 74
+	box.offset_top = 98
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(box)
 
@@ -236,21 +236,19 @@ func _build_build_panel() -> void:
 			var btn: Button
 			if kind == BuildController.FIELD_KIND:
 				btn = _make_build_button("Dala\n%d o'tin" % GameConfig.FIELD_COST_WOOD, "Chap tugmani bosib tortib to'rtburchak chizing. Dehqon bahorda ekadi, kuzda bug'doy o'radi.")
-			elif kind == BuildController.ROAD_KIND:
-				btn = _make_build_button("Yo'l\n1 tosh / %d m" % roundi(1.0 / GameConfig.ROAD_STONE_PER_M), "Chap tugmani bosib torting. Yo'lda odamlar %d%% tez yuradi, arava ham sekinlashmaydi." % roundi((GameConfig.ROAD_SPEED - 1.0) * 100.0))
 			else:
 				var def: Dictionary = GameConfig.BUILD_DEFS[kind]
 				var tip := "Qurilish vaqti: %d sekund (bitta quruvchi)" % int(def["time"])
-				if GameConfig.CRAFTS.has(kind):
-					tip = "%s\n%s" % [_recipe_text(kind), tip]
+				if GameConfig.WORKSHOP_RECIPES.has(kind):
+					tip = "%s\n%s" % [_recipes_text(kind), tip]
 				elif GameConfig.ANIMALS.has(kind):
 					tip = "%s\n%s" % [_animal_text(kind), tip]
 				elif kind == "well":
 					tip = "Suv manbai: uylarga va omborga yaqin bo'lsa, suv tashish va yong'inni o'chirish tezlashadi.\n%s" % tip
-				elif kind == "cart_shed":
-					tip = "%d ta arava. O'tinchi, toshkesar, dehqon, quruvchi va chorvador o'zi oladi,\nbir safarda %d baravar ko'p yuk tashiydi.\n%s" % [GameConfig.CARTS_PER_SHED, GameConfig.CART_LOADS, tip]
 				elif kind == "healer":
 					tip = "Tabib dorivor o't teradi va kasallarni uyida davolaydi.\n%s" % tip
+				elif kind == "cellar":
+					tip = "Salqin joy: %d ovqat bu yerda ancha sekin buziladi. Ovqat o'zi joylashadi, ishchi kerak emas.\n%s" % [GameConfig.CELLAR_CAPACITY, tip]
 				btn = _make_build_button("%s\n%s" % [def["name"], _cost_text(def)], tip)
 			btn.pressed.connect(_on_build_pressed.bind(kind))
 			row.add_child(btn)
@@ -265,6 +263,15 @@ func _make_build_button(text: String, tip: String) -> Button:
 	btn.text = text
 	btn.tooltip_text = tip
 	return btn
+
+
+func _recipes_text(kind: String) -> String:
+	var lines: Array[String] = []
+	for recipe: String in GameConfig.WORKSHOP_RECIPES[kind]:
+		lines.append(_recipe_text(recipe))
+	if kind == "dryhouse":
+		lines.append("%d ovqatga 1 tuz ketadi. Tuz bo'lmasa quruq havoda quritiladi: %d%% qoladi." % [GameConfig.DRY_FOOD_PER_SALT, roundi(GameConfig.DRY_UNSALTED_RATIO * 100.0)])
+	return "\n".join(lines)
 
 
 ## Masalan: "10 un + 1 o'tin = 20 non".
@@ -514,9 +521,9 @@ func _refresh_top() -> void:
 	_pop.text = "Aholi: %d" % colony.alive_count()
 	_wood.text = "O'tin: %d" % colony.wood
 	_stone.text = "Tosh: %d" % colony.stone
-	_tools.text = "Asbob: %d    Jun: %d    Pichan: %d    Dorivor o't: %d" % [colony.tools, colony.wool, colony.hay, colony.herbs]
-	_food.text = "Ovqat: %d  (rezavor va go'sht %d, bug'doy %d, un %d, non %d, sut %d, tuxum %d)" % [
-		colony.edible_stock(), colony.food, colony.wheat, colony.flour, colony.bread, colony.milk, colony.eggs]
+	_tools.text = "Asbob: %d    Jun: %d    Pichan: %d    Dorivor o't: %d    Tuz: %d" % [colony.tools, colony.wool, colony.hay, colony.herbs, colony.salt]
+	_food.text = "Ovqat: %d  (rezavor va go'sht %d, bug'doy %d, un %d, non %d, sut %d, tuxum %d, tuzlangan %d)" % [
+		colony.edible_stock(), colony.food, colony.wheat, colony.flour, colony.bread, colony.milk, colony.eggs, colony.dried]
 	_money.text = ("Xazina: %d" % colony.economy.treasury) if colony.economy.is_open() else "Bozor yo'q"
 	_respect.text = "Hurmat: %d" % roundi(colony.elder.respect)
 	_update_clock_labels()
@@ -528,8 +535,6 @@ func _refresh_top() -> void:
 		var enough := true
 		if kind == BuildController.FIELD_KIND:
 			enough = colony.wood >= GameConfig.FIELD_COST_WOOD
-		elif kind == BuildController.ROAD_KIND:
-			enough = colony.stone > 0
 		else:
 			var def: Dictionary = GameConfig.BUILD_DEFS[kind]
 			enough = colony.wood >= int(def["wood"]) and colony.stone >= int(def["stone"])
@@ -587,13 +592,6 @@ func _process(delta: float) -> void:
 				_build_status.text = "Chap tugmani bosib torting: dala chizish  |  O'ng tugma / Esc: bekor"
 			else:
 				_build_status.text = "Bu yerga dala qo'yib bo'lmaydi: %s" % builder.status
-		elif builder.is_road_mode():
-			if builder.status != "":
-				_build_status.text = "Bu yerdan yo'l o'tmaydi: %s" % builder.status
-			elif builder.road_stone() > 0:
-				_build_status.text = "Narxi: %d tosh  |  Qo'yib yuboring: yo'l quriladi" % builder.road_stone()
-			else:
-				_build_status.text = "Chap tugmani bosib torting: yo'l  |  X: ostidagi yo'lni o'chirish  |  O'ng tugma / Esc: bekor"
 		elif builder.status == "":
 			_build_status.text = "Chap tugma: qo'yish  |  R: burish  |  O'ng tugma / Esc: bekor"
 		else:
@@ -651,8 +649,6 @@ func _refresh_info() -> void:
 		vit += "\nChanqagan (sekinroq ishlaydi)"
 	if VillagerData.uses_tool(d.profession):
 		vit += "\nAsbob: %s" % ("%d%%" % ceili(d.tool_left / GameConfig.TOOL_LIFE_SECONDS * 100.0) if d.tool_left > 0.0 else "yo'q (sekinroq ishlaydi)")
-	if d.has_cart:
-		vit += "\nAravasi bor (%d baravar ko'p yuk)" % GameConfig.CART_LOADS
 	if d.coat_left > 0.0:
 		vit += "\nJun kiyimi bor"
 	if d.sick:
@@ -707,24 +703,22 @@ func _refresh_building() -> void:
 		lines.append("Isitilmoqda: %s" % ("ha" if colony.survival.is_heated(idx) else "yo'q"))
 	elif b is Barn:
 		lines.append("Ombor (resurslar umumiy)")
+		lines.append_array(colony.spoilage.report())
+	elif b is Cellar:
+		lines.append("Salqin joy: %d ovqat %d baravar sekin buziladi, tez buziladigani birinchi" % [GameConfig.CELLAR_CAPACITY, roundi(1.0 / GameConfig.CELLAR_SPOIL)])
+		lines.append_array(colony.spoilage.report())
 	elif b is Workshop:
-		var c: Dictionary = GameConfig.CRAFTS[kind]
-		lines.append(_recipe_text(kind))
-		lines.append("Omborda: %d %s, %d %s" % [colony.stock_of(c["input"]), GameConfig.RESOURCE_NAMES[c["input"]],
-			colony.stock_of(c["output"]), GameConfig.RESOURCE_NAMES[c["output"]]])
+		lines.append(_recipes_text(kind))
+		for recipe: String in GameConfig.WORKSHOP_RECIPES[kind]:
+			var c: Dictionary = GameConfig.CRAFTS[recipe]
+			lines.append("Omborda: %d %s, %d %s" % [colony.stock_of(c["input"]), GameConfig.RESOURCE_NAMES[c["input"]],
+				colony.stock_of(c["output"]), GameConfig.RESOURCE_NAMES[c["output"]]])
 		var names: Array[String] = []
 		for id in (b as Workshop).worker_ids:
 			names.append(colony.get_person(id).given_name)
 		lines.append("Ishlayapti: %s" % (", ".join(names) if not names.is_empty() else "hech kim"))
 	elif b is AnimalPen:
 		lines.append_array(_pen_lines(b))
-	elif b is CartShed:
-		var users: Array[String] = []
-		for v in colony.villagers:
-			if v.data.has_cart:
-				users.append(v.data.given_name)
-		lines.append("Aravalar: %d ta, bo'sh %d ta" % [colony.transport.cart_total(), colony.transport.carts_free()])
-		lines.append("Aravada: %s" % (", ".join(users) if not users.is_empty() else "hech kim"))
 	elif b is Well:
 		lines.append("Suv: %d/%d, kuniga %d qo'shiladi" % [int((b as Well).water), int(GameConfig.WELL_CAPACITY), int(colony.water.refill_per_day())])
 	elif b is Market:
@@ -775,6 +769,7 @@ func _market_lines() -> Array[String]:
 		"Narxlar: ovqat %d, o'tin %d, tosh %d" % [eco.prices["food"], eco.prices["wood"], eco.prices["stone"]],
 		"Bug'doy %d, un %d, non %d, asbob %d" % [eco.prices["wheat"], eco.prices["flour"], eco.prices["bread"], eco.prices["tools"]],
 		"Sut %d, tuxum %d, jun %d, pichan %d, dorivor o't %d" % [eco.prices["milk"], eco.prices["eggs"], eco.prices["wool"], eco.prices["hay"], eco.prices["herbs"]],
+		"Tuzlangan ovqat %d, tuz %d" % [eco.prices["dried"], eco.prices["salt"]],
 		"Kecha: ish haqi %d, savdo %d, soliq %d, yordam %d" % [y["wages"], y["sales"], y["tax"], y["aid"]],
 		"Oilalar (puli, uydagi ovqati):",
 	]
