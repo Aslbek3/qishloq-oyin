@@ -16,11 +16,11 @@ func build() -> void:
 	var w := footprint.x
 	var d := footprint.y
 	var h := 2.4
-	var stone_mat := make_material(GameConfig.STONE_WALL_COLOR)
-	var base_mat := make_material(GameConfig.STONE_DARK_COLOR)
+	var stone_mat := make_surface(GameConfig.STONE_WALL_COLOR, Surfaces.Kind.STONE)
+	var base_mat := make_surface(GameConfig.STONE_DARK_COLOR, Surfaces.Kind.STONE)
 	var wood_mat := make_material(GameConfig.WOOD_DARK_COLOR)
 	var iron_mat := make_material(Color("35383c"), 0.5)
-	var roof_mat := make_material(GameConfig.ROOF_WOOD_COLOR)
+	var roof_mat := make_surface(GameConfig.ROOF_WOOD_COLOR, Surfaces.Kind.SHINGLE)
 	var door_mat := make_material(GameConfig.WOOD_DOOR_COLOR)
 	var water_mat := make_material(GameConfig.WATER_COLOR, 0.2)
 
@@ -33,13 +33,13 @@ func build() -> void:
 	for sx in [-1.0, 1.0]:
 		add_box(Vector3(0.18, h, 0.18), Vector3(sx * (w * 0.5 - 0.15), 0.2 + h * 0.5, d * 0.5 - 0.15), wood_mat)
 	add_box(Vector3(w, 0.16, 0.16), Vector3(0, 0.2 + h, d * 0.5 - 0.15), wood_mat)
-	add_gabled_roof(w, d, 1.5, 0.2 + h, 0.3, roof_mat, wood_mat, true)
+	add_gabled_roof(w, d, 2.3, 0.2 + h, 0.4, roof_mat, make_surface(GameConfig.WOOD_WALL_COLOR, Surfaces.Kind.PLANK), true)
 
 	# qo'ra va mo'ri
 	add_box(Vector3(1.4, 0.8, 1.0), Vector3(1.5, 0.6, wall_z + 0.5), base_mat)
 	_ember = make_ember_material()
 	add_box(Vector3(0.9, 0.12, 0.6), Vector3(1.5, 1.04, wall_z + 0.5), _ember)
-	var top := 5.0
+	var top := 5.8
 	add_box(Vector3(0.75, top, 0.75), Vector3(1.5, top * 0.5, wall_z - 0.35), base_mat)
 	chimney_top = Vector3(1.5, top + 0.15, wall_z - 0.35)
 

@@ -626,6 +626,7 @@ func place_site(kind: String, pos: Vector2, rot_y: float) -> ConstructionSite:
 	site.position = Vector3(pos.x, placement_height(kind, pos, rot_y), pos.y)
 	site.rotation.y = rot_y
 	site.name = "Site_%s_%d" % [kind, _site_serial]
+	nature.clear_trees(Building.rect_polygon(BuildingFactory.metrics(kind)["footprint"], BuildingFactory.metrics(kind)["door"], pos, rot_y, GameConfig.TREE_NAV_RADIUS + 0.5))
 	_add_site(site)
 	return site
 
@@ -814,6 +815,8 @@ func _overlaps_roads(poly: PackedVector2Array) -> bool:
 	for seg in road_segments:
 		var a: Vector2 = seg[0]
 		var b: Vector2 = seg[1]
+		if poly[0].distance_to((a + b) * 0.5) > a.distance_to(b) * 0.5 + poly[0].distance_to(poly[2]) + GameConfig.ROAD_WIDTH + 2.0:
+			continue                         # uzoqdagi bo'lak: tez o'tkazib yuboriladi
 		var d := b - a
 		var road_poly := Building.oriented_rect(a, atan2(d.x, d.y), GameConfig.ROAD_WIDTH * 0.5 + 1.3, 0.0, d.length())
 		if not Geometry2D.intersect_polygons(poly, road_poly).is_empty():
@@ -849,14 +852,11 @@ func validate_field(center: Vector2, size: Vector2) -> String:
 			return "Boshqa qurilish"
 	if _overlaps_roads(poly):
 		return "Yo'l ustida"
+	if terrain.stream_hits(poly):
+		return "Soy bo'yi"
 	for f in fields:
 		if absf(center.x - f.position.x) < half.x + f.size.x * 0.5 + 0.5 and absf(center.y - f.position.z) < half.y + f.size.y * 0.5 + 0.5:
 			return "Boshqa dala"
-	for r in nature.tree_records:
-		if r["alive"]:
-			var tp: Vector3 = r["pos"]
-			if absf(tp.x - center.x) < half.x + 0.9 and absf(tp.z - center.y) < half.y + 0.9:
-				return "Daraxt"
 	for r in nature.rock_records:
 		if r["alive"]:
 			var rp: Vector3 = r["pos"]
@@ -879,6 +879,7 @@ func place_field(center: Vector2, size: Vector2) -> Field:
 		return null
 	wood -= GameConfig.FIELD_COST_WOOD
 	resources_changed.emit()
+	nature.clear_trees(_rect_polygon(center, size * 0.5 + Vector2.ONE * 0.9))
 	return add_field(center, size, field_height(center, size) + 0.04)
 
 
@@ -978,16 +979,13 @@ func validate_placement(kind: String, pos: Vector2, rot_y: float) -> String:
 			return "Boshqa qurilish"
 	if _overlaps_roads(poly):
 		return "Yo'l ustida"
+	if terrain.stream_hits(poly):
+		return "Soy bo'yi"
 	for f in fields:
 		var fpoly := _rect_polygon(Vector2(f.position.x, f.position.z), f.size * 0.5)
 		if not Geometry2D.intersect_polygons(poly, fpoly).is_empty():
 			return "Dala ustida"
 
-	for r in nature.tree_records:
-		if r["alive"]:
-			var tp: Vector3 = r["pos"]
-			if _point_in_rect(Vector2(tp.x, tp.z), pos, rot_y, fp, door, GameConfig.TREE_NAV_RADIUS + 0.5):
-				return "Daraxt"
 	for r in nature.rock_records:
 		if r["alive"]:
 			var rp: Vector3 = r["pos"]

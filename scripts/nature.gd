@@ -15,24 +15,22 @@ var avoid_circles: Array = []
 var avoid_segments: Array = []
 
 # --- O'yin mexanikasi uchun ma'lumotlar (2-bosqich) ---
-var tree_records: Array = []          # {pos, alive, claimed, bad, trunk_idx, foliage_idx, conifer}
+var tree_records: Array = []          # {pos, alive, claimed, bad, conifer, set, idx (bo'lakdagi o'rni)}
 var bush_positions: Array[Vector3] = []
 var rock_records: Array = []          # {pos, radius, alive, claimed, remaining, idx, basis}
 var herb_records: Array = []          # {pos, days (HERB_REGROW_DAYS = pishgan), claimed, bad, xform}
 var _herb_mm: MultiMesh
 var _rock_mm: MultiMesh
-var _trunk_mm: MultiMesh
-var _conifer_mm: MultiMesh
-var _round_mm: MultiMesh
 
 # --- Fasllar vizuali uchun (5-bosqich A): asl ranglar va tugunlar. Transformlarga tegilmaydi. ---
-var conifer_node: MultiMeshInstance3D
-var round_node: MultiMeshInstance3D
+var _tree_sets: Array[Dictionary] = []        # o'rmon bo'laklari: {"near", "far": MultiMesh, "round": bool}
+var _tree_meshes: Dictionary = {}
 var bush_node: MultiMeshInstance3D
 var rock_node: MultiMeshInstance3D
-var round_base_colors := PackedColorArray()   # bargli daraxtlarning asl (yoz) ranglari, foliage_idx bo'yicha
+var round_base_colors := PackedColorArray()   # bargli daraxtlarning asl (yoz) ranglari, round_idx bo'yicha
 var bush_base_colors := PackedColorArray()
 var rock_base_colors := PackedColorArray()
+var orchard_material: Material                # bargli daraxt materiali (SeasonVisuals beradi)
 
 
 func build() -> void:
@@ -44,6 +42,8 @@ func build() -> void:
 
 
 func _blocked(p: Vector2, margin: float) -> bool:
+	if terrain.stream_distance(p) < GameConfig.STREAM_HALF_WIDTH + 1.6 + margin:
+		return true
 	for c in avoid_circles:
 		var cv: Vector3 = c
 		if p.distance_to(Vector2(cv.x, cv.y)) < cv.z + margin:
@@ -70,14 +70,15 @@ func _build_trees() -> void:
 	density.frequency = 0.035
 
 	var placed: Array[Vector2] = []
-	var conifers: Array = []
-	var rounds: Array = []
-	var all_trunks: Array = []
+	var chunks := {}                      # Vector3i(x, z, tur) -> daraxtlar
 
 	var attempts := 0
 	while placed.size() < GameConfig.TREE_COUNT and attempts < GameConfig.TREE_COUNT * 60:
 		attempts += 1
 		var p := _random_ring_point(GameConfig.FOREST_MIN_RADIUS, GameConfig.FOREST_MAX_RADIUS)
+		var open := 0.5 + 0.5 * cos(p.angle() - GameConfig.FOREST_OPEN_DIR)
+		if p.length() < lerpf(GameConfig.FOREST_MIN_RADIUS, GameConfig.FOREST_OPEN_RADIUS, smoothstep(0.1, 0.7, open)):
+			continue
 		var dn := density.get_noise_2d(p.x, p.y) * 0.5 + 0.5
 		if rng.randf() > clampf(dn * 1.7, 0.12, 1.0):
 			continue
@@ -99,37 +100,72 @@ func _build_trees() -> void:
 		var pos := Vector3(p.x, terrain.height_at(p.x, p.y) - 0.1, p.y)
 		var xf := Transform3D(basis, pos)
 		var rec := {"pos": Vector3(p.x, pos.y + 0.1, p.y), "alive": true, "claimed": -1, "bad": false,
-			"trunk_idx": all_trunks.size(), "conifer": is_conifer,
-			"foliage_idx": conifers.size() if is_conifer else rounds.size(),
-			"xform": xf, "cut_days": 0}
-		tree_records.append(rec)
+			"conifer": is_conifer, "xform": xf, "cut_days": 0}
 		var col: Color
 		if is_conifer:
 			col = GameConfig.NEEDLE_COLOR.lerp(GameConfig.NEEDLE_ALT_COLOR, rng.randf())
-			conifers.append({"xform": xf, "color": col})
 		else:
 			col = GameConfig.LEAF_COLOR.lerp(GameConfig.LEAF_ALT_COLOR, rng.randf())
-			rounds.append({"xform": xf, "color": col})
-		all_trunks.append({"xform": xf, "color": Color.WHITE})
+			rec["round_idx"] = round_base_colors.size()
+			round_base_colors.append(col)
+		var key := Vector3i(floori(p.x / GameConfig.TREE_CHUNK), floori(p.y / GameConfig.TREE_CHUNK), int(is_conifer))
+		if not chunks.has(key):
+			chunks[key] = []
+		rec["set"] = key
+		rec["idx"] = chunks[key].size()
+		chunks[key].append({"xform": xf, "color": col})
+		tree_records.append(rec)
 
-	var trunk_mat := StandardMaterial3D.new()
-	trunk_mat.albedo_color = GameConfig.TRUNK_COLOR
-	trunk_mat.roughness = 1.0
-	var foliage_mat := _vertex_color_material()
+	# o'rmon bo'laklarga bo'lingan: yaqinda batafsil shakl, uzoqda sodda; soya doim sodda shakldan
+	var index := {}
+	for key: Vector3i in chunks:
+		index[key] = _tree_sets.size()
+		_tree_sets.append(_make_tree_set(chunks[key], key.z == 1))
+	for r in tree_records:
+		r["set"] = index[r["set"]]
 
-	var trunk_node := _make_multimesh(_make_trunk_mesh(), trunk_mat, all_trunks, false)
-	var conifer_node_ := _make_multimesh(_make_conifer_mesh(), foliage_mat, conifers, true)
-	var round_node_ := _make_multimesh(_make_round_mesh(), foliage_mat, rounds, true)
-	conifer_node = conifer_node_
-	round_node = round_node_
-	_trunk_mm = trunk_node.multimesh
-	_conifer_mm = conifer_node_.multimesh
-	_round_mm = round_node_.multimesh
-	add_child(trunk_node)
-	add_child(conifer_node_)
-	add_child(round_node_)
-	for it in rounds:
-		round_base_colors.append(it["color"])
+
+func tree_mesh(is_conifer: bool, near: bool) -> Mesh:
+	var key := Vector2i(int(is_conifer), int(near))
+	if not _tree_meshes.has(key):
+		_tree_meshes[key] = TreeMeshes.conifer(near) if is_conifer else TreeMeshes.broadleaf(near)
+	return _tree_meshes[key]
+
+
+func _make_tree_set(items: Array, is_conifer: bool) -> Dictionary:
+	var edge := GameConfig.TREE_LOD_DISTANCE
+	var near := make_multimesh(tree_mesh(is_conifer, true), null, items, true)
+	near.visibility_range_end = edge
+	near.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var far := make_multimesh(tree_mesh(is_conifer, false), null, items, true)
+	far.visibility_range_begin = edge
+	var shade := MultiMeshInstance3D.new()
+	shade.multimesh = far.multimesh
+	shade.visibility_range_end = edge
+	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	for node: MultiMeshInstance3D in [near, far, shade]:
+		node.set_meta("tree", "conifer" if is_conifer else "round")      # SeasonVisuals material beradi
+		add_child(node)
+	return {"near": near.multimesh, "far": far.multimesh, "round": not is_conifer}
+
+
+## Hovlidagi mevali daraxtlar: kesilmaydi, faqat ko'rinish.
+func make_orchard(spots: Array) -> MultiMeshInstance3D:
+	var items: Array = []
+	for i in range(spots.size()):
+		var s := GameConfig.ORCHARD_SCALE * (0.9 + 0.2 * fposmod(i * 0.37, 1.0))
+		items.append({"xform": Transform3D(Basis(Vector3.UP, i * 2.1).scaled(Vector3(s * 1.15, s, s * 1.15)), spots[i]), "color": GameConfig.LEAF_ALT_COLOR})
+	var node := make_multimesh(tree_mesh(false, true), null, items, true)
+	node.set_meta("tree", "round")
+	node.material_override = orchard_material
+	return node
+
+
+## Bargli daraxt rangi (SeasonVisuals): i = round_idx.
+func set_round_color(r: Dictionary, c: Color) -> void:
+	var t: Dictionary = _tree_sets[r["set"]]
+	t["near"].set_instance_color(r["idx"], c)
+	t["far"].set_instance_color(r["idx"], c)
 
 
 ## Eng yaqin tirik, band qilinmagan daraxt indeksi (yo'q bo'lsa -1).
@@ -160,12 +196,19 @@ func cut_tree(i: int) -> void:
 	obstacles_changed.emit()
 
 
+## Bino, dala yoki yo'l qo'yilganda ustidagi daraxtlar tozalanadi (o'tin bermaydi).
+func clear_trees(poly: PackedVector2Array) -> void:
+	for i in range(tree_records.size()):
+		if tree_records[i]["alive"] and Geometry2D.is_point_in_polygon(Vector2(tree_records[i]["pos"].x, tree_records[i]["pos"].z), poly):
+			cut_tree(i)
+
+
 func _set_tree_scale(r: Dictionary, s: float) -> void:
 	var xf: Transform3D = r["xform"]
 	xf.basis = xf.basis * Basis.from_scale(Vector3(s, s, s))
-	_trunk_mm.set_instance_transform(r["trunk_idx"], xf)
-	var mm := _conifer_mm if r["conifer"] else _round_mm
-	mm.set_instance_transform(r["foliage_idx"], xf)
+	var t: Dictionary = _tree_sets[r["set"]]
+	t["near"].set_instance_transform(r["idx"], xf)
+	t["far"].set_instance_transform(r["idx"], xf)
 
 
 ## Har o'yin kunida bir marta: kesilgan daraxtlar o'rnida nihol chiqadi va asta katta daraxtga aylanadi.
@@ -282,50 +325,6 @@ func _update_rock(r: Dictionary) -> void:
 	_rock_mm.set_instance_transform(r["idx"], Transform3D(b.scaled(Vector3(f, f, f)), r["pos"]))
 
 
-func _make_trunk_mesh() -> Mesh:
-	var m := CylinderMesh.new()
-	m.top_radius = 0.09
-	m.bottom_radius = 0.15
-	m.height = 1.8
-	m.radial_segments = 6
-	m.rings = 1
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.append_from(m, 0, Transform3D(Basis.IDENTITY, Vector3(0, 0.9, 0)))
-	return st.commit()
-
-
-func _make_conifer_mesh() -> Mesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# [radius, past y, balandlik]
-	for layer in [[1.05, 0.9, 1.7], [0.8, 1.8, 1.5], [0.52, 2.6, 1.3]]:
-		var cone := CylinderMesh.new()
-		cone.top_radius = 0.0
-		cone.bottom_radius = layer[0]
-		cone.height = layer[2]
-		cone.radial_segments = 7
-		cone.rings = 1
-		st.append_from(cone, 0, Transform3D(Basis.IDENTITY, Vector3(0, layer[1] + layer[2] * 0.5, 0)))
-	return st.commit()
-
-
-func _make_round_mesh() -> Mesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# [radius, x, y, z]
-	for blob in [[1.2, 0.0, 2.3, 0.0], [0.85, 0.7, 2.95, 0.2], [0.8, -0.6, 2.75, -0.4]]:
-		var sph := SphereMesh.new()
-		sph.radius = 1.0
-		sph.height = 2.0
-		sph.radial_segments = 8
-		sph.rings = 4
-		var r: float = blob[0]
-		var b := Basis.from_scale(Vector3(r, r * 0.85, r))
-		st.append_from(sph, 0, Transform3D(b, Vector3(blob[1], blob[2], blob[3])))
-	return st.commit()
-
-
 # ------------------------------------------------------------
 # Toshlar va butalar
 # ------------------------------------------------------------
@@ -334,7 +333,7 @@ func _build_rocks() -> void:
 	var tries := 0
 	while items.size() < GameConfig.ROCK_COUNT and tries < 2000:
 		tries += 1
-		var p := _random_ring_point(14.0, 94.0)
+		var p := _random_ring_point(14.0, GameConfig.FOREST_MAX_RADIUS)
 		if _blocked(p, 2.0):
 			continue
 		var s := rng.randf_range(0.6, 1.9)
@@ -346,16 +345,64 @@ func _build_rocks() -> void:
 		items.append({"xform": Transform3D(basis, pos), "color": Color(col.r * shade, col.g * shade, col.b * shade)})
 		rock_records.append({"pos": pos, "radius": maxf(sc.x, sc.z) * 0.5 + 0.4, "alive": true, "claimed": -1,
 			"remaining": GameConfig.ROCK_STONE_AMOUNT, "idx": items.size() - 1, "basis": basis})
-	var mesh := SphereMesh.new()
-	mesh.radius = 0.5
-	mesh.height = 1.0
-	mesh.radial_segments = 6
-	mesh.rings = 3
-	rock_node = _make_multimesh(mesh, _vertex_color_material(), items, true)
+	var mesh := _make_rock_mesh()
+	rock_node = make_multimesh(mesh, _vertex_color_material(), items, true)
 	_rock_mm = rock_node.multimesh
 	add_child(rock_node)
 	for it in items:
 		rock_base_colors.append(it["color"])
+
+
+## Qirrali xarsang: yassi yuzali, biroz qiyshiq.
+func _make_rock_mesh() -> Mesh:
+	var own := RandomNumberGenerator.new()
+	own.seed = 4
+	var pts: Array = []
+	for j in range(4):
+		var row: Array[Vector3] = []
+		for i in range(7):
+			var a := TAU * (i % 7) / 7.0
+			var y := -0.5 + j / 3.0
+			var r: float = [0.46, 0.56, 0.44, 0.16][j]
+			row.append(Vector3(cos(a) * r, y, sin(a) * r) + Vector3(own.randf_range(-0.07, 0.07), own.randf_range(-0.07, 0.07), own.randf_range(-0.07, 0.07)))
+		pts.append(row)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	for j in range(3):
+		for i in range(7):
+			var k := (i + 1) % 7
+			for v: Vector3 in [pts[j][i], pts[j + 1][k], pts[j][k], pts[j][i], pts[j + 1][i], pts[j + 1][k]]:
+				st.set_color(Color.WHITE)
+				st.add_vertex(v)
+	for i in range(7):
+		for v: Vector3 in [Vector3(0, 0.55, 0), pts[3][(i + 1) % 7], pts[3][i]]:
+			st.set_color(Color.WHITE)
+			st.add_vertex(v)
+	st.generate_normals()
+	return st.commit()
+
+
+## Buta: tarqoq barg bo'laklari (silliq shar emas).
+func _make_bush_mesh() -> Mesh:
+	var own := RandomNumberGenerator.new()
+	own.seed = 6
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(70):
+		var y := (i + 0.5) / 70.0
+		var a := i * 2.39996
+		var dir := Vector3(cos(a) * sqrt(1.0 - y * y), y, sin(a) * sqrt(1.0 - y * y))
+		var p := dir * own.randf_range(0.3, 0.56)
+		var face := (dir + Vector3(own.randf_range(-1, 1), own.randf_range(-1, 1), own.randf_range(-1, 1)) * 0.6).normalized()
+		var u := face.cross(Vector3.UP if absf(face.y) < 0.9 else Vector3.RIGHT).normalized()
+		var w := face.cross(u)
+		var k := own.randf_range(0.6, 0.8) + 0.45 * y
+		for v: Vector3 in [p - u * 0.16, p + w * 0.13, p + u * 0.16, p - u * 0.16, p + u * 0.16, p - w * 0.13]:
+			st.set_normal((dir + Vector3(0, 0.4, 0)).normalized())
+			st.set_color(Color(k, k, k))
+			st.add_vertex(v)
+	return st.commit()
 
 
 func _build_bushes() -> void:
@@ -363,22 +410,19 @@ func _build_bushes() -> void:
 	var tries := 0
 	while items.size() < GameConfig.BUSH_COUNT and tries < 3000:
 		tries += 1
-		var p := _random_ring_point(13.0, 95.0)
+		var p := _random_ring_point(13.0, GameConfig.FOREST_MAX_RADIUS)
 		if _blocked(p, 1.5):
 			continue
-		var s := rng.randf_range(0.8, 1.6)
+		var s := rng.randf_range(1.1, 2.1)
 		var sc := Vector3(s * rng.randf_range(1.0, 1.4), s * rng.randf_range(0.7, 1.0), s * rng.randf_range(1.0, 1.4))
 		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(sc)
 		var pos := Vector3(p.x, terrain.height_at(p.x, p.y) + sc.y * 0.2, p.y)
 		var col: Color = GameConfig.BUSH_COLOR.lerp(GameConfig.LEAF_COLOR, rng.randf() * 0.6)
 		items.append({"xform": Transform3D(basis, pos), "color": col})
 		bush_positions.append(Vector3(p.x, pos.y, p.y))
-	var mesh := SphereMesh.new()
-	mesh.radius = 0.5
-	mesh.height = 1.0
-	mesh.radial_segments = 6
-	mesh.rings = 3
-	bush_node = _make_multimesh(mesh, _vertex_color_material(), items, true)
+	var mat := _vertex_color_material()
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	bush_node = make_multimesh(_make_bush_mesh(), mat, items, true)
 	add_child(bush_node)
 	for it in items:
 		bush_base_colors.append(it["color"])
@@ -499,7 +543,7 @@ func _vertex_color_material() -> StandardMaterial3D:
 	return m
 
 
-func _make_multimesh(mesh: Mesh, material: Material, items: Array, use_color: bool) -> MultiMeshInstance3D:
+func make_multimesh(mesh: Mesh, material: Material, items: Array, use_color: bool) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = use_color

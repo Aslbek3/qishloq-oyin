@@ -7,75 +7,83 @@ extends RefCounted
 # DUNYO / YER
 # ============================================================
 const WORLD_SEED := 20240611          # bir xil seed = har safar bir xil qishloq
-const WORLD_SIZE := 200.0             # yer 200x200 birlik
-const TERRAIN_CELLS := 160            # yer to'rining bo'linishi (ko'p = silliqroq, og'irroq)
+const WORLD_SIZE := 280.0             # yer 280x280 metr
+const TERRAIN_CELLS := 224            # yer to'rining bo'linishi (ko'p = silliqroq, og'irroq)
 const TERRAIN_AMPLITUDE := 3.5        # tepaliklarning maksimal balandligi
 const TERRAIN_NOISE_FREQ := 0.011     # kichik = kengroq tepaliklar
-const FLAT_RADIUS := 44.0             # markazdagi to'liq tekis doira radiusi
+const FLAT_RADIUS := 80.0             # markazdagi to'liq tekis doira radiusi
 const BLEND_RADIUS := 34.0            # tekislikdan tepalikka o'tish kengligi
 
 # ============================================================
 # QISHLOQ JOYLASHUVI
 # ============================================================
-# Maydon atrofidagi bino turlari (soat yo'nalishi bo'yicha). Tartibni o'zgartirish mumkin.
-const VILLAGE_PLAN := ["hut", "stone", "hut", "stone", "barn", "stone", "hut", "stone", "barn", "hut"]
-# Har bir turdagi bino markazdan qancha masofada turishi
-const RING_RADIUS := {"hut": 21.0, "stone": 23.0, "barn": 31.0}
-const RING_ANGLE_OFFSET := 0.35       # halqani aylantirish (radian)
-const PLAZA_RADIUS := 10.0
+# Asosiy ko'cha (g'arbdan sharqqa, maydon orqali) va undan chiqadigan tor ko'chalar: egri chiziq nuqtalari (x, z)
+const STREET_POINTS := [Vector2(-180, -20), Vector2(-130, -34), Vector2(-92, -30), Vector2(-60, -14), Vector2(-34, 0), Vector2(-14, 8), Vector2(6, 8.5), Vector2(26, 3), Vector2(46, -3), Vector2(68, 0), Vector2(94, 6), Vector2(130, 2), Vector2(180, 14)]
+const LANES := [
+	[Vector2(-27, 3.4), Vector2(-29, -10), Vector2(-24, -26), Vector2(-28, -46), Vector2(-20, -66), Vector2(-26, -92)],
+	[Vector2(27, 2.7), Vector2(33, 16), Vector2(30, 32), Vector2(38, 50), Vector2(34, 72), Vector2(42, 100)],
+]
+const LANE_WIDTH := 1.5               # tor ko'cha rasmi (asosiy ko'cha ROAD_WIDTH)
+# Boshlang'ich binolar: [turi, joyi]. Old tomoni o'zi eng yaqin yo'lga buriladi.
+const VILLAGE_LOTS := [
+	["hut", Vector2(-14.5, -2)], ["stone", Vector2(-13, 17)], ["hut", Vector2(3, 18)], ["stone", Vector2(17, -4.5)],
+	["barn", Vector2(-37.5, -12)], ["stone", Vector2(-16.5, -22)], ["hut", Vector2(-31, 10.5)], ["stone", Vector2(43, 8.5)],
+	["barn", Vector2(35, -11.5)], ["hut", Vector2(23, 20)],
+]
+const LOT_TURN := 0.09                # uylar biroz qiyshiq turadi (radian)
+const PLAZA_RADIUS := 8.0
 const ROAD_WIDTH := 2.4
-const ROAD_HEIGHT := 0.06
-const ROAD_Y := 0.05
-const OUT_ROAD_LENGTH := 41.0         # qishloqdan tashqariga chiqadigan yo'llar uzunligi
 
 # ============================================================
 # BINO O'LCHAMLARI (kenglik X, balandlik Y, chuqurlik Z)
 # ============================================================
 const HUT_SIZE := Vector3(4.0, 2.4, 4.4)
-const HUT_ROOF_HEIGHT := 2.2
+const HUT_ROOF_HEIGHT := 3.0
 const STONE_SIZE := Vector3(6.4, 3.2, 5.0)
-const STONE_ROOF_HEIGHT := 2.3
+const STONE_ROOF_HEIGHT := 3.3
 const BARN_SIZE := Vector3(11.0, 3.1, 5.6)
-const BARN_ROOF_HEIGHT := 1.45
+const BARN_ROOF_HEIGHT := 3.6
 
 # ============================================================
 # DARAXT, TOSH, BUTA
 # ============================================================
-const TREE_COUNT := 250               # 150..300
-const FOREST_MIN_RADIUS := 47.0
-const FOREST_MAX_RADIUS := 97.0
-const TREE_MIN_DISTANCE := 2.4        # daraxtlar orasidagi minimal masofa
-const ROCK_COUNT := 34
-const BUSH_COUNT := 80
+const TREE_COUNT := 640
+const FOREST_MIN_RADIUS := 46.0
+const FOREST_MAX_RADIUS := 137.0
+const FOREST_OPEN_RADIUS := 88.0      # ochiq o'tloq tomonda o'rmon shundan boshlanadi (qurish uchun joy)
+const FOREST_OPEN_DIR := 0.9          # ochiq tomon yo'nalishi (radian: 0 = sharq, 1.57 = janub)
+const TREE_MIN_DISTANCE := 2.6        # daraxtlar orasidagi minimal masofa
+const ROCK_COUNT := 52
+const BUSH_COUNT := 170
 const ROAD_CLEARANCE := 4.5           # yo'ldan daraxtgacha masofa
 
 # ============================================================
 # RANGLAR — biroz xira, tabiiy (Banished kabi)
 # ============================================================
 # Yer
-const GRASS_COLOR := Color("4b5a32")
-const GRASS_DRY_COLOR := Color("5e5a3a")
-const GRASS_DARK_COLOR := Color("36442a")
+const GRASS_COLOR := Color("4f5c30")
+const GRASS_DRY_COLOR := Color("6b663c")
+const GRASS_DARK_COLOR := Color("3b4a28")
 const DIRT_COLOR := Color("5a4a36")
-const ROAD_COLOR := Color("5b4833")
-const PLAZA_COLOR := Color("736a58")
+const ROAD_COLOR := Color("775f45")
+const PLAZA_COLOR := Color("8b8271")
 
 # Yog'och
-const WOOD_WALL_COLOR := Color("5e4630")
-const WOOD_DARK_COLOR := Color("3d2d1e")
-const WOOD_BARN_COLOR := Color("594530")
+const WOOD_WALL_COLOR := Color("77593c")
+const WOOD_DARK_COLOR := Color("503d2b")
+const WOOD_BARN_COLOR := Color("7a5f43")
 const WOOD_DOOR_COLOR := Color("372819")
 
 # Tom
-const THATCH_COLOR := Color("8c7a4a")       # somon
-const ROOF_WOOD_COLOR := Color("4a3626")    # to'q jigarrang
-const ROOF_RED_COLOR := Color("77422f")     # qizg'ish-jigarrang (tosh uy)
+const THATCH_COLOR := Color("8c7b57")       # somon
+const ROOF_WOOD_COLOR := Color("6b5642")    # to'q jigarrang
+const ROOF_RED_COLOR := Color("6f4c3c")     # qizg'ish-jigarrang (tosh uy)
 const ROOF_BARN_COLOR := Color("4d3b2b")
 
 # Tosh
-const STONE_WALL_COLOR := Color("7b7b75")
-const STONE_DARK_COLOR := Color("55554f")
-const STONE_LIGHT_COLOR := Color("8e8d85")
+const STONE_WALL_COLOR := Color("938c7d")
+const STONE_DARK_COLOR := Color("6f6a5f")
+const STONE_LIGHT_COLOR := Color("a59d8c")
 
 # Boshqa detallar
 const GLASS_COLOR := Color("1d242b")
@@ -84,27 +92,27 @@ const WATER_COLOR := Color("1f2e36")
 
 # Daraxt, tosh, buta
 const TRUNK_COLOR := Color("4a3828")
-const NEEDLE_COLOR := Color("27402d")
-const NEEDLE_ALT_COLOR := Color("34492b")
-const LEAF_COLOR := Color("4f5a2c")
-const LEAF_ALT_COLOR := Color("6a6a30")
-const BUSH_COLOR := Color("3c4d28")
-const ROCK_COLOR := Color("77766f")
+const NEEDLE_COLOR := Color("2b3e28")
+const NEEDLE_ALT_COLOR := Color("3a4c2b")
+const LEAF_COLOR := Color("465728")
+const LEAF_ALT_COLOR := Color("5e6a30")
+const BUSH_COLOR := Color("4a5c2b")
+const ROCK_COLOR := Color("8a867b")
 
 # ============================================================
 # YORUG'LIK VA MUHIT (shimoliy, sovuq va og'ir atmosfera)
 # ============================================================
 const SUN_ROTATION_DEG := Vector3(-38.0, -52.0, 0.0)   # quyosh qiyaligi va yo'nalishi
 const SUN_COLOR := Color("ffdcb0")                      # iliq
-const SUN_ENERGY := 1.15
+const SUN_ENERGY := 1.7
 const SUN_SHADOW_BLUR := 2.0                            # katta = yumshoqroq soya
-const AMBIENT_ENERGY := 0.95
-const SKY_TOP_COLOR := Color("4c6479")
-const SKY_HORIZON_COLOR := Color("9aa8ae")
+const AMBIENT_ENERGY := 0.62
+const SKY_TOP_COLOR := Color("4a78a8")
+const SKY_HORIZON_COLOR := Color("b4c4cc")
 const SKY_GROUND_COLOR := Color("5a6366")
-const FOG_COLOR := Color("8e9ca3")
-const FOG_DENSITY := 0.0055
-const SATURATION := 0.88
+const FOG_COLOR := Color("a9bac4")
+const FOG_DENSITY := 0.0013
+const SATURATION := 0.94
 const CONTRAST := 1.06
 
 # ============================================================
@@ -114,6 +122,8 @@ const CONTRAST := 1.06
 const GFX_MSAA := Viewport.MSAA_2X                                      # qirralar silliqligi
 const GFX_SHADOW_QUALITY := RenderingServer.SHADOW_QUALITY_SOFT_LOW     # soya chetining silliqligi
 const GFX_SSAO := false                  # burchaklardagi mayin soya (eng qimmat effektlardan biri)
+const GFX_SHADOW_SPLITS := 2             # quyosh soyasi xaritasi necha bo'lak (2 yoki 4): har bo'lak o'rmonni qayta chizadi
+const GFX_SHADOW_DISTANCE := 170.0       # soya shu masofagacha (metr)
 const GFX_GLOW_SMOOTH := false           # yarqirashni silliqroq kattalashtirish
 const GFX_SKY_RADIANCE := Sky.RADIANCE_SIZE_32    # osmon aksi har kadrda qayta chiziladi, shuning uchun kichik
 const GFX_MAX_3D_PIXELS := 1000000.0     # 3D qism shundan ko'p pikselda chizilmaydi (1280x720 to'liq sig'adi)
@@ -130,6 +140,77 @@ const FPS_COLOR_MID := Color("f0d060")
 const FPS_COLOR_BAD := Color("ff7a66")
 
 # ============================================================
+# XARITA KO'RINISHI (scripts/looks/): hammasi koddan, rasm va model fayllarsiz
+# ============================================================
+const LOOK_NOISE_SIZE := 256          # naqsh teksturasi (piksel)
+const LOOK_TERRAIN_SIZE := 340.0      # batafsil chiziladigan yer (o'yin maydoni 280, qolgani atrof)
+const LOOK_TERRAIN_CELLS := 240
+const LOOK_REFRESH := 0.5             # yangi bino, dala, yo'l uchun yer va hovlilar tekshiruvi (sekund)
+const GROUND_MAP_PIXELS := 1024        # yo'l va so'qmoqlar chizilgan yer xaritasi
+
+# --- Soy va ko'prik: soy sayoz, kechib o'tsa bo'ladi; yonida qurilmaydi ---
+const STREAM_POINTS := [Vector2(104, -180), Vector2(90, -142), Vector2(100, -106), Vector2(90, -74), Vector2(102, -44), Vector2(95, -18), Vector2(97, 6), Vector2(88, 32), Vector2(98, 58), Vector2(91, 88), Vector2(102, 116), Vector2(93, 146), Vector2(100, 180)]
+const STREAM_X_CENTER := 96.0         # soy shu x atrofida oqadi
+const STREAM_X_REACH := 26.0          # bundan uzoqda soygacha masofa hisoblanmaydi
+const STREAM_HALF_WIDTH := 2.7
+const STREAM_VALLEY := 13.0           # qirg'oqdan shu masofagacha yer soyga qarab pasayadi
+const STREAM_DEPTH := 0.95
+const STREAM_WATER_Y := -0.42
+const STREAM_DEEP_COLOR := Color("2c4a48")
+const STREAM_SHALLOW_COLOR := Color("5c7466")
+const SAND_COLOR := Color("7d6f54")
+const BRIDGE_LENGTH := 12.0
+const BRIDGE_WIDTH := 3.6
+const BRIDGE_RISE := 0.35
+const REED_COUNT := 560
+const REED_COLOR := Color("7c8446")
+
+# --- Ufq: tepaliklar va uzoq o'rmon (bosib bo'lmaydi) ---
+const HILL_START := 165.0
+const HILL_FULL := 460.0
+const HILL_HEIGHT := 46.0
+const FAR_LAND_RADIUS := 690.0
+const FAR_TREE_COUNT := 2600
+const FAR_TREE_RADIUS := 450.0
+const FAR_TREE_DETAIL := 200.0        # shu radiusgacha chetdagi daraxtlar ham o'rmondagidek shaklda
+
+# --- O'rmon, o't, maydon ---
+const TREE_CHUNK := 40.0              # o'rmon bo'lagi (metr): ko'rinmagani chizilmaydi
+const TREE_LOD_DISTANCE := 62.0       # shundan uzoqda daraxt sodda shaklda (kichik = tezroq)
+const FOREST_FLOOR_RADIUS := 3.6      # daraxt tagidagi xazon
+const LITTER_COLOR := Color("5b4a30")
+const PLAZA_COBBLE_RADIUS := 3.9      # quduq atrofida yotqizilgan tosh
+# bosilgan yer dog'lari: (x, z, radius)
+const PLAZA_WEAR := [Vector3(0, 0, 5.2), Vector3(2.5, 4.5, 4.2), Vector3(-3, 5.5, 4.4), Vector3(5, 7.5, 3.4), Vector3(-7, 7.5, 3.6)]
+const GRASS_CHUNK := 28.0
+const GRASS_PER_M2 := 1.3             # o't tuplari zichligi (kichik = tezroq)
+const GRASS_FADE_FROM := 38.0         # kameradan shu masofada o't kichraya boshlaydi
+const GRASS_FADE_TO := 62.0
+const FLOWER_SHARE := 0.02
+const FLOWER_COLORS := [Color("d8d2b8"), Color("c9b04a"), Color("9a6f9c")]
+
+# --- Uylar va hovlilar ---
+const DAUB_COLOR := Color("b5a585")   # loy suvoq
+const THATCH_OLD_COLOR := Color("786b50")
+const HUT_LOG_SHARE := 0.35           # kulbalarning shuncha ulushi xodadan, qolgani suvoqli sinch
+const ROOF_THATCH_THICK := 0.34
+const ROOF_THATCH_ROUGH := 0.24       # tom cho'kishi va notekisligi (metr)
+const ROOF_SHINGLE_THICK := 0.14
+const ROOF_SHINGLE_ROUGH := 0.11
+const DOOR_PATH_MAX := 18.0           # eshikdan shuncha yaqin yo'lgacha so'qmoq chiziladi
+const YARD_DEPTH := {"hut": 7.5, "stone": 9.0, "barn": 6.0}      # uy orqasidagi hovli chuqurligi
+const YARD_SIDE := 1.4                # hovli uydan yon tomonga shuncha keng
+const YARD_MIN_DEPTH := 3.5
+const YARD_VISIBLE := 170.0
+const WATTLE_COLOR := Color("6f5a40")
+const GARDEN_COLORS := [Color("6d8a4a"), Color("8a9a4a"), Color("55753a")]
+const ORCHARD_SCALE := 1.15
+const CROP_ROW := 0.62                # ekin qatorlari orasi
+const CROP_STEP := 0.42
+const FURROW_HEIGHT := 0.16
+const CLOUD_COVER := 0.75             # osmondagi bulutlar quyuqligi
+
+# ============================================================
 # KAMERA
 # ============================================================
 const CAM_START_DISTANCE := 75.0
@@ -143,7 +224,7 @@ const CAM_ZOOM_STEP := 0.9            # g'ildirak bir bosishda
 const CAM_DRAG_FACTOR := 0.0016       # o'rta tugma bilan tortish sezgirligi
 const CAM_EDGE_MARGIN := 12.0         # ekran chetidan necha piksel
 const CAM_SMOOTHING := 10.0
-const CAM_BOUNDS := 80.0              # kamera fokusi shu chegaradan chiqmaydi
+const CAM_BOUNDS := 118.0              # kamera fokusi shu chegaradan chiqmaydi
 
 # ============================================================
 # 2-BOSQICH: ODAMLAR, ISH, VAQT
@@ -198,7 +279,7 @@ const DAY_LENGTH_SECONDS := 120.0     # 1 o'yin kuni = 2 daqiqa (1x tezlikda)
 const START_TIME := 0.30
 const NIGHT_START := 0.78             # shu paytdan hamma uyiga qaytadi
 const NIGHT_END := 0.24
-const SUN_MAX_ELEVATION := 62.0
+const SUN_MAX_ELEVATION := 52.0
 
 # Kasb kiyim ranglari
 const CLOTHES_IDLE := Color("66707a")
@@ -209,7 +290,7 @@ const SELECTION_COLOR := Color("e8c14a")
 
 # Kechasi osmon/yorug'lik
 const DAWN_SUN_COLOR := Color("ff9d5c")
-const AMBIENT_DAY_COLOR := Color("98a8b2")
+const AMBIENT_DAY_COLOR := Color("a3b4c6")
 # --- TUNGI YORUG'LIK: ENG KERAKLI SOZLAMALAR (o'zingiz sozlang) ---
 const AMBIENT_NIGHT_COLOR := Color("4c6592")   # tungi umumiy yorug'lik rangi
 const AMBIENT_NIGHT_ENERGY := 1.35             # tungi ambient KUCHI (kattaroq = yorqinroq tun)
@@ -248,6 +329,8 @@ const BUILD_CARRY := 10               # quruvchi bir safarda ko'taradigan materi
 const BUILD_MAX_WORKERS := 3          # bitta qurilishda bir vaqtda ishlovchilar
 const BUILD_MAX_HEIGHT_DIFF := 0.8    # poydevor ostida ruxsat etilgan balandlik farqi
 const BUILD_ROTATE_STEP_DEG := 15.0   # R tugmasi bir bosishda
+const BUILD_SNAP := 6.0               # joy band bo'lsa, bino shu masofadagi eng yaqin bo'sh joyga suriladi
+const BUILD_FACE_ROAD := 35.0         # shu masofadagi yo'lga eshigi bilan buriladi
 const BUILD_EDGE_MARGIN := 14.0       # xarita chetidan qancha ichkarida qurish mumkin
 
 # Boshlang'ich zaxira
@@ -365,9 +448,8 @@ const START_SEASON_DAY := 2             # boshlang'ich fasl ichida o'yin shu kun
 # oralig'ida silliq (cheksiz) interpolatsiya qilinadi.
 
 # --- Yer ---
-const SEASON_GROUND_COLORS := [Color("66883a"), Color("4b5a32"), Color("75592f"), Color("7d8588")]
+const SEASON_GROUND_COLORS := [Color("55682f"), Color("4f5c30"), Color("6e5c34"), Color("7d8588")]
 const SEASON_GROUND_K := [0.75, 0.0, 0.8, 0.85]        # yer asl ranglari o'rniga fasl rangi ulushi (yoz = asl)
-const SEASON_SKIRT_K := [0.75, 0.0, 0.8, 0.85]
 
 # --- Qor (phase bo'yicha: 0..4) ---
 const SNOW_START_PHASE := 2.85        # kuz oxirida qor boshlanadi
@@ -375,21 +457,17 @@ const SNOW_FULL_PHASE := 3.25         # qishda to'liq qor
 const SNOW_MELT_START_PHASE := 0.0    # bahor boshida erishni boshlaydi
 const SNOW_MELT_END_PHASE := 0.5      # bahor o'rtasida butunlay yo'qoladi
 const SNOW_COLOR := Color("e9eff3")
-const SNOW_ROAD_AMOUNT := 0.85        # yo'l/maydonga qor ulushi (1 = yer bilan teng)
-const SNOW_PLAZA_AMOUNT := 0.7
 const SNOW_ROCK_AMOUNT := 0.6
 const SNOW_BUSH_AMOUNT := 0.7
-const SNOW_ROOF_THICKNESS := 0.13     # tom qori qalinligi (metr)
-const SNOW_ROOF_MIN := 0.12           # shundan kam qorda tom qori ko'rinmaydi
 
 # --- Barglar ---
 const LEAF_GROW_START_PHASE := 0.1    # bahorda barglar chiqa boshlaydi
 const LEAF_GROW_END_PHASE := 0.7
 const LEAF_FALL_START_PHASE := 2.4    # kuzda barglar to'kila boshlaydi
 const LEAF_FALL_END_PHASE := 3.1      # qishda butunlay yalang'och
-const SEASON_LEAF_SPRING := Color("8cb040")
+const SEASON_LEAF_SPRING := Color("70863a")
 const SEASON_LEAF_SPRING_K := 0.7     # bahorda asl rangdan shu ulushda yangi yashilga o'tadi
-const SEASON_LEAF_SUMMER := Color("40702a")
+const SEASON_LEAF_SUMMER := Color("405c28")
 const SEASON_LEAF_SUMMER_K := 0.2
 const SEASON_LEAF_AUTUMN := [Color("cfa52a"), Color("c0661c"), Color("a33e22"), Color("b88a20")]
 const SEASON_BUSH_COLORS := [Color("6f9a3a"), Color("3c4d28"), Color("8a6a2a"), Color("5c5646")]
@@ -539,10 +617,10 @@ const FIELD_CHUNK_M2 := 24.0          # dehqon bir safarda ishlaydigan maydon
 const FIELD_PLANT_TIME := 9.0         # bir bo'lakni ekish (sekund)
 const FIELD_HARVEST_TIME := 9.0       # bir bo'lakni o'rish (sekund)
 const FIELD_YIELD_PER_M2 := 0.8       # 1 m² dan hosil (bug'doy)
-const FIELD_SOIL_COLOR := Color("4a3a28")
+const FIELD_SOIL_COLOR := Color("614a33")
 const FIELD_CROP_YOUNG := Color("7da04a")
 const FIELD_CROP_GREEN := Color("5f8a38")
-const FIELD_CROP_RIPE := Color("c9a640")
+const FIELD_CROP_RIPE := Color("b39550")
 const FIELD_STUBBLE_COLOR := Color("8a7a4a")
 
 # --- Ovchi ---
@@ -775,7 +853,7 @@ const REMEDY_WARMTH := 60.0           # issiq damlama: issiqlik kamida shuncha b
 # --- Dorivor o'tlar (xaritada o'sadi, qishda yo'q) ---
 const HERB_COUNT := 26                # joylar soni
 const HERB_MIN_RADIUS := 27.0
-const HERB_MAX_RADIUS := 62.0
+const HERB_MAX_RADIUS := 75.0
 const HERB_CLEARANCE := 1.8           # daraxt, tosh va bir-biridan masofa
 const HERB_REGROW_DAYS := 5           # terilgach qayta o'sish
 const HERB_TIME := 8.0
@@ -789,7 +867,7 @@ const HERB_SCALE_MAX := 1.4
 const CLOTHES_HEALER := Color("d9dccf")
 const HEALER_WALL_COLOR := Color("a8a08c")
 const HERB_LEAF_COLOR := Color("6f9a55")
-const HERB_FLOWER_COLOR := Color("8f6fb8")
+const HERB_FLOWER_COLOR := Color("8a739c")
 
 # ============================================================
 # YO'LLAR VA ARAVALAR
@@ -802,7 +880,7 @@ const ROAD_SNAP := 2.5                # yo'l uchi shu masofadagi eshik yoki yo'l
 const ROAD_CORE_HALF := 0.6           # yo'lning odam yuradigan o'rtasi (yarim kenglik): to'siqsiz bo'lishi shart
 const ROAD_WELL_RADIUS := 2.4         # maydondagi quduq atrofi
 const ROAD_MAX_OVERLAP := 0.7         # shundan ko'pi eski yo'l ustiga tushsa, yangi yo'l qurilmaydi
-const ROAD_LIFT := 0.085              # tasma yerdan shuncha baland
+const ROAD_WAVE := 0.35               # o'yinchi tortgan yo'l rasmi shuncha egri (metr)
 const ROAD_NODE_STEP := 3.0           # yo'l grafi nuqtalari orasi
 const ROAD_CLEAR_TOLERANCE := 0.4     # graf nuqtasi yurish chegarasidan shuncha chiqishi mumkin
 const ROAD_ROUTE_MIN := 10.0          # bundan yaqin manzilga yo'l qidirilmaydi
@@ -819,7 +897,7 @@ const CART_BOX_SIZE := Vector3(0.85, 0.32, 1.15)
 const CART_WHEEL_RADIUS := 0.36
 const CART_SHAFT := 1.15              # shoti uzunligi
 const CART_SHED_SIZE := Vector3(6.6, 2.3, 3.6)
-const CART_SHED_ROOF_HEIGHT := 1.2
+const CART_SHED_ROOF_HEIGHT := 2.2
 
 # ============================================================
 # 13-BOSQICH: OVQATNING BUZILISHI, YERTO'LA, TUZLASH VA QURITISH

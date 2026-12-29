@@ -77,10 +77,10 @@ func build() -> void:
 	var d := footprint.y
 	var sd := d * SHED_SHARE
 	var h: float = info()["shed_height"]
-	var wall_mat := make_material(GameConfig.WOOD_BARN_COLOR)
+	var wall_mat := make_surface(GameConfig.WOOD_BARN_COLOR, Surfaces.Kind.PLANK)
 	var dark_mat := make_material(GameConfig.WOOD_DARK_COLOR)
 	var hay_mat := make_material(GameConfig.HAY_COLOR)
-	var roof_mat := make_material(GameConfig.THATCH_COLOR)
+	var roof_mat := make_surface(GameConfig.THATCH_COLOR, Surfaces.Kind.THATCH)
 
 	# bostirma: orqa va yon devorlar, old tomoni ochiq
 	var back := -d * 0.5
@@ -90,13 +90,7 @@ func build() -> void:
 		add_box(Vector3(0.16, h, 0.16), Vector3(sx * w * 0.2, h * 0.5, back + sd - 0.08), dark_mat)
 	add_box(Vector3(w, 0.14, 0.16), Vector3(0, h - 0.07, back + sd - 0.08), dark_mat)
 	add_box(Vector3(w - 0.4, 0.08, sd - 0.3), Vector3(0, 0.04, back + sd * 0.5), hay_mat)
-	var roof := Node3D.new()
-	roof.position.z = back + sd * 0.5
-	add_child(roof)
-	var ridge := h * 0.55
-	var prism := add_prism(Vector3(sd + 0.6, ridge, w + 0.5), Vector3(0, h + ridge * 0.5, 0), roof_mat, roof)
-	prism.rotation.y = PI * 0.5
-	add_snow_prism(Vector3(sd + 0.6, ridge, w + 0.5), Vector3(0, h + ridge * 0.5, roof.position.z), PI * 0.5)
+	add_gabled_roof(w, sd, h * 0.8, h, 0.3, roof_mat, wall_mat, true, Vector3(0, 0, back + sd * 0.5))
 
 	# panjara: ikki yon va old tomon (o'rtasida darvoza)
 	var front := d * 0.5

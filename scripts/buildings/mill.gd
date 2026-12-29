@@ -16,14 +16,14 @@ func _init() -> void:
 
 
 func build() -> void:
-	var stone_mat := make_material(GameConfig.STONE_WALL_COLOR)
-	var base_mat := make_material(GameConfig.STONE_DARK_COLOR)
-	var wood_mat := make_material(GameConfig.WOOD_WALL_COLOR)
+	var stone_mat := make_surface(GameConfig.STONE_WALL_COLOR, Surfaces.Kind.STONE)
+	var base_mat := make_surface(GameConfig.STONE_DARK_COLOR, Surfaces.Kind.STONE)
+	var wood_mat := make_surface(GameConfig.WOOD_WALL_COLOR, Surfaces.Kind.PLANK)
 	var dark_mat := make_material(GameConfig.WOOD_DARK_COLOR)
 	var door_mat := make_material(GameConfig.WOOD_DOOR_COLOR)
 	var glass_mat := make_material(GameConfig.GLASS_COLOR, 0.3)
 	var cloth_mat := make_material(Color("b8ab8c"))
-	var roof_mat := make_material(GameConfig.ROOF_WOOD_COLOR)
+	var roof_mat := make_surface(GameConfig.ROOF_WOOD_COLOR, Surfaces.Kind.SHINGLE)
 
 	add_cylinder(2.3, 2.4, 0.4, Vector3(0, 0.2, 0), base_mat, 10)
 	add_cylinder(1.5, 2.1, 4.2, Vector3(0, 2.5, 0), stone_mat, 10)

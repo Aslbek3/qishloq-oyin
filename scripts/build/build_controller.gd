@@ -22,6 +22,10 @@ var _pad: MeshInstance3D                 # yer ustidagi yarim shaffof maydon
 var _ghost_mat: StandardMaterial3D
 var _rot_offset: float = 0.0
 var _pos := Vector2.ZERO
+var _rot: float = 0.0
+var _mouse_at := Vector2.INF              # oxirgi tekshirilgan sichqoncha joyi
+var _mouse_rot: float = 0.0
+var _settled_until: int = 0
 var _has_pos: bool = false
 
 # dala chizish
@@ -58,6 +62,7 @@ func start(kind: String) -> void:
 	active_kind = kind
 	colony.build_mode = kind != ""
 	_rot_offset = 0.0
+	_settled_until = 0
 	_has_pos = false
 	_dragging = false
 	status = ""
@@ -153,10 +158,9 @@ func _process(_delta: float) -> void:
 		_update_road_pad(p)
 		return
 
-	_pos = Vector2(p.x, p.z)
 	_has_pos = true
-	var rot := _current_rotation()
-	status = colony.validate_placement(active_kind, _pos, rot)
+	_settle(Vector2(p.x, p.z))
+	var rot := _rot
 	var y := colony.placement_height(active_kind, _pos, rot)
 	_ghost.visible = true
 	_ghost.position = Vector3(_pos.x, y, _pos.y)
@@ -219,12 +223,36 @@ func road_stone() -> int:
 	return TransportSystem.road_cost(_drag_start, _pos) if _dragging else 0
 
 
-## Eshik markazga qaragan holat + R bilan qo'shilgan burilish.
-func _current_rotation() -> float:
-	var base := 0.0
-	if _pos.length() > 0.5:
-		base = atan2(-_pos.x, -_pos.y)
-	return base + _rot_offset
+## Sichqoncha ostidagi joy; u yer band bo'lsa, yaqindagi eng yaqin bo'sh joy (qizil bo'lib turavermasin).
+func _settle(p: Vector2) -> void:
+	if p.distance_to(_mouse_at) < 0.15 and is_equal_approx(_rot_offset, _mouse_rot) and Time.get_ticks_msec() < _settled_until:
+		return
+	_mouse_at = p
+	_mouse_rot = _rot_offset
+	_settled_until = Time.get_ticks_msec() + 500      # bino, yo'l o'zgargan bo'lishi mumkin: qayta tekshiriladi
+	_pos = p
+	_rot = _rotation_at(p)
+	status = colony.validate_placement(active_kind, p, _rot)
+	if status == "":
+		return
+	var r := 1.5
+	while r <= GameConfig.BUILD_SNAP:
+		for i in range(8):
+			var q := p + Vector2.from_angle(TAU * i / 8.0 + r) * r
+			var rot := _rotation_at(q)
+			if colony.validate_placement(active_kind, q, rot) == "":
+				_pos = q
+				_rot = rot
+				status = ""
+				return
+		r += 1.5
+
+
+## Eshik eng yaqin yo'lga (yo'l uzoqda bo'lsa markazga) qaraydi + R bilan qo'shilgan burilish.
+func _rotation_at(p: Vector2) -> float:
+	var road := colony.transport.nearest_road(p)
+	var to := road - p if road.distance_to(p) < GameConfig.BUILD_FACE_ROAD else -p
+	return (atan2(to.x, to.y) if to.length() > 0.5 else 0.0) + _rot_offset
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -251,8 +279,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.pressed:
 			if event.button_index == MOUSE_BUTTON_LEFT:
 				if _has_pos and _ghost != null and _ghost.visible and status == "":
-					var site := colony.place_site(active_kind, _pos, _current_rotation())
+					var site := colony.place_site(active_kind, _pos, _rot)
 					placed.emit(site)
+					_settled_until = 0
 				get_viewport().set_input_as_handled()
 			elif event.button_index == MOUSE_BUTTON_RIGHT:
 				cancel()

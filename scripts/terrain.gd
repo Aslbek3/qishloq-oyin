@@ -1,10 +1,22 @@
 class_name VillageTerrain
-extends MeshInstance3D
-## 200x200 yer: noise bilan past-baland, markazi tekis. Balandlik funksiyasi height_at().
+extends Node3D
+## Yer: noise bilan past-baland, markazi tekis, sharqda soy oqadi. Balandlik funksiyasi height_at().
+## Ko'rinishi 16 bo'lakda (ekranda yo'g'i chizilmaydi). Uzoqdagi tepaliklar scripts/looks/scenery.gd da.
 
 var _noise := FastNoiseLite.new()
 var _color_noise := FastNoiseLite.new()
 var _nav_faces := PackedVector3Array()   # navigatsiya uchun uchburchaklar keshi
+var stream := PackedVector2Array()       # soy o'rtasi
+var street := PackedVector2Array()       # qishloqning asosiy ko'chasi (ko'prik shu yerda)
+var bridge := Vector2.INF                # ko'prik o'rtasi
+var bridge_dir := Vector2.RIGHT          # ko'prik bo'ylab yo'nalish
+var bridge_ends := Vector2.ZERO          # ikki qirg'oqdagi yer balandligi
+
+var material: ShaderMaterial:            # hamma bo'lakka bitta material (SeasonVisuals o'rnatadi)
+	set(m):
+		material = m
+		for c in get_children():
+			(c as MeshInstance3D).material_override = m
 
 
 func _init() -> void:
@@ -15,69 +27,135 @@ func _init() -> void:
 	_color_noise.seed = GameConfig.WORLD_SEED + 7
 	_color_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	_color_noise.frequency = 0.035
+	stream = smooth_line(GameConfig.STREAM_POINTS)
+	street = smooth_line(GameConfig.STREET_POINTS)
+	for i in range(street.size() - 1):
+		for j in range(stream.size() - 1):
+			var hit: Variant = Geometry2D.segment_intersects_segment(street[i], street[i + 1], stream[j], stream[j + 1])
+			if hit != null:
+				bridge = hit
+				bridge_dir = (street[i + 1] - street[i]).normalized()
+	var a := bridge - bridge_dir * GameConfig.BRIDGE_LENGTH * 0.5
+	var b := bridge + bridge_dir * GameConfig.BRIDGE_LENGTH * 0.5
+	bridge_ends = Vector2(ground_at(a.x, a.y), ground_at(b.x, b.y))
 
 
-func height_at(x: float, z: float) -> float:
+## Nuqtalardan silliq egri chiziq (har bo'lak ~2.5 m).
+static func smooth_line(points: Array) -> PackedVector2Array:
+	var c := Curve2D.new()
+	for i in range(points.size()):
+		var a: Vector2 = points[maxi(i - 1, 0)]
+		var b: Vector2 = points[mini(i + 1, points.size() - 1)]
+		var t := (b - a) / 6.0
+		c.add_point(points[i], -t, t)
+	c.bake_interval = 2.5
+	return c.get_baked_points()
+
+
+static func line_distance(line: PackedVector2Array, p: Vector2) -> float:
+	var best := INF
+	for i in range(line.size() - 1):
+		best = minf(best, p.distance_squared_to(Geometry2D.get_closest_point_to_segment(p, line[i], line[i + 1])))
+	return sqrt(best)
+
+
+func stream_distance(p: Vector2) -> float:
+	if absf(p.x - GameConfig.STREAM_X_CENTER) > GameConfig.STREAM_X_REACH:
+		return INF                           # tez javob: soy bu yerdan uzoq
+	return line_distance(stream, p)
+
+
+## Soy yoki uning qirg'og'i shu ko'pburchakka tushadimi (bino va dala qo'yilmaydi).
+func stream_hits(poly: PackedVector2Array) -> bool:
+	for i in range(stream.size() - 1):
+		if Geometry2D.is_point_in_polygon(stream[i], poly):
+			return true
+	for p in poly:
+		if stream_distance(p) < GameConfig.STREAM_HALF_WIDTH + 1.5:
+			return true
+	return false
+
+
+## Tabiiy yer (ko'priksiz): ko'rinadigan yer shu.
+func ground_at(x: float, z: float) -> float:
 	var d := Vector2(x, z).length()
 	var flat := smoothstep(GameConfig.FLAT_RADIUS, GameConfig.FLAT_RADIUS + GameConfig.BLEND_RADIUS, d)
-	var half := GameConfig.WORLD_SIZE * 0.5
-	var edge := 1.0 - smoothstep(half - 16.0, half - 4.0, maxf(absf(x), absf(z)))
 	var n := _noise.get_noise_2d(x, z) * 0.5 + 0.5
-	return n * GameConfig.TERRAIN_AMPLITUDE * flat * edge
+	var h := n * GameConfig.TERRAIN_AMPLITUDE * flat
+	if d > GameConfig.HILL_START:            # xaritadan tashqarida: uzoq tepaliklar
+		h += smoothstep(GameConfig.HILL_START, GameConfig.HILL_FULL, d) \
+			* GameConfig.HILL_HEIGHT * (0.35 + 0.9 * (_noise.get_noise_2d(x * 0.32 + 900.0, z * 0.32) * 0.5 + 0.5))
+	var s := stream_distance(Vector2(x, z))
+	if s < GameConfig.STREAM_VALLEY:
+		h *= smoothstep(GameConfig.STREAM_HALF_WIDTH, GameConfig.STREAM_VALLEY, s)
+		h -= GameConfig.STREAM_DEPTH * (1.0 - smoothstep(GameConfig.STREAM_HALF_WIDTH * 0.35, GameConfig.STREAM_HALF_WIDTH + 1.4, s))
+	return h
 
 
-func _color_at(x: float, z: float, h: float) -> Color:
+## Odam oyog'i ostidagi balandlik: ko'prik ustida taxta sathi.
+func height_at(x: float, z: float) -> float:
+	var h := ground_at(x, z)
+	var r := Vector2(x, z) - bridge
+	if r.length_squared() < 100.0:
+		var along := r.dot(bridge_dir)
+		var side := absf(r.dot(bridge_dir.orthogonal()))
+		if side < GameConfig.BRIDGE_WIDTH * 0.5 + 0.6 and absf(along) < GameConfig.BRIDGE_LENGTH * 0.5:
+			return maxf(h, bridge_height(along))
+	return h
+
+
+func bridge_height(along: float) -> float:
+	var t := along / (GameConfig.BRIDGE_LENGTH * 0.5)
+	return lerpf(bridge_ends.x, bridge_ends.y, t * 0.5 + 0.5) + GameConfig.BRIDGE_RISE * (1.0 - t * t)
+
+
+func color_at(x: float, z: float, h: float) -> Color:
 	var n := _color_noise.get_noise_2d(x, z) * 0.5 + 0.5
-	var c: Color = GameConfig.GRASS_COLOR.lerp(GameConfig.GRASS_DRY_COLOR, n)
-	var hills := clampf(h / GameConfig.TERRAIN_AMPLITUDE, 0.0, 1.0)
-	c = c.lerp(GameConfig.GRASS_DARK_COLOR, hills * 0.55)
-	var d := Vector2(x, z).length()
-	c = c.lerp(GameConfig.DIRT_COLOR, (1.0 - smoothstep(8.0, 42.0, d)) * 0.3)
-	var speckle := _color_noise.get_noise_2d(x * 7.0, z * 7.0) * 0.05
+	var c: Color = GameConfig.GRASS_COLOR.lerp(GameConfig.GRASS_DRY_COLOR, smoothstep(0.3, 0.8, n))
+	c = c.lerp(GameConfig.GRASS_DARK_COLOR, clampf(h / GameConfig.TERRAIN_AMPLITUDE, 0.0, 1.0) * 0.35)
+	var speckle := _color_noise.get_noise_2d(x * 7.0, z * 7.0) * 0.03
 	return Color(c.r + speckle, c.g + speckle, c.b + speckle)
 
 
 func build() -> void:
-	var cells: int = GameConfig.TERRAIN_CELLS
-	var size: float = GameConfig.WORLD_SIZE
-	var step := size / cells
-	var half := size * 0.5
-
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for j in range(cells + 1):
-		for i in range(cells + 1):
-			var x := -half + i * step
-			var z := -half + j * step
-			var h := height_at(x, z)
-			var nrm := Vector3(
-				height_at(x - step, z) - height_at(x + step, z),
-				2.0 * step,
-				height_at(x, z - step) - height_at(x, z + step)).normalized()
-			st.set_normal(nrm)
-			st.set_color(_color_at(x, z, h))
-			st.add_vertex(Vector3(x, h, z))
-	for j in range(cells):
-		for i in range(cells):
-			var a := j * (cells + 1) + i
-			var b := a + 1
-			var c := a + cells + 1
-			var d := c + 1
-			st.add_index(a)
-			st.add_index(b)
-			st.add_index(d)
-			st.add_index(a)
-			st.add_index(d)
-			st.add_index(c)
-	mesh = st.commit()
-
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.roughness = 1.0
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	material_override = mat
-	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var size: float = GameConfig.LOOK_TERRAIN_SIZE
+	var parts := 4
+	var cells := int(GameConfig.LOOK_TERRAIN_CELLS / parts)
+	var step := size / (cells * parts)
+	var n := cells * parts + 1
+	var hs := PackedFloat32Array()
+	hs.resize((n + 2) * (n + 2))              # chetida bitta ortiqcha qator: normal hisoblash uchun
+	for j in range(n + 2):
+		for i in range(n + 2):
+			hs[j * (n + 2) + i] = ground_at(-size * 0.5 + (i - 1) * step, -size * 0.5 + (j - 1) * step)
+	for pj in range(parts):
+		for pi in range(parts):
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			for j in range(cells + 1):
+				for i in range(cells + 1):
+					var gi := pi * cells + i
+					var gj := pj * cells + j
+					var k := (gj + 1) * (n + 2) + gi + 1
+					var x := -size * 0.5 + gi * step
+					var z := -size * 0.5 + gj * step
+					st.set_normal(Vector3(hs[k - 1] - hs[k + 1], 2.0 * step, hs[k - n - 2] - hs[k + n + 2]).normalized())
+					var c := color_at(x, z, hs[k])
+					# alpha = qirg'oq: soy yonida qum va shag'al
+					var s := stream_distance(Vector2(x, z))
+					c.a = 1.0 - smoothstep(GameConfig.STREAM_HALF_WIDTH + 0.3, GameConfig.STREAM_HALF_WIDTH + 2.6, s)
+					st.set_color(c)
+					st.add_vertex(Vector3(x, hs[k], z))
+			for j in range(cells):
+				for i in range(cells):
+					var a := j * (cells + 1) + i
+					for v in [a, a + 1, a + cells + 2, a, a + cells + 2, a + cells + 1]:
+						st.add_index(v)
+			var mi := MeshInstance3D.new()
+			mi.mesh = st.commit()
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.material_override = material
+			add_child(mi)
 
 
 ## Navigatsiya bake uchun uchburchaklar (GPU'dan o'qimaslik uchun koddan beriladi).

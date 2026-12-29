@@ -13,22 +13,20 @@ func build() -> void:
 	var w := footprint.x
 	var h := 2.3
 	var d := footprint.y
-	var rise := 1.5
+	var rise := 2.2
 	var foot_h := 0.25
 
-	var wall_mat := make_material(GameConfig.WOOD_DARK_COLOR.lightened(0.12))
+	var wall_mat := make_surface(GameConfig.WOOD_WALL_COLOR, Surfaces.Kind.LOG)
 	var dark_mat := make_material(GameConfig.WOOD_DARK_COLOR)
-	var stone_mat := make_material(GameConfig.STONE_DARK_COLOR)
+	var stone_mat := make_surface(GameConfig.STONE_DARK_COLOR, Surfaces.Kind.STONE)
 	var door_mat := make_material(GameConfig.WOOD_DOOR_COLOR)
 	var glass_mat := make_material(GameConfig.GLASS_COLOR, 0.3)
-	var roof_mat := make_material(GameConfig.ROOF_BARN_COLOR)
+	var roof_mat := make_surface(GameConfig.ROOF_WOOD_COLOR, Surfaces.Kind.SHINGLE)
 	var pelt_a := make_material(Color("6a4e36"))
 	var pelt_b := make_material(Color("8a7458"))
 
 	add_box(Vector3(w + 0.2, foot_h, d + 0.2), Vector3(0, foot_h * 0.5, 0), stone_mat)
 	add_box(Vector3(w, h, d), Vector3(0, foot_h + h * 0.5, 0), wall_mat)
-	for k in range(1, 5):
-		add_box(Vector3(w + 0.08, 0.07, d + 0.08), Vector3(0, foot_h + k * h / 5.0, 0), dark_mat)
 	add_gabled_roof(w, d, rise, foot_h + h, 0.45, roof_mat, wall_mat, false)
 
 	var front := d * 0.5

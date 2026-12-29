@@ -13,16 +13,14 @@ var glass_materials: Array = []          # deraza oynalari (kechasi yorug'lik uc
 var chimney_top: Vector3 = Vector3.INF   # mo'ri tepasi (lokal koordinata); INF = mo'ri yo'q (tutun uchun)
 var _tint: float = 1.0
 
-## Hozirgi qor miqdori (0..1): SeasonVisuals yangilaydi; keyin qurilgan binolar ham shuni oladi.
-static var season_snow: float = 0.0
-const SNOW_GROUP := "roof_snow"
-static var _snow_mat: StandardMaterial3D
-
-
 func _ready() -> void:
 	rng.seed = building_seed
 	_tint = rng.randf_range(0.93, 1.07)   # har bir bino rangi biroz farq qilsin
 	build()
+	if get_parent() is ConstructionSite:
+		bake_parts()                  # bo'laklar alohida qoladi: qurilish davomida birma-bir ko'rinadi
+	else:
+		merge_parts()
 
 
 ## Saqlashda o'tkazib yuboriladi: bularni har bino turi o'zi belgilaydi. Subklassning o'z o'zgaruvchilari saqlanadi.
@@ -115,54 +113,124 @@ func add_cylinder(radius_top: float, radius_bottom: float, height: float, pos: V
 	return _add_mesh(mesh, pos, mat, parent)
 
 
-## Ikki qiyali tom + ikki uchidagi uchburchak "gable" + tepa to'sin.
-## w, d — devor o'lchami; rise — tom balandligi; base_y — tom boshlanadigan balandlik.
-func add_gabled_roof(w: float, d: float, rise: float, base_y: float, overhang: float, roof_mat: Material, gable_mat: Material, ridge_along_x: bool) -> void:
-	var rw := w + overhang * 2.0
-	var rd := d + overhang * 2.0
-	var cy := base_y + rise * 0.5
-	var ridge_mat := make_material((roof_mat as StandardMaterial3D).albedo_color.darkened(0.25))
-	if ridge_along_x:
-		var roof := add_prism(Vector3(rd, rise, rw), Vector3(0, cy, 0), roof_mat)
-		roof.rotation.y = PI * 0.5
-		for sgn in [-1.0, 1.0]:
-			var g := add_prism(Vector3(rd, rise, 0.06), Vector3(sgn * (rw * 0.5 + 0.03), cy, 0), gable_mat)
-			g.rotation.y = PI * 0.5
-		add_box(Vector3(rw + 0.1, 0.14, 0.22), Vector3(0, base_y + rise + 0.02, 0), ridge_mat)
-		add_snow_prism(Vector3(rd, rise, rw), Vector3(0, cy, 0), PI * 0.5)
-	else:
-		add_prism(Vector3(rw, rise, rd), Vector3(0, cy, 0), roof_mat)
-		for sgn in [-1.0, 1.0]:
-			add_prism(Vector3(rw, rise, 0.06), Vector3(0, cy, sgn * (rd * 0.5 + 0.03)), gable_mat)
-		add_box(Vector3(0.22, 0.14, rd + 0.1), Vector3(0, base_y + rise + 0.02, 0), ridge_mat)
-		add_snow_prism(Vector3(rw, rise, rd), Vector3(0, cy, 0))
+## Naqshli sirt (tosh, taxta, suvoq, somon...): turlari Surfaces.Kind da.
+func make_surface(color: Color, kind: int) -> StandardMaterial3D:
+	var m := make_material(color)
+	m.set_meta("surface", kind)
+	return m
 
 
-## Tom qori: tom prizmasidan sal kattaroq oq prizma. `visible`ga tayanmaydi (qurilish maydoni uni
-## boshqaradi), balki scale bilan yashiriladi; guruh orqali SeasonVisuals yangilaydi.
-func add_snow_prism(size: Vector3, pos: Vector3, rot_y: float = 0.0) -> MeshInstance3D:
-	if _snow_mat == null:
-		_snow_mat = StandardMaterial3D.new()
-		_snow_mat.albedo_color = GameConfig.SNOW_COLOR
-		_snow_mat.roughness = 0.9
-	var t: float = GameConfig.SNOW_ROOF_THICKNESS
-	var mi := add_prism(size + Vector3(t * 0.6, 0.0, t * 0.6), pos + Vector3(0, t, 0), _snow_mat)
-	mi.rotation.y = rot_y
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.set_meta("snow_base_y", mi.position.y)
-	mi.add_to_group(SNOW_GROUP)
-	Building.apply_snow(mi, season_snow)
-	return mi
+## Ikki qiyali tom va ikki uchidagi uchburchak devor.
+## w, d: devor o'lchami; rise: tom balandligi; base_y: tom boshlanadigan balandlik; at: devor markazi (chetda turgan uy uchun).
+func add_gabled_roof(w: float, d: float, rise: float, base_y: float, overhang: float, roof_mat: Material, gable_mat: Material, ridge_along_x: bool, at := Vector3.ZERO) -> void:
+	var kind := int(roof_mat.get_meta("surface", Surfaces.Kind.PLAIN))
+	var thatch := kind == Surfaces.Kind.THATCH
+	var span := d if ridge_along_x else w          # qiyalik yo'nalishidagi kenglik
+	var length := w if ridge_along_x else d
+	var thick := GameConfig.ROOF_THATCH_THICK if thatch else GameConfig.ROOF_SHINGLE_THICK
+	var mesh := Surfaces.roof_mesh(span + overhang * 2.0, length + overhang * 1.6, rise, thick,
+		GameConfig.ROOF_THATCH_ROUGH if thatch else GameConfig.ROOF_SHINGLE_ROUGH, rng)
+	var yaw := PI * 0.5 if ridge_along_x else 0.0
+	_add_mesh(mesh, at + Vector3(0, base_y, 0), roof_mat).rotation.y = yaw
+	# uchburchak devor tom ostida, devor tekisligida turadi
+	var inner := rise * (span / (span + overhang * 2.0))
+	var dark_mat := make_material(GameConfig.WOOD_DARK_COLOR)
+	var pivot := Node3D.new()
+	pivot.position = at + Vector3(0, base_y, 0)
+	pivot.rotation.y = yaw
+	add_child(pivot)
+	var eave := rise * overhang * 2.0 / (span + overhang * 2.0)
+	add_box(Vector3(span, eave, length), Vector3(0, eave * 0.5, 0), gable_mat, pivot)
+	add_prism(Vector3(span, inner, length), Vector3(0, eave + inner * 0.5, 0), gable_mat, pivot)
+	for sgn: float in [-1.0, 1.0]:
+		var z := sgn * (length * 0.5 + 0.03)
+		add_box(Vector3(span, 0.16, 0.1), Vector3(0, 0.08, z), dark_mat, pivot)
+		add_box(Vector3(0.14, eave + inner - 0.1, 0.09), Vector3(0, (eave + inner - 0.1) * 0.5, z), dark_mat, pivot)
+	if thatch:                                     # cho'qqidagi somon bog'lami
+		add_box(Vector3(0.5, 0.14, length + overhang * 1.3), Vector3(0, rise + thick * 0.72, 0), make_surface((roof_mat as StandardMaterial3D).albedo_color.darkened(0.2), kind), pivot)
 
 
-## Bitta tom qori tugunini qor miqdoriga moslaydi (scale bilan: 0 = yo'q).
-static func apply_snow(mi: Node3D, snow: float) -> void:
-	if snow < GameConfig.SNOW_ROOF_MIN:
-		mi.scale = Vector3.ZERO
-		return
-	mi.scale = Vector3.ONE
-	var by: float = mi.get_meta("snow_base_y", mi.position.y)
-	mi.position.y = by - GameConfig.SNOW_ROOF_THICKNESS * 0.7 * (1.0 - smoothstep(GameConfig.SNOW_ROOF_MIN, 1.0, snow))
+## Yog'och sinch: burchak ustunlari, to'sinlar va qiya tirgaklar (suvoqli devor ustidan).
+func add_timber_frame(w: float, d: float, h: float, base_y: float, mat: Material, at := Vector3.ZERO) -> void:
+	for side in range(4):
+		var pivot := Node3D.new()
+		pivot.position = at + Vector3(0, base_y, 0)
+		pivot.rotation.y = PI * 0.5 * side
+		add_child(pivot)
+		var len := w if side % 2 == 0 else d
+		var z := (d if side % 2 == 0 else w) * 0.5 + 0.02
+		for y: float in [0.08, h - 0.08]:
+			add_box(Vector3(len + 0.12, 0.17, 0.12), Vector3(0, y, z), mat, pivot)
+		add_box(Vector3(0.2, h, 0.14), Vector3(-len * 0.5, h * 0.5, z), mat, pivot)
+		if side == 0:
+			continue                               # old tomonda eshik va deraza bor
+		var n := maxi(1, roundi(len / 1.7))
+		for i in range(1, n):
+			add_box(Vector3(0.14, h, 0.1), Vector3(-len * 0.5 + len * i / n, h * 0.5, z), mat, pivot)
+		for sx: float in [-1.0, 1.0]:              # qiya tirgak
+			var bay := len / n
+			var brace := add_box(Vector3(0.12, sqrt(bay * bay + h * h * 0.36) * 0.92, 0.08), Vector3(sx * (len - bay) * 0.5, h * 0.36, z), mat, pivot)
+			brace.rotation.z = sx * atan2(bay, h * 0.6)
+
+
+# ------------------------------------------------------------
+# Bo'laklarni birlashtirish: 60-100 ta quti o'rniga bitta chizish (videokarta uchun yengil)
+# ------------------------------------------------------------
+## Shu bo'lak umumiy materialga o'tadimi (oyna, olov va hayvonlar o'z materialida qoladi).
+func _can_bake(mi: MeshInstance3D) -> bool:
+	var m := mi.material_override as StandardMaterial3D
+	return m != null and m.emission_energy_multiplier == 1.0 and not m.vertex_color_use_as_albedo and not glass_materials.has(m)
+
+
+func _bake_into(baker: Surfaces.Baker, mi: MeshInstance3D, xf: Transform3D) -> void:
+	var m := mi.material_override as StandardMaterial3D
+	baker.add(mi.mesh, xf, m.albedo_color, int(m.get_meta("surface", Surfaces.Kind.PLAIN)))
+
+
+## Bino ildizida va eshik, deraza kabi qo'zg'almas tugunlarda turgan bo'laklar.
+func _still_parts() -> Array[MeshInstance3D]:
+	var out: Array[MeshInstance3D] = []
+	for c in get_children():
+		if c is MeshInstance3D and _can_bake(c):
+			out.append(c)
+		elif c.get_class() == "Node3D" and c.get_script() == null and not c.has_meta("moving"):
+			for g in c.get_children():
+				if g is MeshInstance3D and _can_bake(g):
+					out.append(g)
+	return out
+
+
+func bake_parts() -> void:
+	for mi in _still_parts():
+		var baker := Surfaces.Baker.new()
+		# naqsh bino koordinatasida chizilishi uchun bo'lak ham binoning o'ziga ko'chiriladi
+		var parent := mi.get_parent()
+		_bake_into(baker, mi, mi.transform if parent == self else (parent as Node3D).transform * mi.transform)
+		mi.mesh = baker.commit()
+		mi.material_override = null
+		mi.transform = Transform3D.IDENTITY
+		if parent != self:
+			parent.remove_child(mi)
+			add_child(mi)
+
+
+func merge_parts() -> void:
+	var baker := Surfaces.Baker.new()
+	for mi in _still_parts():
+		var parent := mi.get_parent()
+		_bake_into(baker, mi, mi.transform if parent == self else (parent as Node3D).transform * mi.transform)
+		mi.free()
+	_add_mesh(baker.commit(), Vector3.ZERO, null)
+
+
+## Qurilish tugadi: alohida turgan bo'laklar bitta mesh bo'ladi.
+func merge_baked() -> void:
+	var baker := Surfaces.Baker.new()
+	for c in get_children():
+		if c is MeshInstance3D and c.material_override == null and c.mesh is ArrayMesh:
+			baker.append_baked(c.mesh)
+			c.queue_free()
+	_add_mesh(baker.commit(), Vector3.ZERO, null)
 
 
 ## Eshik. pos — eshik pastki markazi (devor yuzasida), rot_y — qaysi tomonga qaraydi.

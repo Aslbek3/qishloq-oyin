@@ -41,12 +41,12 @@ func build() -> void:
 	var h := 2.8
 	var foot_h := 0.3
 	var front := d * 0.5
-	var wall_mat := make_material(GameConfig.SCHOOL_WALL_COLOR)
+	var wall_mat := make_surface(GameConfig.SCHOOL_WALL_COLOR, Surfaces.Kind.PLASTER)
 	var dark_mat := make_material(GameConfig.WOOD_DARK_COLOR)
-	var stone_mat := make_material(GameConfig.STONE_DARK_COLOR)
+	var stone_mat := make_surface(GameConfig.STONE_DARK_COLOR, Surfaces.Kind.STONE)
 	var door_mat := make_material(GameConfig.WOOD_DOOR_COLOR)
 	var glass_mat := make_material(GameConfig.GLASS_COLOR, 0.3)
-	var roof_mat := make_material(GameConfig.ROOF_WOOD_COLOR)
+	var roof_mat := make_surface(GameConfig.ROOF_WOOD_COLOR, Surfaces.Kind.SHINGLE)
 
 	add_box(Vector3(w + 0.2, foot_h, d + 0.2), Vector3(0, foot_h * 0.5, 0), stone_mat)
 	add_box(Vector3(w, h, d), Vector3(0, foot_h + h * 0.5, 0), wall_mat)
@@ -58,7 +58,7 @@ func build() -> void:
 				add_box(Vector3(0.18, h, 0.18), Vector3(x, foot_h + h * 0.5, sz * front), dark_mat)
 	for sz in [-1.0, 1.0]:
 		add_box(Vector3(w + 0.1, 0.16, 0.16), Vector3(0, foot_h + h - 0.08, sz * front), dark_mat)
-	var rise := 1.9
+	var rise := 2.7
 	add_gabled_roof(w, d, rise, foot_h + h, 0.5, roof_mat, wall_mat, true)
 	add_door(Vector3(0, foot_h, front), 0.0, Vector2(1.15, 2.0), dark_mat, door_mat)
 	add_box(Vector3(1.7, 0.15, 0.6), Vector3(0, 0.075, front + 0.35), stone_mat)
@@ -71,8 +71,7 @@ func build() -> void:
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
 			add_box(Vector3(0.1, 1.2, 0.1), Vector3(sx * 0.4, top + 0.3, sz * 0.4), dark_mat)
-	add_prism(Vector3(1.3, 0.6, 1.3), Vector3(0, top + 1.2, 0), roof_mat)
-	add_snow_prism(Vector3(1.3, 0.6, 1.3), Vector3(0, top + 1.2, 0))
+	add_prism(Vector3(1.3, 0.8, 1.3), Vector3(0, top + 1.3, 0), roof_mat)
 	add_cylinder(0.1, 0.22, 0.36, Vector3(0, top + 0.6, 0), make_material(GameConfig.BELL_COLOR, 0.4), 10)
 
 	# mo'ri
