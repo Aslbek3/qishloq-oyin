@@ -18,6 +18,8 @@ var assigned: int = 0                                # shu qurilishga biriktiril
 var done: bool = false
 var dead: bool = false
 
+static var _mats := {}
+
 var _parts: Array = []        # [{mi: MeshInstance3D, bottom: float}]
 var _height: float = 1.0
 var _frame: Node3D
@@ -74,11 +76,14 @@ func _make_frame() -> void:
 		_frame.add_child(_box(Vector3(0.12, 0.12, fp.y), Vector3(sx * fp.x * 0.5, 0.2 + ph, 0), wood))
 
 
+## Hamma qurilishga umumiy: material o'chib, shader qayta yasalib yurmasin.
 func _mat(c: Color) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = c
-	m.roughness = 1.0
-	return m
+	if not _mats.has(c):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = c
+		m.roughness = 1.0
+		_mats[c] = m
+	return _mats[c]
 
 
 func _box(size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:

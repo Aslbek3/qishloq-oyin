@@ -20,6 +20,7 @@ var status: String = ""                  # bo'sh = joylashtirish mumkin, aks hol
 var _ghost: Building
 var _pad: MeshInstance3D                 # yer ustidagi yarim shaffof maydon
 var _ghost_mat: StandardMaterial3D
+var _warm_mats: Array[Material] = []     # ushlab turiladi: hammasi o'chsa, shader ham unutiladi
 var _rot_offset: float = 0.0
 var _pos := Vector2.ZERO
 var _rot: float = 0.0
@@ -42,6 +43,50 @@ func setup(c: Colony, t: VillageTerrain) -> void:
 	_ghost_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_ghost_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_ghost_mat.albedo_color = GameConfig.GHOST_OK_COLOR
+
+
+## Videokarta yangi ko'rinishni birinchi marta chizishdan oldin shader tayyorlaydi, shunda o'yin qotadi.
+## Shuning uchun arvoh va qurilish maydoni o'yin ochilganda yer ostida, mayda holda bir chizib olinadi.
+func warm_up() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var root := Node3D.new()
+	add_child(root)
+	var at: Variant = ground_point(cam, get_viewport().get_visible_rect().size * 0.5)
+	root.position = (at if at != null else Vector3.ZERO) - Vector3(0, 0.5, 0)
+	root.scale = Vector3.ONE * 0.01
+	for kind: String in GameConfig.BUILD_DEFS:
+		var site := ConstructionSite.new()
+		site.kind = kind
+		root.add_child(site)
+		site.progress = 0.99                 # hamma bo'lagi ko'rinsin
+		site._label.modulate.a = 0.0         # yozuv yer ostidan ham ko'rinib qolmasin
+		site._label.outline_modulate.a = 0.0
+		if "_ember" in site.building:        # ishlab turgan o'choq
+			site.building.get("_ember").emission_enabled = true
+		site._update_visual()
+	var ghost := BuildingFactory.create("hut", 1)
+	root.add_child(ghost)
+	for mi in _all_meshes(ghost):
+		mi.material_override = _ghost_mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var beast := MeshInstance3D.new()
+	beast.mesh = AnimalPen._mesh_for("tovuq")
+	beast.material_override = AnimalPen._beast_mat
+	root.add_child(beast)
+	var field := Field.new()
+	root.add_child(field)
+	field.setup(Vector2.ZERO, Vector2.ONE * GameConfig.FIELD_MIN_SIDE, 0.0, colony.clock)
+	field._mm.visible_instance_count = 1
+	for node: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
+		if node.material_override != null:
+			_warm_mats.append(node.material_override)
+	for i in range(GameConfig.WARM_UP_FRAMES):
+		if not is_inside_tree():             # shu orada boshqa qishloq ochildi
+			return
+		await get_tree().process_frame
+	root.queue_free()
 
 
 func is_active() -> bool:

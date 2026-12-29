@@ -244,6 +244,7 @@ func _start_colony() -> void:
 	add_child(save_menu)
 	save_menu.setup(colony, rig, player_control)
 	hud.menu_requested.connect(save_menu.open)
+	build_controller.warm_up()
 
 	elder_panel = ElderPanel.new()
 	elder_panel.name = "ElderPanel"

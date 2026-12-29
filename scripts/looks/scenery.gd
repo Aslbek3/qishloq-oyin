@@ -18,6 +18,16 @@ var yards: Array = []                 # {"poly": PackedVector2Array, "center": V
 var _yard_root: Node3D
 var _state := []                      # oxirgi ko'rilgan holat: bino, qurilish, dala, yo'l soni
 var _check_t: float = 0.0
+var _yard_cache := {}                 # "bino id_hovli chuqurligi" -> {"node", "fruit"}: o'zgarmagan hovli qayta yasalmaydi
+var _orchard: Node3D
+var _fruit: Array = []                # hozir turgan mevali daraxtlar joyi
+var _todo: Array = []                 # hovlisi hali ko'rilmagan binolar (kadrlarga bo'lib ishlanadi)
+var _next: Array = []                 # yig'ilayotgan yangi hovlilar ro'yxati
+var _refreshing: bool = false
+var _yards_changed: bool = false
+var _task: int = -1                   # yer xaritasini chizayotgan fon ishi
+var _ground_dirty: bool = false
+var _image: Image
 
 
 func setup(p_village: Node3D) -> void:
@@ -36,18 +46,33 @@ func setup(p_village: Node3D) -> void:
 
 
 func _process(delta: float) -> void:
+	_step_ground()
+	if _refreshing:
+		var until := Time.get_ticks_usec() + int(GameConfig.LOOK_BUDGET_MS * 1000.0)
+		while _refreshing and Time.get_ticks_usec() < until:
+			_step_yards()
+		if not _refreshing:
+			_ground_dirty = true
+			if _yards_changed:
+				village.nav.request_rebake()      # hovli to'siqlari o'zgardi
 	_check_t -= delta
 	if _check_t > 0.0 or village.colony == null:
 		return
 	_check_t = GameConfig.LOOK_REFRESH
 	var now := _current_state()
 	if now != _state:
-		var first := _state.is_empty()
 		_state = now
-		refresh_yards()
-		refresh_ground()
-		if not first:
-			village.nav.request_rebake()          # hovli to'siqlari o'zgardi
+		_begin_yards()
+
+
+func _exit_tree() -> void:
+	if _task != -1:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+	for made: Dictionary in _yard_cache.values():
+		if made["node"].get_parent() == null:     # hali sahnaga qo'yilmagan hovli
+			made["node"].free()
+	_yard_cache.clear()
 
 
 func _current_state() -> Array:
@@ -84,39 +109,69 @@ func _draw_base() -> void:
 	ground.keep_base()
 
 
-## Bino, hovli, dala va o'yinchi qurgan yo'llar yer xaritasiga chiziladi.
+## Yer xaritasini fonda yangilaydi: tayyor bo'lguncha eskisi turadi.
+func _step_ground() -> void:
+	if _task != -1:
+		if not WorkerThreadPool.is_task_completed(_task):
+			return
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+		ground.show(_image)
+		_image = null
+	if _ground_dirty:
+		_ground_dirty = false
+		var plan := _ground_plan()
+		_task = WorkerThreadPool.add_task(func() -> void: _image = _draw_ground(plan))
+
+
+## Darhol yangilaydi (o'yin ochilishida).
 func refresh_ground() -> void:
-	ground.reset()
+	ground.show(_draw_ground(_ground_plan()))
+
+
+## Chizish uchun kerakli ma'lumot nusxasi: fon ishi tugunlarga tegmaydi.
+func _ground_plan() -> Dictionary:
 	var list: Array = village.buildings.duplicate()
+	var lines: Array = village.road_lines.duplicate()
+	var fields: Array = []
+	var built: Array = []
 	var colony: Colony = village.colony
 	if colony != null:
 		for s in colony.sites:
 			list.append(s.building)
 		for f in colony.fields:
-			ground.rect(Vector2(f.position.x, f.position.z), f.size * 0.5, 0.0, 0.75, 1.0, 0.9)
-		for r in colony.transport.built:
-			ground.path(TransportSystem.wavy(r[0], r[1]), GameConfig.ROAD_WIDTH * 0.85, 0.95, 0.8)
+			fields.append([Vector2(f.position.x, f.position.z), f.size * 0.5])
+		built = colony.transport.built.duplicate()
+		lines.append_array(built)
+	var houses: Array = []
 	for b: Building in list:
-		var p := Vector2(b.global_position.x, b.global_position.z)
-		var yaw := b.global_rotation.y
-		ground.rect(p, b.footprint * 0.5, yaw, 0.75, 1.0, 1.4)
 		var door := b.global_transform * b.get_door_position()
-		var d := Vector2(door.x, door.z)
+		houses.append([Vector2(b.global_position.x, b.global_position.z), b.footprint * 0.5, b.global_rotation.y, Vector2(door.x, door.z)])
+	return {"houses": houses, "lines": lines, "fields": fields, "built": built, "yards": yards.duplicate()}
+
+
+## Bino, hovli, dala va o'yinchi qurgan yo'llar yer xaritasiga chiziladi.
+func _draw_ground(plan: Dictionary) -> Image:
+	ground.reset()
+	for f: Array in plan["fields"]:
+		ground.rect(f[0], f[1], 0.0, 0.75, 1.0, 0.9)
+	for r: Array in plan["built"]:
+		ground.path(TransportSystem.wavy(r[0], r[1]), GameConfig.ROAD_WIDTH * 0.85, 0.95, 0.8)
+	for h: Array in plan["houses"]:
+		ground.rect(h[0], h[1], h[2], 0.75, 1.0, 1.4)
+		var d: Vector2 = h[3]
 		ground.spot(d, 1.9, 0.6, 0, 0.8)
-		var near := _nearest_road(d)
+		var near := _nearest_road(d, plan["lines"])
 		if near.distance_to(d) < GameConfig.DOOR_PATH_MAX:      # eshikdan yo'lgacha so'qmoq
 			ground.path(TransportSystem.wavy(d, near), 1.1, 0.62, 0.0)
-	for y in yards:
+	for y: Dictionary in plan["yards"]:
 		ground.rect(y["center"], y["half"], y["yaw"], 0.42, 0.75, 0.5)
-	ground.upload()
+	return ground.to_image()
 
 
-func _nearest_road(p: Vector2) -> Vector2:
+func _nearest_road(p: Vector2, lines: Array) -> Vector2:
 	var best := Vector2.INF
 	var best_d := INF
-	var lines: Array = village.road_lines.duplicate()
-	if village.colony != null:
-		lines.append_array(village.colony.transport.built)
 	for line in lines:
 		for i in range(line.size() - 1):
 			var q := Geometry2D.get_closest_point_to_segment(p, line[i], line[i + 1])
@@ -129,27 +184,70 @@ func _nearest_road(p: Vector2) -> Vector2:
 # ------------------------------------------------------------
 # Hovlilar
 # ------------------------------------------------------------
-## Har uy orqasida panjarali hovli. Joy yetmasa (bino, yo'l, daraxt, dala) hovli kichrayadi yoki bo'lmaydi.
+## Hamma hovlini darhol yangilaydi (o'yin ochilishida). O'yin davomida _process kadrlarga bo'ladi.
 func refresh_yards() -> void:
-	if _yard_root != null:
-		_yard_root.queue_free()
-	_yard_root = Node3D.new()
-	add_child(_yard_root)
-	yards.clear()
+	_begin_yards()
+	while _refreshing:
+		_step_yards()
+
+
+func _begin_yards() -> void:
+	if _yard_root == null:
+		_yard_root = Node3D.new()
+		add_child(_yard_root)
+	_todo = village.buildings.duplicate()
+	_next = []
+	_refreshing = true
+
+
+## Bitta binoning hovlisi. Joy yetmasa (bino, yo'l, daraxt, dala) hovli kichrayadi yoki bo'lmaydi.
+func _step_yards() -> void:
+	if _todo.is_empty():
+		_finish_yards()
+		return
+	var b: Variant = _todo.pop_front()
+	if not is_instance_valid(b):
+		return                                # shu orada buzilgan
+	var kind: String = b.get_meta("kind", "")
+	if not GameConfig.YARD_DEPTH.has(kind):
+		return
+	var depth: float = GameConfig.YARD_DEPTH[kind]
+	while depth >= GameConfig.YARD_MIN_DEPTH:
+		var y := _yard_of(b, depth)
+		if _yard_free(y, b):
+			y["key"] = "%d_%.1f" % [b.get_instance_id(), depth]
+			if not _yard_cache.has(y["key"]):
+				var fruit: Array = []
+				_yard_cache[y["key"]] = {"node": _make_yard(b, y, kind, fruit), "fruit": fruit}
+			_next.append(y)
+			return
+		depth -= 1.5
+
+
+## Yangi ro'yxat tayyor: eskirgan hovlilar olinadi, yangilari qo'yiladi (bir kadrda, miltillamaydi).
+func _finish_yards() -> void:
+	_refreshing = false
+	_yards_changed = _next.map(func(y: Dictionary) -> String: return y["key"]) != yards.map(func(y: Dictionary) -> String: return y["key"])
+	yards = _next
+	_next = []
+	var used := {}
 	var fruit: Array = []
-	for b: Building in village.buildings:
-		var kind: String = b.get_meta("kind", "")
-		if not GameConfig.YARD_DEPTH.has(kind):
-			continue
-		var depth: float = GameConfig.YARD_DEPTH[kind]
-		while depth >= GameConfig.YARD_MIN_DEPTH:
-			var y := _yard_of(b, depth)
-			if _yard_free(y, b):
-				yards.append(y)
-				_make_yard(b, y, kind, fruit)
-				break
-			depth -= 1.5
-	_yard_root.add_child(nature.make_orchard(fruit))
+	for y: Dictionary in yards:
+		var made: Dictionary = _yard_cache[y["key"]]
+		used[y["key"]] = true
+		fruit.append_array(made["fruit"])
+		if made["node"].get_parent() == null:
+			_yard_root.add_child(made["node"])
+	for key: String in _yard_cache.keys():
+		if not used.has(key):
+			_yard_cache[key]["node"].queue_free()
+			_yard_cache.erase(key)
+	if _orchard == null or fruit != _fruit:
+		_fruit = fruit
+		if _orchard != null:
+			_orchard.queue_free()
+		_orchard = nature.make_orchard(fruit)
+		_yard_root.add_child(_orchard)
 
 
 func _yard_of(b: Building, depth: float) -> Dictionary:
@@ -163,7 +261,7 @@ func _yard_of(b: Building, depth: float) -> Dictionary:
 
 func _yard_free(y: Dictionary, own: Building) -> bool:
 	var poly: PackedVector2Array = y["poly"]
-	for o in yards:
+	for o in _next:
 		if not Geometry2D.intersect_polygons(poly, o["poly"]).is_empty():
 			return false
 	var others: Array = village.buildings.duplicate()
@@ -207,7 +305,7 @@ func _line_clear(poly: PackedVector2Array, line: Variant) -> bool:
 	return true
 
 
-func _make_yard(b: Building, y: Dictionary, kind: String, fruit: Array) -> void:
+func _make_yard(b: Building, y: Dictionary, kind: String, fruit: Array) -> MeshInstance3D:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = b.building_seed + 77
 	var K := Surfaces.Kind
@@ -279,7 +377,7 @@ func _make_yard(b: Building, y: Dictionary, kind: String, fruit: Array) -> void:
 			fruit.append(Vector3(t.x, terrain.height_at(t.x, t.z), t.z))
 	node.mesh = bake.commit()
 	node.visibility_range_end = GameConfig.YARD_VISIBLE
-	_yard_root.add_child(node)
+	return node
 
 
 # ------------------------------------------------------------

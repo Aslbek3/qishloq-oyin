@@ -24,9 +24,14 @@ func reset() -> void:
 	_data = _base.duplicate()
 
 
-func upload() -> void:
+## Fonda ham ishlaydi; teksturani esa show() asosiy oqimda almashtiradi.
+func to_image() -> Image:
 	var img := Image.create_from_data(_n, _n, false, Image.FORMAT_RGBA8, _data)
 	img.generate_mipmaps()
+	return img
+
+
+func show(img: Image) -> void:
 	if texture == null:
 		texture = ImageTexture.create_from_image(img)
 	else:

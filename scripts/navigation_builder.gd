@@ -14,6 +14,7 @@ var _baking: bool = false
 var _dirty: bool = false
 var _delay: float = 0.0
 var _src: NavigationMeshSourceGeometryData3D   # bake tugaguncha ushlab turiladi
+var _task: int = -1                            # manbani tayyorlayotgan fon ishi
 
 
 func _make_nav_mesh() -> NavigationMesh:
@@ -27,8 +28,12 @@ func _make_nav_mesh() -> NavigationMesh:
 	return nm
 
 
-func _make_source() -> NavigationMeshSourceGeometryData3D:
-	var data: Dictionary = obstacle_provider.call() if obstacle_provider.is_valid() else {}
+func _obstacles() -> Dictionary:
+	return obstacle_provider.call() if obstacle_provider.is_valid() else {}
+
+
+## Fonda ham ishlaydi: faqat data va o'zgarmas yer balandligini o'qiydi.
+func _make_source(data: Dictionary) -> NavigationMeshSourceGeometryData3D:
 	var src := NavigationMeshSourceGeometryData3D.new()
 	src.add_faces(terrain.get_nav_faces(), Transform3D.IDENTITY)
 
@@ -52,7 +57,7 @@ func _make_source() -> NavigationMeshSourceGeometryData3D:
 ## Sinxron yasash (faqat o'yin boshida).
 func bake_sync() -> void:
 	var nm := _make_nav_mesh()
-	NavigationServer3D.bake_from_source_geometry_data(nm, _make_source())
+	NavigationServer3D.bake_from_source_geometry_data(nm, _make_source(_obstacles()))
 	navigation_mesh = nm
 
 
@@ -74,9 +79,23 @@ func _process(delta: float) -> void:
 		return
 	_dirty = false
 	_baking = true
+	var data := _obstacles()
+	_task = WorkerThreadPool.add_task(func() -> void:
+		_src = _make_source(data)
+		_bake.call_deferred())
+
+
+func _bake() -> void:
+	WorkerThreadPool.wait_for_task_completion(_task)
+	_task = -1
 	var nm := _make_nav_mesh()
-	_src = _make_source()
 	NavigationServer3D.bake_from_source_geometry_data_async(nm, _src, _on_baked.bind(nm))
+
+
+func _exit_tree() -> void:
+	if _task != -1:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
 
 
 func _on_baked(nm: NavigationMesh) -> void:

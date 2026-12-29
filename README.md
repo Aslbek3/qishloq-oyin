@@ -228,6 +228,8 @@ Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstant
 
 **Navigatsiya:** daraxt kesilganda, tosh tugaganda, bino qo'yilganda yoki qurilish bekor qilinganda navigatsiya mesh'i FONDA qayta yasaladi (`NAV_REBAKE_DELAY` soniya kutib, bir nechta o'zgarish birlashadi, o'yin qotmaydi). Tugagach yurayotgan odamlar yo'lini yangidan topadi; kesilgan daraxt o'rnida to'siq qolmaydi.
 
+**Qurishda qotmaslik:** bino qo'yilganda yoki bitganda faqat o'zgargan hovli qayta yasaladi va ish kadrlarga bo'linadi (`LOOK_BUDGET_MS`); yer xaritasi va navigatsiya manbasi fon oqimida tayyorlanadi; odamlar yangi yo'lini navbat bilan topadi (`NAV_REPATH_PER_FRAME`). Arvoh, qurilish, dala, hayvon va o'choq shaderlari o'yin ochilganda tayyorlanadi (`BuildController.warm_up`): yangi materialli bino yoki jihoz qo'shilsa, o'sha yerga ham qo'shing.
+
 **Cheklovlar:** tayyor binoni buzish hali yo'q (faqat tugallanmagan qurilishni `Colony.demolish_site()` bilan bekor qilish mumkin, interfeysda tugma yo'q).
 
 ## Kun-tun va yorug'lik (4-bosqich)

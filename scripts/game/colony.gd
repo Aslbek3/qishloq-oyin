@@ -7,7 +7,6 @@ signal population_changed
 signal professions_changed
 signal selection_changed(villager: Villager)
 signal building_selection_changed(target: Node)   # Building yoki ConstructionSite; null = tanlov yo'q
-signal navigation_updated          # navigatsiya qayta yasaldi: yurayotganlar yo'lini yangidan topadi
 signal sites_changed
 signal building_removed(idx: int)  # bino buzildi (building_list indekslari siljiydi)
 signal message(text: String)       # interfeysga xabar (qurilish, o'lim va h.k.)
@@ -81,6 +80,7 @@ var isolation: bool = false               # ssenariylar uchun: hozircha hech nar
 var _villagers_root: Node3D
 var _ring: MeshInstance3D
 var _warn_t: float = 0.0
+var _repath_queue: Array[Villager] = []   # navigatsiya yangilandi: yo'lini qayta topadiganlar
 var _site_serial: int = 0
 
 
@@ -99,7 +99,7 @@ func setup(p_clock: GameClock, p_nature: VillageNature, p_terrain: VillageTerrai
 
 	# navigatsiya o'zgarishlari
 	nature.obstacles_changed.connect(nav.request_rebake)
-	nav.rebake_done.connect(func() -> void: navigation_updated.emit())
+	nav.rebake_done.connect(func() -> void: _repath_queue = villagers.duplicate())
 
 	if save.is_empty():
 		var rng := RandomNumberGenerator.new()
@@ -185,7 +185,7 @@ func setup(p_clock: GameClock, p_nature: VillageNature, p_terrain: VillageTerrai
 
 ## Saqlanmaydi: band qilishlar va ogohlantirishlar yuklangach qaytadan hisoblanadi.
 func save_skip() -> Array:
-	return ["reserved", "build_warning", "forecast_warning", "build_mode", "road_segments", "_warn_t"]
+	return ["reserved", "build_warning", "forecast_warning", "build_mode", "road_segments", "_warn_t", "_repath_queue"]
 
 
 func _process(delta: float) -> void:
@@ -193,6 +193,10 @@ func _process(delta: float) -> void:
 	if _warn_t <= 0.0:
 		_warn_t = 0.5
 		_update_warning()
+	for i in range(mini(GameConfig.NAV_REPATH_PER_FRAME, _repath_queue.size())):
+		var v: Variant = _repath_queue.pop_back()
+		if is_instance_valid(v):
+			v.repath()
 
 
 func _spawn(d: VillagerData) -> Villager:

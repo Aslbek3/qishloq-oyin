@@ -15,6 +15,7 @@ var _size: int = int(GameConfig.WORLD_SIZE)
 var _graph := AStar2D.new()
 var _nodes := PackedVector2Array()    # graf nuqtalari (indeks = id)
 var _clear := PackedByteArray()       # nuqta to'siqsizmi (_nodes bilan bir tartibda)
+var _near_ids := {}                   # katak (ROAD_NODE_STEP) -> undagi nuqtalar
 var _shed_t: float = 0.0
 
 
@@ -47,7 +48,7 @@ func _process(delta: float) -> void:
 
 ## Yo'llar save_extra da: yuklangach ko'rinishi ham qayta yasaladi.
 func save_skip() -> Array:
-	return ["built", "_base", "_cells", "_size", "_nodes", "_clear", "_shed_t"]
+	return ["built", "_base", "_cells", "_size", "_nodes", "_clear", "_near_ids", "_shed_t"]
 
 
 func save_extra() -> Dictionary:
@@ -155,7 +156,11 @@ func add_road(a: Vector2, b: Vector2) -> void:
 	var d := b - a
 	colony.nature.clear_trees(Building.oriented_rect(a, atan2(d.x, d.y), GameConfig.ROAD_WIDTH * 0.5 + GameConfig.TREE_NAV_RADIUS, 0.5, d.length() + 0.5))
 	_register(a, b)
-	_rebuild()
+	if _nodes.is_empty():
+		_rebuild()
+		return
+	_mark_line([a, b])                   # butun graf emas, faqat yangi yo'l qo'shiladi
+	_add_line([a, b])
 
 
 func _register(a: Vector2, b: Vector2) -> void:
@@ -203,13 +208,17 @@ func _rebuild() -> void:
 	_cells.fill(0)
 	_mark(Vector2.ZERO, GameConfig.PLAZA_RADIUS)
 	for line in _lines():
-		for i in range(line.size() - 1):
-			var a: Vector2 = line[i]
-			var b: Vector2 = line[i + 1]
-			var n := maxi(1, ceili(a.distance_to(b)))
-			for k in range(n + 1):
-				_mark(a.lerp(b, float(k) / n), GameConfig.ROAD_WIDTH * 0.5 + 0.3)
+		_mark_line(line)
 	_rebuild_graph()
+
+
+func _mark_line(line: Array) -> void:
+	for i in range(line.size() - 1):
+		var a: Vector2 = line[i]
+		var b: Vector2 = line[i + 1]
+		var n := maxi(1, ceili(a.distance_to(b)))
+		for k in range(n + 1):
+			_mark(a.lerp(b, float(k) / n), GameConfig.ROAD_WIDTH * 0.5 + 0.3)
 
 
 func _mark(c: Vector2, r: float) -> void:
@@ -238,6 +247,7 @@ func _rebuild_graph() -> void:
 	_graph.clear()
 	_nodes.clear()
 	_clear.clear()
+	_near_ids.clear()
 	if NavigationServer3D.map_get_iteration_id(colony.nav_map) == 0:
 		return                               # xarita hali tayyor emas: map_changed da yasaladi
 	var ring: Array[int] = []
@@ -246,24 +256,28 @@ func _rebuild_graph() -> void:
 	for i in range(RING_POINTS):
 		_link(ring[i], ring[(i + 1) % RING_POINTS])
 	for line in _lines():
-		var prev := -1
-		for i in range(line.size() - 1):
-			var a: Vector2 = line[i]
-			var b: Vector2 = line[i + 1]
-			var n := maxi(1, ceili(a.distance_to(b) / GameConfig.ROAD_NODE_STEP))
-			for k in range(0 if i == 0 else 1, n + 1):
-				var p := a.lerp(b, float(k) / n)
-				if p.length() < GameConfig.PLAZA_RADIUS * 0.5:
-					prev = -1                    # quduq atrofi: maydon halqasi orqali o'tiladi
-					continue
-				var id := _add_node(p)
-				# boshqa yo'l yoki maydon halqasi yonidan o'tsa, ulanadi
-				for other in range(id):
-					if other != prev and _nodes[other].distance_to(p) <= GameConfig.ROAD_NODE_STEP:
-						_link(other, id)
-				if prev >= 0:
-					_link(prev, id)
-				prev = id
+		_add_line(line)
+
+
+func _add_line(line: Array) -> void:
+	var prev := -1
+	for i in range(line.size() - 1):
+		var a: Vector2 = line[i]
+		var b: Vector2 = line[i + 1]
+		var n := maxi(1, ceili(a.distance_to(b) / GameConfig.ROAD_NODE_STEP))
+		for k in range(0 if i == 0 else 1, n + 1):
+			var p := a.lerp(b, float(k) / n)
+			if p.length() < GameConfig.PLAZA_RADIUS * 0.5:
+				prev = -1                    # quduq atrofi: maydon halqasi orqali o'tiladi
+				continue
+			var id := _add_node(p)
+			# boshqa yo'l yoki maydon halqasi yonidan o'tsa, ulanadi
+			for other in _nodes_near(p):
+				if other != prev and other != id and _nodes[other].distance_to(p) <= GameConfig.ROAD_NODE_STEP:
+					_link(other, id)
+			if prev >= 0:
+				_link(prev, id)
+			prev = id
 
 
 func _add_node(p: Vector2) -> int:
@@ -271,7 +285,26 @@ func _add_node(p: Vector2) -> int:
 	_nodes.append(p)
 	_clear.append(1 if _is_clear(p) else 0)
 	_graph.add_point(id, p)
+	var cell := _cell_of(p)
+	if not _near_ids.has(cell):
+		_near_ids[cell] = []
+	_near_ids[cell].append(id)
 	return id
+
+
+func _cell_of(p: Vector2) -> Vector2i:
+	return Vector2i((p / GameConfig.ROAD_NODE_STEP).floor())
+
+
+## Qo'shni kataklardagi nuqtalar (hammasini aylanib chiqmaslik uchun).
+func _nodes_near(p: Vector2) -> Array:
+	var out: Array = []
+	var c := _cell_of(p)
+	for y in range(c.y - 1, c.y + 2):
+		for x in range(c.x - 1, c.x + 2):
+			out.append_array(_near_ids.get(Vector2i(x, y), []))
+	out.sort()
+	return out
 
 
 func _link(a: int, b: int) -> void:

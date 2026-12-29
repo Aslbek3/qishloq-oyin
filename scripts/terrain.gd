@@ -67,12 +67,18 @@ func stream_distance(p: Vector2) -> float:
 
 ## Soy yoki uning qirg'og'i shu ko'pburchakka tushadimi (bino va dala qo'yilmaydi).
 func stream_hits(poly: PackedVector2Array) -> bool:
+	var near := GameConfig.STREAM_HALF_WIDTH + 1.5
+	var center := (poly[0] + poly[2]) * 0.5
+	var reach := center.distance_to(poly[0]) + near + 2.5      # 2.5 = soy bo'lagining uzunligi
 	for i in range(stream.size() - 1):
-		if Geometry2D.is_point_in_polygon(stream[i], poly):
+		var a := stream[i]
+		if a.distance_squared_to(center) > reach * reach and stream[i + 1].distance_squared_to(center) > reach * reach:
+			continue                         # uzoqdagi bo'lak: tez o'tkazib yuboriladi
+		if Geometry2D.is_point_in_polygon(a, poly):
 			return true
-	for p in poly:
-		if stream_distance(p) < GameConfig.STREAM_HALF_WIDTH + 1.5:
-			return true
+		for p in poly:
+			if p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, stream[i + 1])) < near:
+				return true
 	return false
 
 

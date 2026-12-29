@@ -73,7 +73,6 @@ func setup(p_data: VillagerData, p_colony: Colony) -> void:
 	_wake_hour = _rng.randf_range(GameConfig.WAKE_FROM, GameConfig.WAKE_TO)
 	name = "%s_%d" % [data.given_name, data.id]
 	_build_visual()
-	colony.navigation_updated.connect(_repath)
 	# boshida hamma uyi oldida, kunduzgi holatda
 	position = _home_door() + Vector3(_rng.randf_range(-1.5, 1.5), 0.0, _rng.randf_range(-1.0, 1.0))
 	position.y = colony.terrain.height_at(position.x, position.z)
@@ -1217,7 +1216,7 @@ func _start_move(target: Vector3, new_goal: int) -> bool:
 
 
 ## Navigatsiya yangilanganda: yurayotgan odam yo'lini yangidan topadi.
-func _repath() -> void:
+func repath() -> void:
 	if controlled or state != State.MOVING:
 		return
 	var g := goal

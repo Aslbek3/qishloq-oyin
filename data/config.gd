@@ -146,6 +146,7 @@ const LOOK_NOISE_SIZE := 256          # naqsh teksturasi (piksel)
 const LOOK_TERRAIN_SIZE := 340.0      # batafsil chiziladigan yer (o'yin maydoni 280, qolgani atrof)
 const LOOK_TERRAIN_CELLS := 240
 const LOOK_REFRESH := 0.5             # yangi bino, dala, yo'l uchun yer va hovlilar tekshiruvi (sekund)
+const LOOK_BUDGET_MS := 2.0           # hovlilar shu vaqtdan oshmay, bir necha kadrga bo'lib yangilanadi
 const GROUND_MAP_PIXELS := 1024        # yo'l va so'qmoqlar chizilgan yer xaritasi
 
 # --- Soy va ko'prik: soy sayoz, kechib o'tsa bo'ladi; yonida qurilmaydi ---
@@ -344,6 +345,8 @@ const STONE_PER_TRIP := 4             # bir safarda olib boriladigan tosh
 const MINE_TIME := 9.0                # bir marta qazish (sekund)
 
 # Navigatsiyani qayta yasash
+const NAV_REPATH_PER_FRAME := 2       # yangi navigatsiyada bir kadrda shuncha odam yo'lini qayta topadi
+const WARM_UP_FRAMES := 3             # o'yin ochilganda qurilish ko'rinishlari shuncha kadr oldindan chiziladi
 const NAV_REBAKE_DELAY := 1.0         # o'zgarishdan keyin kutish (haqiqiy sekund); bir nechta o'zgarish birlashadi
 
 # Yangi kasb ranglari
