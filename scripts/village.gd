@@ -21,6 +21,8 @@ var player_control: PlayerControl
 var smoke: HouseSmoke
 var save_menu: SaveMenu
 var elder_panel: ElderPanel
+var season_visuals: SeasonVisuals
+var ambience: Ambience
 
 var _save: Dictionary = {}            # yuklanayotgan holat (bo'sh = yangi qishloq)
 
@@ -255,6 +257,8 @@ func _start_colony() -> void:
 	add_child(colony)
 	colony.setup(clock, nature, terrain, nav, buildings, self, _road_segments, _save)
 
+	_start_weather()
+
 	build_controller = BuildController.new()
 	build_controller.name = "BuildController"
 	add_child(build_controller)
@@ -299,9 +303,25 @@ func _start_colony() -> void:
 	elder_panel.setup(colony, player_control, rig)
 
 
-## Fasl vizuali (5-bosqich A): yer, daraxt, tom qori, qor yog'ishi faslga qarab o'zgaradi.
+## Fasl vizuali (5-bosqich A): yer, daraxt, tom qori faslga qarab o'zgaradi.
 func _build_season_visuals() -> void:
-	var sv := SeasonVisuals.new()
-	sv.name = "SeasonVisuals"
-	add_child(sv)
-	sv.setup(clock, terrain, nature, self)
+	season_visuals = SeasonVisuals.new()
+	season_visuals.name = "SeasonVisuals"
+	add_child(season_visuals)
+	season_visuals.setup(clock, terrain, nature, self)
+
+
+## Ob-havo: osmon, ho'l yer, yomg'ir/qor va tovushlar bitta WeatherSystem ga qaraydi.
+func _start_weather() -> void:
+	var atmo := get_node_or_null("WorldEnvironment")
+	season_visuals.weather = colony.weather
+	if atmo != null:
+		atmo.weather = colony.weather
+		var fall := Precipitation.new()
+		fall.name = "Precipitation"
+		add_child(fall)
+		fall.setup(colony.weather, clock, atmo)
+	ambience = Ambience.new()
+	ambience.name = "Ambience"
+	add_child(ambience)
+	ambience.setup(colony, get_node_or_null("CameraRig") as CameraRig)

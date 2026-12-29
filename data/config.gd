@@ -349,10 +349,83 @@ const SEASON_FOG_DENSITY_MUL := [1.0, 0.85, 1.15, 1.7]
 const SEASON_SUN_ENERGY_MUL := [1.0, 1.05, 0.88, 0.7]
 const SEASON_SUN_ELEVATION_MUL := [0.92, 1.0, 0.8, 0.62]
 
-# --- Qor yog'ishi (ixtiyoriy) ---
-const SNOWFALL_ENABLED := true
-const SNOWFALL_MIN_SNOW := 0.5        # shu qor miqdoridan oshganda yog'adi (faqat qish)
-const SNOWFALL_AMOUNT := 900          # zarralar soni (<= 1000)
+# ============================================================
+# OB-HAVO (yomg'ir, qor) - faqat ko'rinish va tovush, hosil va sovuqqa ta'sir qilmaydi
+# ============================================================
+# Massivlar [bahor, yoz, kuz, qish] tartibida
+const WEATHER_SEED_OFFSET := 3131
+const WEATHER_CHANCE := [0.4, 0.25, 0.5, 0.65]    # kuniga yog'in bo'lish ehtimoli
+const WEATHER_HOURS_MIN := 4.0        # yog'in davomi (o'yin soati; 1 soat = 5 sekund)
+const WEATHER_HOURS_MAX := 11.0
+const WEATHER_STRENGTH_MIN := 0.45    # yog'in kuchi (0..1)
+const WEATHER_RAMP_HOURS := 1.0       # bulut yig'ilishi va tarqalishi
+const WEATHER_WET_HOURS := 1.5        # yer shuncha soatda ho'l bo'ladi
+const WEATHER_DRY_HOURS := 5.0        # yomg'irdan keyin shuncha soatda quriydi
+const WEATHER_LABEL_MIN := 0.15       # shundan kuchli yog'in yuqori panelda yoziladi
+const DROUGHT_DRY_DAYS := 4.0         # qurg'oqchilikdan keyin shuncha kun yomg'ir yog'maydi
+
+# --- Bulutli kun ko'rinishi (yog'in kuchi 1 bo'lganda) ---
+const CLOUD_SUN_MUL := 0.25           # quyosh kuchi
+const CLOUD_MOON_MUL := 0.55          # oy kuchi (kecha qop-qorong'i bo'lib qolmasin)
+const CLOUD_GREY := 0.75              # osmon rangi kulrangga shu ulushda o'tadi
+const CLOUD_SKY_MUL := 0.8
+const CLOUD_FOG_MUL := 1.8
+const CLOUD_UPDATE_STEP := 0.02       # yer ho'lligi shuncha o'zgarsagina material yangilanadi
+const WET_DARKEN := 0.35              # ho'l yer, yo'l va maydon shuncha qorayadi
+
+# --- Tomchi va parchalar: joyini shader hisoblaydi, protsessorga yuk tushmaydi ---
+const FALL_AMOUNT := 1400             # eng ko'p tomchi soni
+const FALL_BOX := Vector3(46, 28, 46) # kamera oldidagi hajm (metr)
+const FALL_AHEAD := 19.0              # hajm markazi kameradan shuncha oldinda
+const FALL_NEAR_FADE := 5.0           # kameraga bundan yaqin tomchi xiralashadi
+const RAIN_DROP_SIZE := Vector3(0.028, 0.85, 0.028)
+const RAIN_SPEED := 19.0
+const RAIN_WIND := Vector2(2.6, 1.0)
+const RAIN_ALPHA := 0.4
+const RAIN_SWAY := 0.0
+const SNOW_FLAKE_SIZE := Vector3(0.12, 0.12, 0.12)
+const SNOW_SPEED := 2.4
+const SNOW_WIND := Vector2(0.7, 0.3)
+const SNOW_ALPHA := 0.9
+const SNOW_SWAY := 0.5                # qor parchasining chayqalishi (metr)
+const FALL_BRIGHT := 1.45             # tomchi havo (tuman) rangidan shuncha yorqin
+
+# ============================================================
+# TOVUSHLAR (hammasi kodda hosil qilinadi, audio fayl yo'q)
+# ============================================================
+const SOUND_RATE := 22050             # namuna chastotasi (Hz)
+const SOUND_SEED_OFFSET := 4141
+const SOUND_VOLUME_START := 0.7       # menyudagi balandlik (0..1)
+const SOUND_SETTINGS_FILE := "user://sozlamalar.cfg"
+const SOUND_FADE_SPEED := 0.8         # doimiy tovushlar balandligi o'zgarishi (1/sekund)
+const SOUND_SILENT := 0.004           # shundan past tovush to'xtatiladi
+
+const RAIN_SOUND_SECONDS := 5.0       # takrorlanadigan bo'lak uzunligi
+const RAIN_SOUND_VOLUME := 0.5
+const WIND_SOUND_SECONDS := 9.0
+const WIND_SOUND_VOLUME := [0.1, 0.07, 0.17, 0.26]    # fasl bo'yicha doimiy shamol
+const WIND_STORM_VOLUME := 0.16       # yog'inda qo'shiladi
+
+const BIRD_KINDS := 4                 # qush sayrashi turlari
+const BIRD_VOLUME := 0.9
+const BIRD_PAUSE := [2.0, 3.5, 7.0, 22.0]             # sayrashlar orasi (sekund), fasl bo'yicha
+const BIRD_HOURS := [5.0, 19.5]
+const BIRD_DAWN_UNTIL := 8.5          # tongda ikki baravar ko'p sayraydi
+const BIRD_MAX_RAIN := 0.2            # bundan kuchli yog'inda qushlar jim
+const BIRD_RANGE := 60.0              # kamera qarab turgan joydan shu radiusdagi daraxtlarda
+const BIRD_HEIGHT := 4.0
+
+const CROWD_SOUND_SECONDS := 7.0
+const CROWD_VOICES := 7               # g'ovurdagi ovozlar soni
+const CROWD_VOLUME := 1.0
+const CROWD_RADIUS := 11.0            # bozor yoki maydon atrofida shu radiusdagi odamlar eshitiladi
+const CROWD_FULL := 10                # shuncha odamda g'ovur to'liq kuchda
+const CROWD_MIN := 2                  # bundan kam odamda jim
+const CROWD_MARKET := 4               # ish vaqtida bozorning o'zi kamida shuncha odamdek g'ovurlaydi
+const CROWD_MARKET_HOURS := [8.0, 18.5]
+const CROWD_CHECK_SECONDS := 0.5
+const SOUND_NEAR := 28.0              # shu masofada to'liq eshitiladi (metr)
+const SOUND_FAR := 150.0              # bundan uzoqda eshitilmaydi
 
 
 

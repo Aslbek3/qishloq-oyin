@@ -1,7 +1,8 @@
 class_name SeasonVisuals
 extends Node
-## Fasl vizuali: yer, daraxt, tom qori, yo'l/maydon va qor yog'ishi `clock.season_phase` (0..4) bo'yicha
+## Fasl vizuali: yer, daraxt, tom qori va yo'l/maydon `clock.season_phase` (0..4) bo'yicha
 ## silliq o'zgaradi. Faqat phase >= UPDATE_STEP siljiganda yangilanadi (har kadr emas).
+## Yomg'irdan keyin yer ho'lligi ham shu yerda; yog'inning o'zi scripts/weather/ da.
 ## Osmon/tuman o'zgarishi atmosphere.gd da (shu klassning static yordamchilari bilan).
 
 const UPDATE_STEP := 0.02
@@ -25,7 +26,8 @@ var _plaza: MeshInstance3D
 var _road_mat: StandardMaterial3D
 var _skirt_base: Color
 var _autumn_pick := PackedInt32Array()     # har bir bargli daraxt uchun kuz rangi indeksi
-var _snowfall: CPUParticles3D
+var weather: WeatherSystem                  # village.gd o'rnatadi
+var _wet: float = 0.0                      # materiallarga qo'yilgan ho'llik
 
 
 func setup(p_clock: GameClock, p_terrain: VillageTerrain, p_nature: VillageNature, p_village_root: Node) -> void:
@@ -71,7 +73,6 @@ func setup(p_clock: GameClock, p_terrain: VillageTerrain, p_nature: VillageNatur
 	if rm is StandardMaterial3D:
 		_road_mat = rm
 
-	_build_snowfall()
 	_refresh(clock.season_phase)
 
 
@@ -83,10 +84,9 @@ func _process(_delta: float) -> void:
 	d = minf(d, 4.0 - d)                 # 3.999 -> 0.0 sakrashi ham to'g'ri hisoblansin
 	if d >= UPDATE_STEP:
 		_refresh(p)
-	if _snowfall != null and _snowfall.emitting:
-		var cam := get_viewport().get_camera_3d()
-		if cam != null:
-			_snowfall.global_position = cam.global_position + Vector3(0, 14.0, 0)
+	if weather != null and absf(weather.wetness - _wet) >= GameConfig.CLOUD_UPDATE_STEP:
+		_wet = weather.wetness
+		_update_ground(p)
 
 
 # ------------------------------------------------------------
@@ -140,7 +140,6 @@ func _refresh(phase: float) -> void:
 	_update_trees(phase)
 	_update_small_nature(phase)
 	_update_roofs()
-	_update_snowfall(phase)
 
 
 func _update_ground(phase: float) -> void:
@@ -148,16 +147,22 @@ func _update_ground(phase: float) -> void:
 	_terrain_mat.set_shader_parameter("season_col", gcol)
 	_terrain_mat.set_shader_parameter("season_k", mix_float(GameConfig.SEASON_GROUND_K, phase))
 	_terrain_mat.set_shader_parameter("snow", snow_amount)
+	var dark := 1.0 - _wet * GameConfig.WET_DARKEN
+	_terrain_mat.set_shader_parameter("wet_mul", dark)
 
 	if _skirt != null and _skirt.material_override is StandardMaterial3D:
 		var c := _skirt_base.lerp(gcol, mix_float(GameConfig.SEASON_SKIRT_K, phase))
 		c = c.lerp(GameConfig.SNOW_COLOR * 0.97, clampf(snow_amount * 1.1, 0.0, 1.0))
-		(_skirt.material_override as StandardMaterial3D).albedo_color = c
+		(_skirt.material_override as StandardMaterial3D).albedo_color = _wet_color(c, dark)
 	if _plaza != null and _plaza.material_override is StandardMaterial3D:
 		(_plaza.material_override as StandardMaterial3D).albedo_color = \
-			GameConfig.PLAZA_COLOR.lerp(GameConfig.SNOW_COLOR, snow_amount * GameConfig.SNOW_PLAZA_AMOUNT)
+			_wet_color(GameConfig.PLAZA_COLOR, dark).lerp(GameConfig.SNOW_COLOR, snow_amount * GameConfig.SNOW_PLAZA_AMOUNT)
 	if _road_mat != null:
-		_road_mat.albedo_color = GameConfig.ROAD_COLOR.lerp(GameConfig.SNOW_COLOR, snow_amount * GameConfig.SNOW_ROAD_AMOUNT)
+		_road_mat.albedo_color = _wet_color(GameConfig.ROAD_COLOR, dark).lerp(GameConfig.SNOW_COLOR, snow_amount * GameConfig.SNOW_ROAD_AMOUNT)
+
+
+func _wet_color(c: Color, dark: float) -> Color:
+	return Color(c.r * dark, c.g * dark, c.b * dark)
 
 
 func _update_trees(phase: float) -> void:
@@ -213,44 +218,3 @@ func _update_roofs() -> void:
 	Building.season_snow = snow_amount
 	for n in get_tree().get_nodes_in_group(Building.SNOW_GROUP):
 		Building.apply_snow(n as Node3D, snow_amount)
-
-
-# ------------------------------------------------------------
-# Qor yog'ishi (CPUParticles3D, kamerani kuzatadi)
-# ------------------------------------------------------------
-func _build_snowfall() -> void:
-	if not GameConfig.SNOWFALL_ENABLED:
-		return
-	_snowfall = CPUParticles3D.new()
-	_snowfall.name = "Snowfall"
-	_snowfall.amount = mini(GameConfig.SNOWFALL_AMOUNT, 1000)
-	_snowfall.lifetime = 7.0
-	_snowfall.local_coords = false
-	_snowfall.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	_snowfall.emission_box_extents = Vector3(32, 0.5, 32)
-	_snowfall.direction = Vector3(0.15, -1, 0.05)
-	_snowfall.spread = 12.0
-	_snowfall.gravity = Vector3.ZERO
-	_snowfall.initial_velocity_min = 2.0
-	_snowfall.initial_velocity_max = 3.2
-	_snowfall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.09, 0.09)
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_color = Color(1, 1, 1, 0.9)
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	quad.material = m
-	_snowfall.mesh = quad
-	_snowfall.emitting = false
-	add_child(_snowfall)
-
-
-func _update_snowfall(phase: float) -> void:
-	if _snowfall == null:
-		return
-	var winter := phase >= 3.0 and phase < 4.0
-	var want := winter and snow_amount > GameConfig.SNOWFALL_MIN_SNOW
-	if want != _snowfall.emitting:
-		_snowfall.emitting = want

@@ -15,7 +15,7 @@ const METRICS := ["day", "population", "planted_fields", "harvest_done", "edible
 	"market", "tax_rate"]
 ## Ta'sirning son bo'lishi shart kalitlari.
 const NUMBERS := {"stock_loss": ["share"], "crop_loss": ["share"], "stock_take": ["amount"], "pantry_aid": ["amount"],
-	"coins": ["amount"], "respect": ["amount"], "warmth": ["amount"], "tax": ["rate"], "regrow": ["days"],
+	"coins": ["amount"], "respect": ["amount"], "warmth": ["amount"], "tax": ["rate"], "regrow": ["days"], "dry": ["days"],
 	"gather": ["in_days", "from_hour"], "feast": ["portion", "satiety"]}
 ## Ta'sirda odam yoki xazinani bildiruvchi kalitlar: who = murojaat qilgan, other = ikkinchi odam.
 const SIDES := {"pantry_aid": {"to": ["who", "other"]}, "coins": {"from": ["who", "other", "treasury"], "to": ["who", "other", "treasury"]}}
@@ -253,6 +253,11 @@ func _effect_tax(fx: Dictionary) -> void:
 func _effect_regrow(fx: Dictionary) -> void:
 	for i in int(_num(fx["days"])):
 		colony.nature.grow_trees_one_day()
+
+
+## Shuncha kun yomg'ir yog'maydi.
+func _effect_dry(fx: Dictionary) -> void:
+	colony.weather.stay_dry(int(_num(fx["days"])))
 
 
 ## Hamma ishini qo'yib maydonga yig'iladi: in_days kundan keyin, from_hour soatdan.
