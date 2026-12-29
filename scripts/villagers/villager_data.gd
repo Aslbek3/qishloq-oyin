@@ -36,6 +36,9 @@ var tool_left: float = 0.0            # qo'lidagi asbob yana necha ish sekundiga
 # --- Chorva (8-bosqich) ---
 var coat_left: float = 0.0            # jun kiyim yana necha sovuq kunga yetadi (0 = kiyimsiz)
 
+# --- Suv ---
+var thirsty: bool = false             # kecha uyida ichishga suv bo'lmagan
+
 
 func is_child() -> bool:
 	return age < GameConfig.CHILD_AGE
@@ -49,13 +52,15 @@ func ration() -> int:
 	return GameConfig.RATION_CHILD if is_child() else GameConfig.RATION_ADULT
 
 
-## Yurish va ish tezligi ko'paytiruvchisi: och yoki kasal odam sekin.
+## Yurish va ish tezligi ko'paytiruvchisi: och, kasal yoki chanqagan odam sekin.
 func speed_factor() -> float:
 	var f := 1.0
 	if satiety < GameConfig.HUNGER_SLOW_BELOW:
 		f *= lerpf(GameConfig.HUNGER_MIN_SPEED, 1.0, clampf(satiety / GameConfig.HUNGER_SLOW_BELOW, 0.0, 1.0))
 	if sick:
 		f *= GameConfig.SICK_SPEED
+	if thirsty:
+		f *= GameConfig.THIRST_SPEED
 	return f
 
 

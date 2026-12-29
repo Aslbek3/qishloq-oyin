@@ -127,8 +127,14 @@ func act() -> void:
 		return
 	_action = _find_action()
 	match _action.get("type", ""):
-		"deposit":
+		"deposit", "pour":
 			villager.control_deposit()
+		"well":
+			villager.control_well(_action["well"])
+			_keys_released = false
+		"douse":
+			villager.control_douse()
+			_keys_released = false
 		"input":
 			villager.take_craft_input()
 		"tool":
@@ -157,6 +163,8 @@ func _find_action() -> Dictionary:
 	var storage := colony.nearest_storage(pos)
 	var at_storage := storage != null and _at_door(storage, pos)
 	var craft := VillagerData.craft_of(villager.data.profession)
+	if villager.cargo == Villager.Cargo.WATER:
+		return _water_action(pos)
 	if villager.cargo != Villager.Cargo.NONE:
 		if villager.carries_input():
 			var w := colony.nearest_building_of_kind(craft, pos)
@@ -169,6 +177,9 @@ func _find_action() -> Dictionary:
 		if at_storage:
 			return {"type": "deposit", "text": "F: yukni omborga topshirish"}
 		return {"type": "", "text": "Yukni omborga olib boring"}
+	var well := colony.water.nearest_well(pos)
+	if well != null and colony.water.can_carry(villager.data) and _flat_distance(well.global_position, pos) <= GameConfig.CONTROL_WELL_REACH:
+		return {"type": "well", "well": well, "text": "F: quduqdan suv olish"}
 	if villager.data.is_child():
 		return {"type": "", "text": "Bola ishlamaydi, faqat yura oladi"}
 
@@ -212,6 +223,17 @@ func _find_action() -> Dictionary:
 
 
 const CRAFT_VERBS := {"mill": "un tortish", "bakery": "non yopish", "smithy": "asbob yasash"}
+
+
+## Qo'lida suv: yong'inga sepadi yoki uyiga quyadi.
+func _water_action(pos: Vector3) -> Dictionary:
+	if colony.fire.is_active():
+		if _flat_distance(colony.fire.building().global_position, pos) <= GameConfig.CONTROL_FIRE_REACH:
+			return {"type": "douse", "text": "F: olovga suv sepish"}
+		return {"type": "", "text": "Suvni yonayotgan omborga olib boring"}
+	if _at_door(colony.building_list[villager.data.home_id], pos):
+		return {"type": "pour", "text": "F: suvni uyga quyish"}
+	return {"type": "", "text": "Suvni uyingizga olib boring: %s" % colony.home_text(villager.data)}
 
 
 func _at_door(b: Building, pos: Vector3) -> bool:

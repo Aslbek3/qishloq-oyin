@@ -16,7 +16,7 @@ const METRICS := ["day", "population", "planted_fields", "harvest_done", "edible
 ## Ta'sirning son bo'lishi shart kalitlari.
 const NUMBERS := {"stock_loss": ["share"], "crop_loss": ["share"], "stock_take": ["amount"], "pantry_aid": ["amount"],
 	"coins": ["amount"], "respect": ["amount"], "warmth": ["amount"], "tax": ["rate"], "regrow": ["days"],
-	"gather": ["in_days", "from_hour"], "feast": ["portion", "satiety"]}
+	"gather": ["in_days", "from_hour"], "feast": ["portion", "satiety"], "well_dry": ["days"]}
 ## Ta'sirda odam yoki xazinani bildiruvchi kalitlar: who = murojaat qilgan, other = ikkinchi odam.
 const SIDES := {"pantry_aid": {"to": ["who", "other"]}, "coins": {"from": ["who", "other", "treasury"], "to": ["who", "other", "treasury"]}}
 
@@ -168,6 +168,16 @@ func _effect_crop_loss(fx: Dictionary) -> void:
 	for f in colony.fields:
 		f.damage_crop(_num(fx["share"]))
 	_loss += roundi(before - colony.expected_harvest())
+
+
+## Yong'in: olov shu kuni kunduzi chiqadi, odamlar suv bilan o'chiradi (FireSystem).
+func _effect_ignite(_fx: Dictionary) -> void:
+	colony.fire.schedule()
+
+
+## Quduqlar bir necha kun sekin to'ladi.
+func _effect_well_dry(fx: Dictionary) -> void:
+	colony.water.dry_until = colony.clock.day + int(_num(fx["days"]))
 
 
 ## Ombordan aniq miqdor sarflanadi. kind "edible" = istalgan ovqat (arzonidan boshlab).

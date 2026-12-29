@@ -16,6 +16,8 @@ static func create(kind: String, seed_value: int) -> Building:
 			b = HunterLodge.new()
 		"market":
 			b = Market.new()
+		"well":
+			b = Well.new()
 		"mill":
 			b = Mill.new()
 		"bakery":

@@ -12,6 +12,7 @@ var player: PlayerControl
 var _pop: Label
 var _wood: Label
 var _food: Label
+var _water: Label
 var _tools: Label
 var _stone: Label
 var _season: Label
@@ -127,6 +128,7 @@ func _build_top_bar() -> void:
 	_stone = _label("")
 	_food = _label("")
 	_tools = _label("")
+	_water = _label("")
 	_money = _label("")
 	_respect = _label("")
 	_respect.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -137,6 +139,7 @@ func _build_top_bar() -> void:
 	res_row.add_child(_wood)
 	res_row.add_child(_stone)
 	res_row.add_child(_tools)
+	res_row.add_child(_water)
 	res_row.add_child(_food)
 	row.add_child(_money)
 	row.add_child(_respect)
@@ -240,6 +243,8 @@ func _build_build_panel() -> void:
 					tip = "%s\n%s" % [_recipe_text(kind), tip]
 				elif GameConfig.ANIMALS.has(kind):
 					tip = "%s\n%s" % [_animal_text(kind), tip]
+				elif kind == "well":
+					tip = "Suv manbai: uylarga va omborga yaqin bo'lsa, suv tashish va yong'inni o'chirish tezlashadi.\n%s" % tip
 				btn = _make_build_button("%s\n%s" % [def["name"], _cost_text(def)], tip)
 			btn.pressed.connect(_on_build_pressed.bind(kind))
 			row.add_child(btn)
@@ -549,6 +554,7 @@ func _process(delta: float) -> void:
 		return
 	_update_clock_labels()
 
+	_water.text = "Quduqda suv: %d" % colony.water.total()
 	_warn_label.text = colony.build_warning
 	_warn_panel.visible = colony.build_warning != ""
 	_forecast_label.text = colony.forecast_warning
@@ -621,6 +627,10 @@ func _refresh_info() -> void:
 	var fam := colony.economy.family_of(d)
 	if fam != null and colony.economy.is_open():
 		vit += "\nOila puli: %d tanga    Uyda ovqat: %d" % [fam.money, fam.pantry]
+	if fam != null:
+		vit += "\nUyda suv: %d (kuniga %d kerak)" % [fam.water, colony.water.daily_need(fam)]
+	if d.thirsty:
+		vit += "\nChanqagan (sekinroq ishlaydi)"
 	if VillagerData.uses_tool(d.profession):
 		vit += "\nAsbob: %s" % ("%d%%" % ceili(d.tool_left / GameConfig.TOOL_LIFE_SECONDS * 100.0) if d.tool_left > 0.0 else "yo'q (sekinroq ishlaydi)")
 	if d.coat_left > 0.0:
@@ -688,6 +698,8 @@ func _refresh_building() -> void:
 		lines.append("Ishlayapti: %s" % (", ".join(names) if not names.is_empty() else "hech kim"))
 	elif b is AnimalPen:
 		lines.append_array(_pen_lines(b))
+	elif b is Well:
+		lines.append("Suv: %d/%d, kuniga %d qo'shiladi" % [int((b as Well).water), int(GameConfig.WELL_CAPACITY), int(colony.water.refill_per_day())])
 	elif b is Market:
 		lines.append_array(_market_lines())
 	var r := colony.refund_for(kind)

@@ -1,12 +1,27 @@
 class_name Well
 extends Building
-## Quduq: tosh silindr + yog'och ustunlar va tom.
+## Quduq: tosh silindr + yog'och ustunlar va tom. Suvi asta to'ladi (WaterSystem).
+
+var water: float = GameConfig.WELL_CAPACITY
 
 
 func _init() -> void:
 	building_name = "Quduq"
 	footprint = Vector2(3.4, 3.4)
 	door_clearance = 0.0
+
+
+## Suv olish uchun quduq chetidagi eng yaqin joy.
+func spot_near(from: Vector3) -> Vector3:
+	var dir := Vector3(from.x - global_position.x, 0.0, from.z - global_position.z)
+	return global_position + (dir.normalized() if dir.length() > 0.1 else Vector3.BACK) * GameConfig.WELL_SPOT_RADIUS
+
+
+## Quduqdan suv oladi; haqiqatda olingani qaytadi.
+func draw_water(amount: int) -> int:
+	var n := mini(amount, int(water))
+	water -= n
+	return n
 
 
 func build() -> void:
