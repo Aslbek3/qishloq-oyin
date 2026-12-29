@@ -1012,6 +1012,12 @@ func validate_placement(kind: String, pos: Vector2, rot_y: float) -> String:
 # ------------------------------------------------------------
 # Tanlash
 # ------------------------------------------------------------
+## Hech kim tanlanmagan bo'lsa halqa daraxtdan tashqarida turadi: uni o'zimiz o'chiramiz.
+func _exit_tree() -> void:
+	if is_instance_valid(_ring) and _ring.get_parent() == null:
+		_ring.free()
+
+
 func _make_ring() -> void:
 	var torus := TorusMesh.new()
 	torus.inner_radius = 0.5
