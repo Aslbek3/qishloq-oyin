@@ -92,6 +92,7 @@ func update_prices() -> void:
 	_set_price("hay", colony.livestock.hay_need(), colony.hay)
 	_set_price("herbs", colony.health.herb_target() if colony.health != null else GameConfig.HERB_STOCK_MIN, colony.herbs)
 	_set_price("stone", GameConfig.PRICE_STONE_TARGET, colony.stone)
+	_set_price("salt", GameConfig.SALT_STOCK, colony.salt)
 	economy_changed.emit()
 
 

@@ -178,7 +178,7 @@ func _find_action() -> Dictionary:
 			var w := colony.nearest_building_of_kind(craft, pos)
 			if w != null and _at_door(w, pos):
 				if (w as Workshop).has_room():
-					return {"type": "craft", "workshop": w, "text": "F: %s" % CRAFT_VERBS[craft]}
+					return {"type": "craft", "workshop": w, "text": "F: %s" % CRAFT_VERBS[villager.cargo_recipe()]}
 				return {"type": "", "text": "Ustaxonada joy yo'q, boshqalar ishlayapti"}
 			if not at_storage:
 				return {"type": "", "text": "Yukni ustaxonaga olib boring: %s" % GameConfig.BUILD_DEFS[craft]["name"]}
@@ -197,9 +197,9 @@ func _find_action() -> Dictionary:
 		return {"type": "", "text": "Bola ishlamaydi, faqat yura oladi"}
 
 	if at_storage and craft != "":
-		var res: String = GameConfig.RESOURCE_NAMES[GameConfig.CRAFTS[craft]["input"]]
-		if colony.craft_input(craft) > 0:
-			return {"type": "input", "text": "F: ombordan %s olish" % res}
+		var recipe := colony.craft_recipe(craft)
+		if recipe != "":
+			return {"type": "input", "text": "F: ombordan %s olish (%s)" % [GameConfig.RESOURCE_NAMES[GameConfig.CRAFTS[recipe]["input"]], CRAFT_VERBS[recipe]]}
 		return {"type": "", "text": _no_input_text(craft)}
 	for b in colony.building_list:
 		if b is Workshop and _at_door(b, pos):
@@ -273,7 +273,7 @@ func _tree_action(pos: Vector3) -> Dictionary:
 	return {}
 
 
-const CRAFT_VERBS := {"mill": "un tortish", "bakery": "non yopish", "smithy": "asbob yasash"}
+const CRAFT_VERBS := {"mill": "un tortish", "bakery": "non yopish", "smithy": "asbob yasash", "dry": "ovqatni tuzlab quritish", "salt": "tuz qaynatish"}
 
 
 ## Qo'lida suv: yong'inga sepadi yoki uyiga quyadi.
@@ -294,6 +294,10 @@ func _at_door(b: Building, pos: Vector3) -> bool:
 func _no_input_text(craft: String) -> String:
 	if craft == "smithy" and colony.tools >= colony.tool_target():
 		return "Asbob yetarli, hozircha yasash shart emas"
+	if craft == "bakery" and colony.bread >= colony.economy.daily_food_need() * GameConfig.BREAD_STOCK_DAYS:
+		return "Non yetarli, ortig'i buziladi"
+	if craft == "dryhouse":
+		return "Hozir tuzlashga ortiqcha ovqat yoki tuzga o'tin yo'q"
 	return "Omborda xomashyo yetarli emas"
 
 
@@ -302,7 +306,7 @@ func _workshop_action(kind: String, craft: String) -> Dictionary:
 	if kind == "smithy" and villager.data.tool_left <= 0.0 and colony.tools > 0 and craft == "":
 		return {"type": "tool", "text": "F: yangi asbob olish (ish tezlashadi)"}
 	if kind == craft:
-		return {"type": "", "text": "Avval ombordan %s olib keling" % GameConfig.RESOURCE_NAMES[GameConfig.CRAFTS[craft]["input"]]}
+		return {"type": "", "text": "Avval ombordan xomashyo olib keling (%s)" % colony.recipe_inputs_text(craft)}
 	return {"type": "", "text": "%s: bu yerda ishlash uchun odamning kasbini o'zgartiring" % GameConfig.BUILD_DEFS[kind]["name"]}
 
 

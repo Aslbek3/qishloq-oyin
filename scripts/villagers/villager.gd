@@ -5,12 +5,13 @@ extends Node3D
 
 enum State { INDOORS, WAITING, MOVING, WORKING }
 enum Goal { NONE, HOME, TREE, BUSH, STORAGE, WANDER, ROCK, PICKUP, DELIVER, BUILD, FIELD, HUNT, MARKET, INPUT, WORKSHOP, TOOL, AUDIENCE, GATHER, VISIT, PEN, HAY, WELL, POUR, DOUSE, HERB, PATIENT, CART }
-enum Cargo { NONE, WOOD, FOOD, STONE, WHEAT, FLOUR, BREAD, TOOLS, MILK, EGGS, WOOL, HAY, WATER, HERBS }
+enum Cargo { NONE, WOOD, FOOD, STONE, WHEAT, FLOUR, BREAD, TOOLS, MILK, EGGS, WOOL, HAY, WATER, HERBS, DRIED, SALT }
 
 ## Yuk turi -> Colony dagi resurs nomi. Suv omborga tushmaydi, shuning uchun bu yerda yo'q.
 const CARGO_KINDS := {Cargo.WOOD: "wood", Cargo.FOOD: "food", Cargo.STONE: "stone", Cargo.WHEAT: "wheat",
 	Cargo.FLOUR: "flour", Cargo.BREAD: "bread", Cargo.TOOLS: "tools",
-	Cargo.MILK: "milk", Cargo.EGGS: "eggs", Cargo.WOOL: "wool", Cargo.HAY: "hay", Cargo.HERBS: "herbs"}
+	Cargo.MILK: "milk", Cargo.EGGS: "eggs", Cargo.WOOL: "wool", Cargo.HAY: "hay", Cargo.HERBS: "herbs",
+	Cargo.DRIED: "dried", Cargo.SALT: "salt"}
 
 ## Shu ishlarga borayotganda arava yonida bo'ladi.
 const CART_GOALS := [Goal.TREE, Goal.ROCK, Goal.FIELD, Goal.STORAGE, Goal.PICKUP, Goal.DELIVER, Goal.BUILD, Goal.PEN, Goal.HAY, Goal.CART]
@@ -142,6 +143,8 @@ func update_clothes() -> void:
 			cloth = GameConfig.CLOTHES_HERDER
 		VillagerData.Profession.HEALER:
 			cloth = GameConfig.CLOTHES_HEALER
+		VillagerData.Profession.PRESERVER:
+			cloth = GameConfig.CLOTHES_PRESERVER
 	var shade := (_trait(3) - 0.5) * 2.0 * GameConfig.PEOPLE_CLOTH_VARIATION
 	cloth = cloth.lightened(shade) if shade > 0.0 else cloth.darkened(-shade)
 	var skins: Array = GameConfig.SKIN_COLORS
@@ -488,7 +491,8 @@ func _decide() -> void:
 			_seek_field()
 		VillagerData.Profession.HUNTER:
 			_seek_hunt()
-		VillagerData.Profession.MILLER, VillagerData.Profession.BAKER, VillagerData.Profession.SMITH:
+		VillagerData.Profession.MILLER, VillagerData.Profession.BAKER, VillagerData.Profession.SMITH, \
+		VillagerData.Profession.PRESERVER:
 			_seek_craft()
 		VillagerData.Profession.HERDER:
 			_seek_herd()
@@ -613,7 +617,7 @@ func _seek_tool() -> bool:
 func _seek_craft() -> void:
 	var kind := VillagerData.craft_of(data.profession)
 	var w := colony.find_workshop(kind, position)
-	if w == null or colony.craft_input(kind) <= 0:
+	if w == null or colony.craft_recipe(kind) == "":
 		_wander(false)
 		return
 	var storage := colony.nearest_storage(w.global_position)
@@ -649,18 +653,24 @@ func is_crafting() -> bool:
 
 ## Yuki o'z kasbining ombordan olingan xomashyosimi?
 func carries_input() -> bool:
-	var kind := VillagerData.craft_of(data.profession)
-	return kind != "" and cargo != Cargo.NONE and _cargo_from_stock and not _carrying_for_site \
-			and CARGO_KINDS[cargo] == GameConfig.CRAFTS[kind]["input"]
+	return _cargo_from_stock and not _carrying_for_site and cargo_recipe() != ""
+
+
+## Qo'lidagi yukdan o'z ustaxonasida qilinadigan retsept (GameConfig.CRAFTS kaliti); bo'lmasa "".
+func cargo_recipe() -> String:
+	for recipe: String in GameConfig.WORKSHOP_RECIPES.get(VillagerData.craft_of(data.profession), []):
+		if CARGO_KINDS.get(cargo, "") == GameConfig.CRAFTS[recipe]["input"]:
+			return recipe
+	return ""
 
 
 ## Ombordan bir partiya xomashyo oladi. Yetmasa false.
 func take_craft_input() -> bool:
-	var kind := VillagerData.craft_of(data.profession)
-	var n := colony.craft_input(kind) if kind != "" else 0
-	if n <= 0:
+	var recipe := colony.craft_recipe(VillagerData.craft_of(data.profession))
+	if recipe == "":
 		return false
-	var res: String = GameConfig.CRAFTS[kind]["input"]
+	var n := colony.craft_input(recipe)
+	var res: String = GameConfig.CRAFTS[recipe]["input"]
 	colony.add_stock(res, -n)
 	cargo = CARGO_KINDS.find_key(res)
 	cargo_amount = n
@@ -684,11 +694,15 @@ func _go_workshop() -> bool:
 
 ## Partiya tayyor: xomashyo o'rniga mahsulot, uni omborga olib boradi.
 func _finish_craft() -> void:
-	var c: Dictionary = GameConfig.CRAFTS[colony.building_kind_of(workshop)]
+	var recipe := cargo_recipe()
+	var c: Dictionary = GameConfig.CRAFTS[recipe]
+	var ratio := float(c["ratio"])
 	if c["fuel"] != "":
 		colony.add_stock(c["fuel"], -int(c["fuel_amount"]))
+	if recipe == "dry":
+		ratio *= colony.spoilage.use_salt(cargo_amount)
 	cargo = CARGO_KINDS.find_key(c["output"])
-	cargo_amount = roundi(cargo_amount * float(c["ratio"]))
+	cargo_amount = roundi(cargo_amount * ratio)
 	_cargo_from_stock = false
 	_release_workshop()
 
@@ -1197,7 +1211,10 @@ func _arrived() -> void:
 				_wait(0.2)
 				return
 			state = State.WORKING
-			_timer = GameConfig.CRAFTS[colony.building_kind_of(workshop)]["time"]
+			var recipe := cargo_recipe()
+			_timer = GameConfig.CRAFTS[recipe]["time"]
+			if recipe == "dry" and not colony.spoilage.has_salt(cargo_amount):
+				_timer *= GameConfig.DRY_UNSALTED_TIME
 			workshop.set_working(data.id, true)
 			var wp := workshop.global_position
 			rotation.y = atan2(wp.x - position.x, wp.z - position.z)
@@ -1740,5 +1757,9 @@ func _craft_text() -> String:
 			return "Un tortyapti"
 		"bakery":
 			return "Non yopyapti"
+		"dryhouse":
+			if cargo_recipe() == "salt":
+				return "Sho'r suvdan tuz qaynatyapti"
+			return "Ovqatni tuzlayapti" if colony.spoilage.has_salt(cargo_amount) else "Ovqatni quritayapti"
 		_:
 			return "Asbob yasayapti"

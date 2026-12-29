@@ -450,7 +450,7 @@ func _torso(female: bool, child: bool, job: int) -> void:
 
 func _arms(female: bool, job: int) -> void:
 	var P := VillagerData.Profession
-	var rolled := job in [P.SMITH, P.BAKER, P.MILLER]
+	var rolled := job in [P.SMITH, P.BAKER, P.MILLER, P.PRESERVER]
 	var thin := 0.9 if female else 1.0
 	for s in [1.0, -1.0]:
 		var part := Part.ARM_L if s > 0.0 else Part.ARM_R
@@ -582,7 +582,7 @@ func _headwear(look: Dictionary) -> bool:
 			_loft([[1.13, 0.06, 0.055, -0.03], [1.085, 0.085, 0.08, -0.014], [1.045, 0.125, 0.09, -0.01], [1.01, 0.18, 0.1, -0.008], [0.955, 0.222, 0.118, -0.006], [0.9, 0.228, 0.128, -0.004], [0.905, 0.2, 0.11, -0.004]],
 				Part.TORSO, Slot.CLOTH, SHADE, 20, 9, 0.03)
 			return true
-		P.WOODCUTTER, P.BUILDER, P.HERDER:         # namat qalpoq
+		P.WOODCUTTER, P.BUILDER, P.HERDER, P.PRESERVER:         # namat qalpoq
 			_hair(false, false, look["style"])
 			_loft([[1.318, 0.015, 0.015, -0.022], [1.31, 0.05, 0.055, -0.02], [1.285, 0.082, 0.09, -0.015], [1.255, 0.099, 0.109, -0.01], [1.25, 0.106, 0.116, -0.01],
 				[1.226, 0.105, 0.115, -0.008], [1.222, 0.094, 0.104, -0.008]], h, Slot.PAINT, GameConfig.FELT_COLOR, 16, 8)
@@ -616,7 +616,7 @@ func _job_details(female: bool, job: int) -> void:
 	match job:
 		P.SMITH:
 			apron = GameConfig.LEATHER_COLOR
-		P.BAKER, P.MILLER:
+		P.BAKER, P.MILLER, P.PRESERVER:
 			apron = GameConfig.LINEN_COLOR
 		P.HEALER:                                  # yashil peshband va yonida dori xaltasi
 			apron = GameConfig.HERB_LEAF_COLOR
@@ -737,7 +737,7 @@ func _cargo(kind: String) -> void:
 			_limb(Vector3(0, 0.74, -0.2), Vector3(0, 0.94, -0.21), 0.1, 0.14, t, Slot.PAINT, GameConfig.STRAW_COLOR.darkened(0.25), 0.8, 10, 5)
 			for k in range(4):
 				_box(Vector3(-0.07 + 0.05 * k, 0.95 + 0.02 * (k % 2), -0.2 - 0.03 * (k % 3)), Vector3(0.1, 0.09, 0.1), t, Slot.PAINT, col.lightened(0.05 * k), Vector3(k, k * 2.0, 0.4), true)
-		"food", "bread", "eggs", "wool", "herbs":                           # savat
+		"food", "bread", "eggs", "wool", "herbs", "dried":         # savat
 			_limb(Vector3(0, 0.74, -0.2), Vector3(0, 0.96, -0.21), 0.1, 0.14, t, Slot.PAINT, GameConfig.STRAW_COLOR.darkened(0.15), 0.8, 10, 5)
 			_ball(Vector3(0, 0.96, -0.21), Vector3(0.125, 0.05, 0.1), t, Slot.PAINT, col, 8, 4)
 		"tools":
@@ -758,7 +758,7 @@ func _cargo(kind: String) -> void:
 			_ball(Vector3(0, 0.9, -0.24), Vector3(0.2, 0.2, 0.14), t, Slot.PAINT, col, 10, 5)
 			_limb(Vector3(-0.26, 0.9, -0.24), Vector3(0.26, 0.9, -0.24), 0.1, 0.1, t, Slot.PAINT, col.darkened(0.08), 1.0, 8, 4)
 			_limb(Vector3(-0.02, 0.9, -0.24), Vector3(0.02, 0.9, -0.24), 0.205, 0.205, t, Slot.PAINT, GameConfig.LEATHER_COLOR, 0.72, 10, 0)
-		_:                                         # qop: bug'doy, un
+		_:                                         # qop: bug'doy, un, tuz
 			_ball(Vector3(0, 0.86, -0.22), Vector3(0.14, 0.17, 0.115), t, Slot.PAINT, col, 10, 5)
 			_limb(Vector3(0, 1.0, -0.215), Vector3(0, 1.08, -0.21), 0.035, 0.06, t, Slot.PAINT, col.darkened(0.1), 1.0, 8, 0)
 	for s in [-1.0, 1.0]:                          # yelka tasmalari

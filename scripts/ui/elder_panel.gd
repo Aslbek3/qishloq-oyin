@@ -141,7 +141,7 @@ func _build_notice() -> void:
 	_notice.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_notice.offset_left = -12
 	_notice.offset_right = -12
-	_notice.offset_top = 84
+	_notice.offset_top = 108
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
 	_notice.add_child(col)
