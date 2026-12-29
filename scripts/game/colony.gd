@@ -16,7 +16,7 @@ const MANAGED_PROFESSIONS := [
 	VillagerData.Profession.BUILDER, VillagerData.Profession.WOODCUTTER, VillagerData.Profession.GATHERER,
 	VillagerData.Profession.STONECUTTER, VillagerData.Profession.FARMER, VillagerData.Profession.HUNTER,
 	VillagerData.Profession.MILLER, VillagerData.Profession.BAKER, VillagerData.Profession.SMITH,
-	VillagerData.Profession.HERDER, VillagerData.Profession.HEALER,
+	VillagerData.Profession.HERDER, VillagerData.Profession.HEALER, VillagerData.Profession.TEACHER,
 ]
 
 var clock: GameClock
@@ -35,6 +35,7 @@ var family_life: FamilyLifeSystem
 var water: WaterSystem
 var fire: FireSystem
 var health: HealthSystem
+var school: SchoolSystem
 var weather: WeatherSystem
 var road_segments: Array = []             # [Vector2 a, Vector2 b] — qurilish tekshiruvi uchun
 var building_list: Array[Building] = []   # barcha tayyor binolar (home_id shu ro'yxatga indeks)
@@ -147,6 +148,10 @@ func setup(p_clock: GameClock, p_nature: VillageNature, p_terrain: VillageTerrai
 	health.name = "Health"
 	add_child(health)
 	health.setup(self)
+	school = SchoolSystem.new()
+	school.name = "School"
+	add_child(school)
+	school.setup(self)
 	weather = WeatherSystem.new()
 	weather.name = "Weather"
 	add_child(weather)
@@ -438,19 +443,22 @@ func profession_counts() -> Dictionary:
 	return counts
 
 
-## +1: bo'sh (Bekor) kattalardan birini shu kasbga o'tkazadi; -1: shu kasbdan birini bo'shatadi.
+## +1: bo'sh (Bekor) kattalardan shu kasbda eng mahoratlisini o'tkazadi; -1: eng tajribasizini bo'shatadi.
 func adjust_profession(prof: int, delta: int) -> bool:
 	if delta > 0:
+		var best: Villager = null
 		for v in villagers:
-			if not v.data.is_child() and v.data.profession == VillagerData.Profession.IDLE:
-				set_profession(v, prof)
-				return true
-		return false
+			if not v.data.is_child() and v.data.profession == VillagerData.Profession.IDLE \
+					and (best == null or v.data.skill_of(prof) > best.data.skill_of(prof)):
+				best = v
+		if best == null:
+			return false
+		set_profession(best, prof)
+		return true
 	var pick: Villager = null
 	for v in villagers:
-		if v.data.profession == prof:
-			if pick == null or (pick.cargo != Villager.Cargo.NONE and v.cargo == Villager.Cargo.NONE):
-				pick = v
+		if v.data.profession == prof and (pick == null or v.data.skill_of(prof) < pick.data.skill_of(prof)):
+			pick = v
 	if pick == null:
 		return false
 	set_profession(pick, VillagerData.Profession.IDLE)
@@ -562,6 +570,7 @@ func _update_warning() -> void:
 	notes.append_array(livestock.warnings())
 	notes.append_array(water.warnings())
 	notes.append_array(health.warnings())
+	notes.append_array(school.warnings())
 	forecast_warning = "\n".join(notes)
 
 

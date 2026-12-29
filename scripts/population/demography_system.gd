@@ -42,14 +42,15 @@ func _age_everyone() -> void:
 		if d.profession == VillagerData.Profession.CHILD:
 			v.update_age_scale()
 			if not d.is_child():
-				d.profession = VillagerData.Profession.IDLE
+				d.profession = colony.school.graduate(d)      # shogird o'z kasbini oladi
 				v.on_profession_changed()
-				grown.append(d.given_name)
+				if d.profession == VillagerData.Profession.IDLE:
+					grown.append(d.given_name)
 		elif _rng.randf() < old_age_risk(d.age):
 			colony.kill_villager(v, "qarilikdan")
 	if not grown.is_empty():
 		colony.message.emit("Voyaga yetdi, kasb bering (K): %s" % ", ".join(grown))
-		colony.professions_changed.emit()
+	colony.professions_changed.emit()
 
 
 ## Shu yoshda bir yil ichida qarilikdan o'lish ehtimoli.

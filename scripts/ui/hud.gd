@@ -41,7 +41,8 @@ var _family: Label
 var _control_btn: Button
 var _job_row: HBoxContainer
 var _job_option: OptionButton
-var _job_fixed: Label
+var _wish_row: HBoxContainer            # bola: qaysi kasbni o'rganadi
+var _wish_option: OptionButton
 var _refresh_t: float = 0.0
 
 var _bld_panel: PanelContainer
@@ -247,6 +248,8 @@ func _build_build_panel() -> void:
 					tip = "Suv manbai: uylarga va omborga yaqin bo'lsa, suv tashish va yong'inni o'chirish tezlashadi.\n%s" % tip
 				elif kind == "healer":
 					tip = "Tabib dorivor o't teradi va kasallarni uyida davolaydi.\n%s" % tip
+				elif kind == "school":
+					tip = "Muallim %d yoshdan katta bolalarni o'qitadi: savodli odam kasbni tezroq o'rganadi.\n%s" % [GameConfig.SCHOOL_AGE, tip]
 				btn = _make_build_button("%s\n%s" % [def["name"], _cost_text(def)], tip)
 			btn.pressed.connect(_on_build_pressed.bind(kind))
 			row.add_child(btn)
@@ -344,8 +347,16 @@ func _build_info_window() -> void:
 		_job_option.add_item(VillagerData.profession_text(prof), prof)
 	_job_option.item_selected.connect(_on_job_selected)
 	_job_row.add_child(_job_option)
-	_job_fixed = _label("Bola (ishlamaydi)", 15)
-	_job_row.add_child(_job_fixed)
+	_wish_row = HBoxContainer.new()
+	box.add_child(_wish_row)
+	_wish_row.add_child(_label("O'rganadi: ", 15))
+	_wish_option = OptionButton.new()
+	_wish_option.focus_mode = Control.FOCUS_NONE
+	_wish_option.add_item("o'zi tanlaydi", VillagerData.Profession.CHILD)
+	for prof in SchoolSystem.trades():
+		_wish_option.add_item(VillagerData.profession_text(prof), prof)
+	_wish_option.item_selected.connect(_on_wish_selected)
+	_wish_row.add_child(_wish_option)
 
 	_state = _label("", 15)
 	box.add_child(_state)
@@ -644,19 +655,28 @@ func _refresh_info() -> void:
 		vit += "\nIsitmasi bor (yana ~%d kun)" % ceili(d.fever_days) if d.fever_days > 0.0 else "\nKasal (sovuqdan)"
 	if d.satiety <= 0.0:
 		vit += "\nOch! (%.1f kun)" % d.starving_days
+	vit += "\n" + colony.school.describe(d)
 	_vitals.text = vit
 	_state.text = "Holat: %s" % v.describe_state()
 	_family.text = colony.describe_family(d)
 	var is_child := d.is_child()
-	_job_option.visible = not is_child
-	_job_fixed.visible = is_child
-	if not is_child:
+	_job_row.visible = not is_child
+	_wish_row.visible = is_child
+	if is_child:
+		_wish_option.select(_wish_option.get_item_index(d.trade_wish))
+	else:
 		_job_option.select(_job_option.get_item_index(d.profession))
 
 
 func _on_job_selected(index: int) -> void:
 	if colony.selected != null:
 		colony.set_profession(colony.selected, _job_option.get_item_id(index))
+
+
+func _on_wish_selected(index: int) -> void:
+	if colony.selected != null:
+		colony.school.set_wish(colony.selected.data, _wish_option.get_item_id(index))
+		_refresh_info()
 
 
 # --- bino oynasi ---
@@ -709,6 +729,8 @@ func _refresh_building() -> void:
 		lines.append_array(_market_lines())
 	elif b is HealerHut:
 		lines.append_array(_healer_lines())
+	elif b is Schoolhouse:
+		lines.append_array(colony.school.describe_school(b))
 	var r := colony.refund_for(kind)
 	lines.append("Buzilsa qaytadi: %d o'tin, %d tosh" % [r["wood"], r["stone"]])
 	_bld_info.text = "\n".join(lines)

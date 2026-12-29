@@ -85,4 +85,6 @@ static func generate(rng: RandomNumberGenerator, family_count: int) -> Dictionar
 	# tug'ilgan kunlar bir kunga to'planib qolmasin
 	for p in people:
 		p.age_days = p.id % GameConfig.AGE_DAYS_PER_YEAR
+		if not p.is_child() and p.profession != VillagerData.Profession.IDLE:
+			p.skills[p.profession] = (p.age - GameConfig.CHILD_AGE) * GameConfig.START_SKILL_PER_YEAR
 	return {"people": people, "families": families}

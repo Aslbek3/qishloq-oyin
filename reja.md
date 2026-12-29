@@ -8,9 +8,9 @@ Belgilar: `[x]` tayyor va repoda, `[ ]` hali repoda yo'q.
 
 - [x] **Qishloq va tabiat:** yer, o'rmon, toshlar, yo'llar, uylar, ombor, quduq
 - [x] **Aholi:** 5 oila, 18 kishi; har birining ismi, yoshi, oilasi va uyi bor
-- [x] **Kasblar:** o'tinchi, teruvchi, quruvchi, toshkesar, dehqon, ovchi, tegirmonchi, novvoy, temirchi, chorvador, tabib
+- [x] **Kasblar:** o'tinchi, teruvchi, quruvchi, toshkesar, dehqon, ovchi, tegirmonchi, novvoy, temirchi, chorvador, tabib, muallim
 - [x] **Resurslar:** o'tin, tosh, rezavor va go'sht, bug'doy, un, non, asbob, sut, tuxum, jun, pichan, dorivor o't
-- [x] **Qurilish:** kulba, tosh uy, ombor, bozor, ovchi kulbasi, quduq, tegirmon, novvoyxona, temirchilik, tovuqxona, qo'yxona, sigirxona, Tabib uyi, dala; binoni buzish
+- [x] **Qurilish:** kulba, tosh uy, ombor, bozor, ovchi kulbasi, quduq, tegirmon, novvoyxona, temirchilik, tovuqxona, qo'yxona, sigirxona, Tabib uyi, maktab, dala; binoni buzish
 - [x] **Yangi oila:** yangi uyga voyaga yetgan farzand ko'chib, oila ochadi
 - [x] **Kun va tun:** kun tartibi, oy, mash'alalar, deraza nuri, fonuslar
 - [x] **To'rt fasl:** qor, barglar rangi, ekish va o'rim vaqti
@@ -30,13 +30,13 @@ Belgilar: `[x]` tayyor va repoda, `[ ]` hali repoda yo'q.
 - [x] **Hosil bayrami:** hosil yig'ib olingach yiliga bir marta, hamma maydonga chiqadi
 - [x] **Qishloq oqsoqoli:** odamlar 11 xil muammo bilan keladi, siz qaror qilasiz; qarorlar hurmatni, hurmat esa ish tezligini o'zgartiradi
 - [x] **Tabib va dorivor o'tlar:** isitma uydoshlarga yuqadi; tabib o't terib, kasallarni uyida davolaydi; qishga dori g'amlanadi
+- [x] **Maktab va shogirdlik:** 10 yoshdan bola ustaga ergashib kasbini o'rganadi, 14 yoshda shu kasbni oladi; maktabda savod chiqaradi; tajribali usta 30% gacha tez ishlaydi
 - [x] **Ob-havo va tovushlar:** yomg'ir, qor, bulut va ho'l yer; qushlar, shamol, yomg'ir va bozor shovqini (hammasi kodda hosil qilinadi); balandligi menyuda
 - [x] **Odamlar ko'rinishi:** yaxlit gavda, yuz, soch-soqol, har kasbning kiyimi va asbobi, orqada yuk; yurish, ish, o'yin tushish harakati
 - [x] **Ssenariylarga tayyorgarlik:** nikoh qoidasi, ko'payish va voqealar alohida ulanadigan qilindi (variantlarning o'zi hali yo'q)
 
 ## G'oyalar (hali tasdiqlanmagan)
 
-- Maktab va shogirdlik: bolalar kasb o'rganadi
 - Yo'llar va aravalar: yuk tezroq tashiladi
 - Omborda ovqatning buzilishi
 

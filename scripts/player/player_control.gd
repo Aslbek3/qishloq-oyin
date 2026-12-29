@@ -154,6 +154,9 @@ func act() -> void:
 		"treat":
 			villager.control_treat(_action["home"])
 			_keys_released = false
+		"school":
+			villager.control_school(_action["school"])
+			_keys_released = false
 		"tree":
 			villager.control_chop(_action["index"])
 			_keys_released = false
@@ -186,6 +189,9 @@ func _find_action() -> Dictionary:
 	var well := colony.water.nearest_well(pos)
 	if well != null and colony.water.can_carry(villager.data) and _flat_distance(well.global_position, pos) <= GameConfig.CONTROL_WELL_REACH:
 		return {"type": "well", "well": well, "text": "F: quduqdan suv olish"}
+	for b in colony.building_list:
+		if b is Schoolhouse and _flat_distance(b.global_transform * b.get_door_position(), pos) <= GameConfig.CONTROL_SCHOOL_REACH:
+			return _school_action(b)
 	if villager.data.is_child():
 		return {"type": "", "text": "Bola ishlamaydi, faqat yura oladi"}
 
@@ -284,6 +290,20 @@ func _treat_action(home: Building) -> Dictionary:
 	if not colony.health.can_cure():
 		return {"type": "", "text": "Dorivor o't yetmaydi: avval terib, omborga topshiring"}
 	return {"type": "treat", "home": home, "text": "F: kasalni davolash"}
+
+
+## Maktab eshigida: muallim dars beradi, bola o'qiydi.
+func _school_action(s: Schoolhouse) -> Dictionary:
+	var d := villager.data
+	if d.is_child():
+		if colony.school.wants_lesson(d) and s.has_room() and colony.school.in_session(s):
+			return {"type": "school", "school": s, "text": "F: darsga kirish"}
+		return {"type": "", "text": "Hozir dars yo'q yoki bu bola o'qimaydi"}
+	if d.profession != VillagerData.Profession.TEACHER:
+		return {"type": "", "text": "Dars berish uchun odamning kasbini Muallim qiling"}
+	if colony.school.wants_teach(d) and s.teacher_id < 0:
+		return {"type": "school", "school": s, "text": "F: dars berish"}
+	return {"type": "", "text": "Dars %d:00 gacha boradigan ertalabki ish: hozir vaqti emas yoki o'quvchi yo'q" % int(GameConfig.SCHOOL_TO_HOUR)}
 
 
 ## Chorvador ochiq joyda pichan o'radi.

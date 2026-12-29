@@ -4,7 +4,7 @@ extends Node3D
 ## Ma'lumot (ism, yosh, oila) `data: VillagerData` da — bu yerda emas.
 
 enum State { INDOORS, WAITING, MOVING, WORKING }
-enum Goal { NONE, HOME, TREE, BUSH, STORAGE, WANDER, ROCK, PICKUP, DELIVER, BUILD, FIELD, HUNT, MARKET, INPUT, WORKSHOP, TOOL, AUDIENCE, GATHER, VISIT, PEN, HAY, WELL, POUR, DOUSE, HERB, PATIENT }
+enum Goal { NONE, HOME, TREE, BUSH, STORAGE, WANDER, ROCK, PICKUP, DELIVER, BUILD, FIELD, HUNT, MARKET, INPUT, WORKSHOP, TOOL, AUDIENCE, GATHER, VISIT, PEN, HAY, WELL, POUR, DOUSE, HERB, PATIENT, LESSON, TEACH, APPRENTICE }
 enum Cargo { NONE, WOOD, FOOD, STONE, WHEAT, FLOUR, BREAD, TOOLS, MILK, EGGS, WOOL, HAY, WATER, HERBS }
 
 ## Yuk turi -> Colony dagi resurs nomi. Suv omborga tushmaydi, shuning uchun bu yerda yo'q.
@@ -35,6 +35,7 @@ var _well: Well = null                  # suv olinadigan quduq
 var fighting_fire: bool = false         # yong'in o'chiryapti
 var _herb: int = -1                     # band qilingan dorivor o't
 var patient_home: Building = null       # tabib: davolagani borayotgan uyi
+var school: Schoolhouse = null          # o'quvchi yoki muallim: borayotgan yoki ichida turgan maktabi
 var _at_wedding: bool = false           # yig'in turi: to'y (aks holda janjal)
 var _host: int = -1                     # mehmonga borilayotgan oila
 var _shopping: bool = false             # oila uchun bozorga ketgan
@@ -137,6 +138,8 @@ func update_clothes() -> void:
 			cloth = GameConfig.CLOTHES_HERDER
 		VillagerData.Profession.HEALER:
 			cloth = GameConfig.CLOTHES_HEALER
+		VillagerData.Profession.TEACHER:
+			cloth = GameConfig.CLOTHES_TEACHER
 	var shade := (_trait(3) - 0.5) * 2.0 * GameConfig.PEOPLE_CLOTH_VARIATION
 	cloth = cloth.lightened(shade) if shade > 0.0 else cloth.darkened(-shade)
 	var skins: Array = GameConfig.SKIN_COLORS
@@ -215,6 +218,9 @@ func _work_of_goal() -> int:
 			return VillagerModel.Work.DANCE if _at_wedding else VillagerModel.Work.QUARREL
 		Goal.WORKSHOP:
 			return VillagerModel.Work.HAMMER if data.profession == VillagerData.Profession.SMITH else VillagerModel.Work.KNEAD
+		Goal.APPRENTICE:                  # ustasining harakatini takrorlaydi
+			var m := colony.school.master_of(data)
+			return VillagerModel.Work.NONE if m == null or m.goal in [Goal.HUNT, Goal.PATIENT, Goal.APPRENTICE] else m._work_of_goal()
 	return VillagerModel.Work.BEND
 
 
@@ -411,8 +417,14 @@ func _decide() -> void:
 			_seek_herd()
 		VillagerData.Profession.HEALER:
 			_seek_heal()
+		VillagerData.Profession.TEACHER:
+			if not (colony.school.wants_teach(data) and _seek_school()):
+				_wander(false)
 		VillagerData.Profession.CHILD:
-			_wander(true)
+			if colony.school.wants_lesson(data) and _seek_school():
+				return
+			if not _follow_master():
+				_wander(true)
 		_:
 			_wander(false)
 
@@ -670,6 +682,100 @@ func _leave_patient() -> void:
 		visible = true
 
 
+## O'quvchi darsga, muallim dars bergani boradi. Joy yoki yo'l bo'lmasa false.
+func _seek_school() -> bool:
+	var s := colony.school.find_school(data, position)
+	if s == null:
+		return false
+	_claim_school(s)
+	if _start_move(s.global_transform * s.get_door_position(), Goal.LESSON if data.is_child() else Goal.TEACH):
+		return true
+	_leave_school()
+	return false
+
+
+func _claim_school(s: Schoolhouse) -> void:
+	_leave_school()
+	school = s
+	s.claim(data.id, not data.is_child())
+
+
+## Maktabdan chiqadi (dars paytida ichkarida, ko'rinmaydi).
+func _leave_school() -> void:
+	if school == null:
+		return
+	if is_instance_valid(school):
+		school.release(data.id)
+	school = null
+	visible = true
+
+
+func _school_valid() -> bool:
+	return school != null and is_instance_valid(school) and colony.building_list.has(school)
+
+
+## Hozir maktab ichidami (isinish uchun).
+func is_in_school() -> bool:
+	return state == State.WORKING and goal in [Goal.LESSON, Goal.TEACH]
+
+
+## Shogird: ustasi borayotgan joyga boradi, u ishlayotganda yonida o'rganadi. Usta ishda bo'lmasa false.
+func _follow_master() -> bool:
+	var m := colony.school.master_of(data)
+	if m == null or not m.is_on_the_job():
+		return false
+	var spot := m._target if m.state == State.MOVING else m.position
+	if Vector2(position.x - spot.x, position.z - spot.z).length() > GameConfig.APPRENTICE_REACH:
+		var side := Vector2.from_angle(_trait(7) * TAU) * GameConfig.APPRENTICE_SIDE
+		return _start_move(spot + Vector3(side.x, 0.0, side.y), Goal.APPRENTICE)
+	if m.practised_trade() < 0:
+		_wait(GameConfig.APPRENTICE_WAIT)
+		return true
+	state = State.WORKING
+	goal = Goal.APPRENTICE
+	_face_point(m.position)
+	return true
+
+
+## Shogird ergashadigan holat: usta ishda yoki ishga oid yo'lda (bekor yurgan, uyda yoki yig'inda emas).
+func is_on_the_job() -> bool:
+	if state == State.INDOORS:
+		return false
+	return controlled or state == State.WAITING or trade_of_goal() >= 0 \
+			or goal in [Goal.STORAGE, Goal.INPUT, Goal.PICKUP, Goal.DELIVER, Goal.TOOL]
+
+
+## Joriy ish qaysi kasbga tegishli (-1 = hech qaysi). O'yinchi boshqarganda kasbidan farq qilishi mumkin.
+func trade_of_goal() -> int:
+	match goal:
+		Goal.TREE:
+			return VillagerData.Profession.WOODCUTTER
+		Goal.BUSH:
+			return VillagerData.Profession.GATHERER
+		Goal.ROCK:
+			return VillagerData.Profession.STONECUTTER
+		Goal.BUILD:
+			return VillagerData.Profession.BUILDER
+		Goal.FIELD:
+			return VillagerData.Profession.FARMER
+		Goal.HUNT:
+			return VillagerData.Profession.HUNTER
+		Goal.PEN, Goal.HAY:
+			return VillagerData.Profession.HERDER
+		Goal.HERB, Goal.PATIENT:
+			return VillagerData.Profession.HEALER
+		Goal.TEACH:
+			return VillagerData.Profession.TEACHER
+		Goal.WORKSHOP:
+			return data.profession
+	return -1
+
+
+## Hozir ishlab turgan kasbi (-1 = ishlamayapti).
+func practised_trade() -> int:
+	return trade_of_goal() if state == State.WORKING else -1
+
+
 func _claim_pen(pen: AnimalPen) -> void:
 	_pen = pen
 	pen.claimed_by = data.id
@@ -692,8 +798,8 @@ func _seek_gathering() -> bool:
 		return false
 	var spot := colony.family_life.gathering_spot(g, data)
 	_at_wedding = g["type"] == "wedding"
-	# uzoqdagi mehmon ishini tashlab bormaydi (kelin-kuyov ro'yxatda birinchi, ular doim boradi)
-	if _at_wedding and g["ids"].find(data.id) > 1:
+	# uzoqdagi katta mehmon ishini tashlab bormaydi (kelin-kuyov ro'yxatda birinchi, ular doim boradi)
+	if _at_wedding and not data.is_child() and g["ids"].find(data.id) > 1:
 		var walk := position.distance_to(spot) / (GameConfig.WALK_SPEED * data.speed_factor())
 		if walk > colony.family_life.seconds_left(g) * GameConfig.WEDDING_MAX_WALK:
 			return false
@@ -943,6 +1049,7 @@ func _release_job() -> void:
 	_release_pen()
 	_release_herb()
 	_leave_patient()
+	_leave_school()
 	if cargo == Cargo.NONE:
 		_release_site()
 		fighting_fire = false
@@ -1024,7 +1131,7 @@ func _repath() -> void:
 
 
 func _process_moving(dt: float) -> void:
-	var step := GameConfig.WALK_SPEED * dt
+	var step := GameConfig.WALK_SPEED * dt * (GameConfig.APPRENTICE_RUN if goal == Goal.APPRENTICE else 1.0)
 	while step > 0.0 and _path_i < _path.size():
 		var tgt := _path[_path_i]
 		var d := Vector3(tgt.x - position.x, 0.0, tgt.z - position.z)
@@ -1131,6 +1238,15 @@ func _arrived() -> void:
 			state = State.WORKING
 			_timer = GameConfig.CURE_TIME
 			visible = false
+		Goal.LESSON, Goal.TEACH:
+			if not _school_valid() or not colony.school.heat(school):
+				_leave_school()
+				_wait(0.5)
+				return
+			state = State.WORKING
+			visible = false
+		Goal.APPRENTICE:
+			_wait(0.05)                # ustasi shu yerda bo'lsa, o'rganishni boshlaydi
 		Goal.TOOL:
 			colony.take_tool(data)
 			_wait(0.5)
@@ -1214,11 +1330,39 @@ func _tool_factor() -> float:
 	return GameConfig.TOOL_SPEED if data.tool_left > 0.0 and goal in [Goal.TREE, Goal.ROCK, Goal.FIELD, Goal.BUILD] else 1.0
 
 
+## Mahorat: o'z ishini bilgan odam tezroq ishlaydi.
+func _skill_factor() -> float:
+	var trade := trade_of_goal()
+	return data.skill_speed(trade) if trade >= 0 else 1.0
+
+
+## Ishlagan sari mahorat oshadi. Yangi darajaga chiqsa xabar beradi.
+func _practise(dt: float) -> void:
+	var trade := practised_trade()
+	if trade < 0:
+		return
+	var before := data.skill_of(trade)
+	data.practise(trade, dt)
+	if before < GameConfig.SKILL_MASTER and data.skill_of(trade) >= GameConfig.SKILL_MASTER:
+		colony.message.emit("%s usta bo'ldi (%s)" % [data.given_name, VillagerData.profession_text(trade)])
+
+
 func _process_working(dt: float) -> void:
-	var tool := _tool_factor()
-	if tool > 1.0:
+	if goal == Goal.LESSON or goal == Goal.TEACH:
+		_process_school(dt)
+		return
+	if goal == Goal.APPRENTICE:
+		var m := colony.school.master_of(data)
+		if m == null or m.practised_trade() < 0:
+			_wait(0.05)                # usta ishini tugatdi: unga ergashadi
+			return
+		data.practise(m.practised_trade(), dt * GameConfig.APPRENTICE_RATE, GameConfig.APPRENTICE_MAX_SKILL)
+		return
+	var speed := _tool_factor() * _skill_factor()
+	if _tool_factor() > 1.0:
 		data.tool_left = maxf(0.0, data.tool_left - dt)
-		dt *= tool
+	_practise(dt)
+	dt *= speed
 	if goal == Goal.GATHER:
 		if colony.family_life.gathering_of(data).is_empty():
 			_wait(0.5)                 # yig'in tugadi
@@ -1344,6 +1488,19 @@ func _process_working(dt: float) -> void:
 			cargo_amount = berries
 	_update_pack()
 	_go_storage()
+
+
+## Dars: muallim ichkarida bo'lsa, o'quvchilar savodi oshadi. SCHOOL_TO_HOUR da hamma chiqadi.
+func _process_school(dt: float) -> void:
+	if not _school_valid() or not colony.school.in_session(school):
+		_leave_school()
+		_wait(0.3)
+		return
+	if goal == Goal.TEACH:
+		_practise(dt)
+		data.worked_today = true
+	else:
+		colony.school.study(data, school, dt)
 
 
 ## Chelaklar to'ldi (quduq quruq bo'lib chiqsa, bo'sh qaytadi).
@@ -1500,6 +1657,12 @@ func control_treat(home: Building) -> void:
 	_arrived()
 
 
+func control_school(s: Schoolhouse) -> void:
+	_claim_school(s)
+	goal = Goal.LESSON if data.is_child() else Goal.TEACH
+	_arrived()
+
+
 func control_deposit() -> void:
 	_dump_cargo()
 
@@ -1510,7 +1673,7 @@ func cancel_control_work() -> void:
 
 
 func work_seconds_left() -> float:
-	return maxf(0.0, _timer) / (data.speed_factor() * _tool_factor())
+	return maxf(0.0, _timer) / (data.speed_factor() * _tool_factor() * _skill_factor())
 
 
 ## Interfeys uchun joriy holat matni.
@@ -1550,6 +1713,12 @@ func describe_state() -> String:
 					return "Dorivor o't teryapti"
 				Goal.PATIENT:
 					return "Kasalni davolayapti"
+				Goal.LESSON:
+					return "Maktabda o'qiyapti"
+				Goal.TEACH:
+					return "Dars beryapti"
+				Goal.APPRENTICE:
+					return "Ustasidan o'rganyapti"
 				Goal.GATHER:
 					return "To'yda" if _at_wedding else "Janjallashyapti"
 				Goal.VISIT:
@@ -1600,6 +1769,12 @@ func describe_state() -> String:
 					return "Dorivor o't tergani ketyapti"
 				Goal.PATIENT:
 					return "Kasal oldiga ketyapti"
+				Goal.LESSON:
+					return "Maktabga ketyapti"
+				Goal.TEACH:
+					return "Maktabga dars bergani ketyapti"
+				Goal.APPRENTICE:
+					return "Ustasiga ergashyapti"
 				Goal.AUDIENCE:
 					return "Oqsoqol oldiga ketyapti"
 				Goal.GATHER:

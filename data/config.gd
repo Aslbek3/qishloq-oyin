@@ -215,9 +215,10 @@ const BUILD_DEFS := {
 	"sheepfold": {"name": "Qo'yxona", "wood": 30, "stone": 0, "time": 45.0},
 	"cowshed": {"name": "Sigirxona", "wood": 40, "stone": 6, "time": 60.0},
 	"healer": {"name": "Tabib uyi", "wood": 25, "stone": 6, "time": 45.0},
+	"school": {"name": "Maktab", "wood": 35, "stone": 10, "time": 60.0},
 }
 # Qurilish paneli qatorlari ("field" = dala)
-const BUILD_ROWS := [["hut", "stone", "barn", "market", "well", "field"], ["hunter", "mill", "bakery", "smithy", "healer"], ["coop", "sheepfold", "cowshed"]]
+const BUILD_ROWS := [["hut", "stone", "barn", "market", "well", "field"], ["hunter", "mill", "bakery", "smithy", "healer"], ["coop", "sheepfold", "cowshed", "school"]]
 const BUILD_CARRY := 10               # quruvchi bir safarda ko'taradigan material
 const BUILD_MAX_WORKERS := 3          # bitta qurilishda bir vaqtda ishlovchilar
 const BUILD_MAX_HEIGHT_DIFF := 0.8    # poydevor ostida ruxsat etilgan balandlik farqi
@@ -760,6 +761,43 @@ const CLOTHES_HEALER := Color("d9dccf")
 const HEALER_WALL_COLOR := Color("a8a08c")
 const HERB_LEAF_COLOR := Color("6f9a55")
 const HERB_FLOWER_COLOR := Color("8f6fb8")
+
+# ============================================================
+# 12-BOSQICH: MAHORAT, MAKTAB VA SHOGIRDLIK
+# ============================================================
+# --- Mahorat (0..100, har kasb uchun alohida): ishlagan sari o'sadi, ish tezlashadi ---
+const SKILL_MAX := 100.0
+const SKILL_FULL_SECONDS := 600.0     # savodsiz odam shuncha ish sekundida to'liq usta bo'ladi
+const SKILL_SPEED_BONUS := 0.3        # to'liq usta ishni shuncha tez bajaradi (yurish tezligi o'zgarmaydi)
+const SKILL_SKILLED := 30.0           # shundan "tajribali": shogird ola oladi
+const SKILL_MASTER := 70.0            # shundan "usta"
+const START_SKILL_PER_YEAR := 1.5     # boshlang'ich odamlarning o'z kasbidagi mahorati: voyaga yetgandan beri har yil uchun
+
+# --- Shogirdlik: bola ustaga ergashib, u ishlaganda kasbini o'rganadi ---
+const APPRENTICE_AGE := 10
+const APPRENTICE_RATE := 3.0         # usta ko'rsatib turadi: shogird o'zi ishlagandan shuncha marta tez o'rganadi
+const APPRENTICE_MAX_SKILL := 50.0    # shogird shu mahoratgacha yetadi, qolgani o'zi ishlaganda
+const APPRENTICE_GRADUATE := 10.0     # voyaga yetganda mahorati kamida shuncha bo'lsa, kasbini o'zi oladi
+const APPRENTICE_REACH := 2.6         # ustadan shu masofada turib o'rganadi (metr)
+const APPRENTICE_RUN := 1.3          # ustasidan orqada qolgan bola yugurib yetadi
+const APPRENTICE_SIDE := 1.2          # usta yonida turish masofasi
+const APPRENTICE_WAIT := 0.6          # usta to'xtab turganda kutish (sekund)
+const APPRENTICE_HEALERS := 2         # tabib va tabib shogirdlari jami shundan oshmaydi (o'zi tanlasa)
+
+# --- Maktab: bolalar savod oladi, savodli odam kasbni umr bo'yi tezroq o'rganadi ---
+const SCHOOL_AGE := 7
+const SCHOOL_CAPACITY := 12           # bitta maktabdagi o'quvchilar (bitta muallim)
+const SCHOOL_TO_HOUR := 14.0          # dars tugaydi
+const SCHOOL_LAST_HOUR := 12.0        # bundan keyin darsga borilmaydi
+const SCHOOL_FULL_SECONDS := 240.0    # to'liq savod uchun dars (taxminan 12-15 kun)
+const SCHOOL_TRADE_RATE := 1.0        # darsda o'z kasbini ham o'rganadi (1 = o'zi ishlagandagidek)
+const LITERACY_BONUS := 0.5           # to'liq savodli odam mahoratni shuncha tez oshiradi
+const CONTROL_SCHOOL_REACH := 3.0
+
+const CLOTHES_TEACHER := Color("4a4a66")
+const SCHOOL_WALL_COLOR := Color("b3a27e")
+const BELL_COLOR := Color("a8843a")
+const BOOK_COLOR := Color("7a3b30")
 
 # ============================================================
 # ODAMNI O'ZI BOSHQARISH (PlayerControl)

@@ -147,6 +147,8 @@ func _tick_villager(v: Villager, hours: float, days: float) -> void:
 	elif v.is_crafting():
 		# ustaxona ichida: o'choq bor joyda isiydi, tegirmonda esa faqat shamoldan panada
 		rate = GameConfig.WARMTH_HEATED_PER_HOUR if v.workshop.has_fire else float(GameConfig.WARMTH_COLD_HOME_PER_HOUR[season])
+	elif v.is_in_school():
+		rate = GameConfig.WARMTH_HEATED_PER_HOUR      # dars faqat pechka yoqilgan maktabda bo'ladi
 	else:
 		rate = float(GameConfig.WARMTH_OUTDOOR_PER_HOUR[season])
 	if d.coat_left > 0.0 and season >= GameClock.Season.AUTUMN:

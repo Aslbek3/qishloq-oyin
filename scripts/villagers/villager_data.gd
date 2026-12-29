@@ -3,7 +3,7 @@ extends RefCounted
 ## Odam MA'LUMOTI — vizualdan to'liq ajratilgan (Node emas).
 ## Keyingi bosqichlarda avlodlar, qarish, o'lim va hukmdor tizimi shu ma'lumotga tayanadi.
 
-enum Profession { IDLE, WOODCUTTER, GATHERER, CHILD, BUILDER, STONECUTTER, FARMER, HUNTER, MILLER, BAKER, SMITH, HERDER, HEALER }
+enum Profession { IDLE, WOODCUTTER, GATHERER, CHILD, BUILDER, STONECUTTER, FARMER, HUNTER, MILLER, BAKER, SMITH, HERDER, HEALER, TEACHER }
 
 var id: int = -1
 var given_name: String = ""
@@ -44,6 +44,12 @@ var fever_days: float = 0.0           # isitma yana necha kun davom etadi (0 = i
 var immune_days: float = 0.0          # shuncha kun isitma yuqmaydi
 var remedy_days: float = 0.0          # dori ta'siri: shuncha kun sovuqdan kasal bo'lmaydi
 
+# --- Mahorat, maktab va shogirdlik (12-bosqich) ---
+var skills: Dictionary = {}           # kasb -> mahorat 0..100; kasb almashsa ham unutilmaydi
+var schooling: float = 0.0            # savod 0..100
+var trade_wish: int = Profession.CHILD   # bola o'rganadigan kasb (CHILD = ustani o'zi tanlaydi)
+var master_id: int = -1               # shogirdning ustasi
+
 
 func is_child() -> bool:
 	return age < GameConfig.CHILD_AGE
@@ -67,6 +73,30 @@ func speed_factor() -> float:
 	if thirsty:
 		f *= GameConfig.THIRST_SPEED
 	return f
+
+
+func skill_of(p: int) -> float:
+	return float(skills.get(p, 0.0))
+
+
+## Mahorat tufayli ish tezligi (1 = yangi ishchi).
+func skill_speed(p: int) -> float:
+	return 1.0 + GameConfig.SKILL_SPEED_BONUS * skill_of(p) / GameConfig.SKILL_MAX
+
+
+## `seconds` davomida kasbni mashq qildi. Savodli odam tezroq o'rganadi; `limit` dan oshmaydi.
+func practise(p: int, seconds: float, limit: float = GameConfig.SKILL_MAX) -> void:
+	var now := skill_of(p)
+	if now < limit:
+		var literacy := 1.0 + GameConfig.LITERACY_BONUS * schooling / 100.0
+		skills[p] = minf(limit, now + seconds * literacy / GameConfig.SKILL_FULL_SECONDS * GameConfig.SKILL_MAX)
+
+
+func skill_text(p: int) -> String:
+	var s := skill_of(p)
+	if s >= GameConfig.SKILL_MASTER:
+		return "usta"
+	return "tajribali" if s >= GameConfig.SKILL_SKILLED else "yangi"
 
 
 ## Asbob ishini tezlashtiradigan kasblar.
@@ -112,5 +142,7 @@ static func profession_text(p: int) -> String:
 			return "Chorvador"
 		Profession.HEALER:
 			return "Tabib"
+		Profession.TEACHER:
+			return "Muallim"
 		_:
 			return "Bekor"

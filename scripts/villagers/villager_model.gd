@@ -587,6 +587,11 @@ func _headwear(look: Dictionary) -> bool:
 			_loft([[1.318, 0.015, 0.015, -0.022], [1.31, 0.05, 0.055, -0.02], [1.285, 0.082, 0.09, -0.015], [1.255, 0.099, 0.109, -0.01], [1.25, 0.106, 0.116, -0.01],
 				[1.226, 0.105, 0.115, -0.008], [1.222, 0.094, 0.104, -0.008]], h, Slot.PAINT, GameConfig.FELT_COLOR, 16, 8)
 			return true
+		P.TEACHER:                                 # do'ppi
+			_hair(false, false, look["style"])
+			_loft([[1.322, 0.02, 0.02, -0.014], [1.318, 0.07, 0.075, -0.014], [1.3, 0.092, 0.1, -0.013], [1.25, 0.1, 0.11, -0.01], [1.247, 0.092, 0.1, -0.01]],
+				h, Slot.PAINT, GameConfig.WOOD_DARK_COLOR, 16, 8)
+			return true
 		P.BAKER, P.MILLER:                         # oq qalpoq
 			_hair(false, false, look["style"])
 			_loft([[1.318, 0.02, 0.02, -0.02], [1.316, 0.07, 0.075, -0.018], [1.295, 0.112, 0.118, -0.014], [1.27, 0.113, 0.12, -0.012], [1.252, 0.098, 0.107, -0.01], [1.224, 0.098, 0.107, -0.008], [1.222, 0.09, 0.1, -0.008]],
@@ -622,6 +627,10 @@ func _job_details(female: bool, job: int) -> void:
 			apron = GameConfig.HERB_LEAF_COLOR
 			_box(Vector3(0.19, 0.66, 0.02), Vector3(0.06, 0.13, 0.15), Part.TORSO, Slot.PAINT, GameConfig.LEATHER_COLOR)
 			_box(Vector3(0.19, 0.7, 0.02), Vector3(0.068, 0.06, 0.158), Part.TORSO, Slot.PAINT, GameConfig.LEATHER_COLOR.darkened(0.25))
+		P.TEACHER:                                 # belbog' va yonida kitob
+			_wrap(_trunk(female, false), [Vector2(0.7, 0.004), Vector2(0.715, 0.01), Vector2(0.745, 0.01), Vector2(0.76, 0.0)], 0.0, Part.TORSO, Slot.PAINT, GameConfig.LINEN_COLOR, 20, 8)
+			_box(Vector3(0.18, 0.68, 0.03), Vector3(0.045, 0.14, 0.1), Part.TORSO, Slot.PAINT, GameConfig.BOOK_COLOR)
+			_box(Vector3(0.184, 0.68, 0.034), Vector3(0.03, 0.125, 0.1), Part.TORSO, Slot.PAINT, GameConfig.LINEN_COLOR)
 		P.IDLE, P.GATHERER, P.HERDER:
 			if female:
 				apron = GameConfig.LINEN_COLOR

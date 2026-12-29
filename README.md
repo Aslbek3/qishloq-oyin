@@ -138,6 +138,8 @@ Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstant
     │   └── elder_system.gd       ← oqsoqolga murojaatlar, qarorlar, hurmat
     ├── livestock/
     │   └── livestock_system.gd   ← chorva: yem, mahsulot, ko'payish, pichan
+    ├── school/
+    │   └── school_system.gd      ← maktab, usta va shogirdlar
     ├── health/
     │   └── health_system.gd      ← isitma, dorivor o't, tabib
     ├── economy/
@@ -174,6 +176,7 @@ Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstant
         ├── workshop.gd      ← ustaxonalar bazasi; mill.gd, bakery.gd, smithy.gd undan yasalgan
         ├── animal_pen.gd    ← tovuqxona, qo'yxona, sigirxona va hayvonlar ko'rinishi
         ├── healer_hut.gd    ← Tabib uyi
+        ├── schoolhouse.gd   ← Maktab
         └── well.gd          ← quduq
 ```
 
@@ -261,16 +264,16 @@ Eslatma: o'yin mexanikasi (odamlar uyga qaytishi) eski `NIGHT_START`/`NIGHT_END`
 
 | Holat | Kasblar | Dastlabki 18 kishidan omon qolgani |
 |---|---|---|
-| (a) yetarli | 3 o'tinchi, 4 teruvchi, 3 dehqon (3 ta 12x12 dala), 1 ovchi, 1 quruvchi | 18/18 (hammasida); 2-5 bola tug'ildi, ovqat zaxirasi eng ko'pi 280-390 |
-| (b) dehqonsiz va ovchisiz | 5 o'tinchi, 3 teruvchi, 1 quruvchi, 1 toshkesar | 0-2/18, qolganlari ochlikdan vafot etdi |
-| (c) o'tinsiz | 9 teruvchi, o'tinchi yo'q, o'tin 0 | 2-7/18, ovqat mo'l, lekin qishda sovuq va kasallikdan vafot etdi |
+| (a) yetarli | 3 o'tinchi, 4 teruvchi, 3 dehqon (3 ta 12x12 dala), 1 ovchi, 1 quruvchi | 18/18 (hammasida); 2-5 bola tug'ildi, ovqat zaxirasi eng ko'pi 290-400 |
+| (b) dehqonsiz va ovchisiz | 5 o'tinchi, 3 teruvchi, 1 quruvchi, 1 toshkesar | 0-1/18, qolganlari ochlikdan vafot etdi |
+| (c) o'tinsiz | 9 teruvchi, o'tinchi yo'q, o'tin 0 | 2-9/18, ovqat mo'l, lekin qishda sovuq va kasallikdan vafot etdi |
 
 Muvozanat `data/config.gd` dagi "5-BOSQICH B" blokida (ratsion, hosildorlik, issiqlik tezliklari, narxlar).
 
 ## Avlodlar, o'rmon va bozor (6-bosqich)
 
 **Avlodlar** (`scripts/population/demography_system.gd`, yarim tunda bir marta hisoblanadi).
-- Odam har `AGE_DAYS_PER_YEAR` kunda 1 yosh ulg'ayadi. 14 yoshda bola voyaga yetadi va "Bekor" bo'ladi: kasbni `K` oynasida berasiz.
+- Odam har `AGE_DAYS_PER_YEAR` kunda 1 yosh ulg'ayadi. 14 yoshda bola voyaga yetadi: shogirdlikda o'rgangan kasbini oladi, o'rganmagan bo'lsa "Bekor" bo'ladi va kasbni `K` oynasida berasiz.
 - 18-50 yoshdagi, yaqin qarindosh bo'lmagan yolg'izlar turmush quradi. Er-xotin bo'sh uyga, bo'lmasa joyi bor uyga joylashadi.
 - Bola tug'ilishi uchun uyda joy (`HOUSE_CAPACITY`: kulba 5, tosh uy 7) va kamida `BIRTH_FOOD_DAYS` kunlik ovqat kerak. Joy yetmasa sariq ogohlantirish chiqadi.
 - `OLD_AGE_FROM` yoshdan qarilikdan o'lish ehtimoli ortib boradi. Ishchi vafot etsa, o'rnini bo'sh kattalardan biri egallaydi.
@@ -356,6 +359,24 @@ Yomg'ir olovni pasaytiradi. Quduq qurib qolsa yong'inni o'chirish cho'ziladi va 
 | (c) o'tinsiz: 18 kishidan omon qolgani | 4,6 | 8,4 |
 
 (a) holatda ikkalasida ham 18 kishining hammasi omon qoldi.
+
+## Maktab va shogirdlik (12-bosqich)
+
+`scripts/school/school_system.gd`, sonlar `data/config.gd` dagi "12-BOSQICH" blokida.
+
+- **Mahorat** (0-100, har kasbga alohida, odam oynasida ko'rinadi): ishlagan sari o'sadi. 30 dan "tajribali", 70 dan "usta". To'liq usta ishni 30% tez bajaradi, yurish tezligi o'zgarmaydi. Kasb almashsa, eski mahorat unutilmaydi. `K` oynasida `+` shu kasbda eng mahoratli bo'sh odamni oladi, `-` eng tajribasizini bo'shatadi.
+- **Shogirdlik:** 10 yoshdan bola tajribali ustaga biriktiriladi (bitta ustada bitta shogird, avval ota-onasi) va unga ergashib, u ishlaganda kasbini o'rganadi (50 gacha). Qaysi kasbni o'rganishini bola oynasidagi "O'rganadi" ro'yxatidan tanlash mumkin. 14 yoshda mahorati 10 dan oshgan bo'lsa, shu kasbni o'zi oladi. Maktab shart emas.
+- **Maktab** (35 o'tin + 10 tosh) va **Muallim** kasbi: 7-13 yoshli bolalar ertalab 14:00 gacha o'qiydi, bitta maktabda bitta muallim va 12 bola. Bola savod oladi (o'yin boshidagi bolalar 2-3 faslda) va darsda o'z kasbini ham o'rganadi. To'liq savodli odam umr bo'yi kasbni 50% tez o'rganadi. Kuz va qishda maktab uydagidek o'tin yoqadi, o'tin yetmasa dars bo'lmaydi.
+- O'zingiz boshqarganda (`G`): maktab eshigida `F` dars berish yoki (bola bilan) darsga kirish. Boshqarayotgan odamingiz usta bo'lsa, shogirdi sizga ergashadi.
+
+**Sinov** ((a) taqsimot, 1 yil, har holat 4 xil tasodif bilan). Muallimga bitta teruvchi ajratildi:
+
+| | Maktabsiz | Maktab bilan |
+|---|---|---|
+| Birinchi yil teruvchi bo'lgan ikki shogirdning yil oxiridagi mahorati | 24-65 | 63-71 |
+| Yil oxirida ovqat zaxirasi | 135-197 | 1-83 |
+
+Hech kim vafot etmadi, lekin muallim ovqat topmaydi: maktabni birinchi hosildan keyin, zaxira bo'lganda qurgan ma'qul.
 
 ## Ob-havo va tovushlar
 
