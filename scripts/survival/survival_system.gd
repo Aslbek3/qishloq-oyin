@@ -156,13 +156,13 @@ func _tick_villager(v: Villager, hours: float, days: float) -> void:
 
 	# kasallik
 	var was_sick := d.sick
-	if d.warmth <= 0.0 and not d.sick:
+	if d.warmth <= 0.0 and not d.sick and d.remedy_days <= 0.0:
 		d.sick = true
 		# bir odam haqida kuniga bir martadan ko'p xabar bermaymiz
 		if int(_sick_msg_day.get(d.id, -1)) != clock.day:
 			_sick_msg_day[d.id] = clock.day
 			colony.message.emit("%s sovuqdan kasal bo'ldi" % d.given_name)
-	elif d.sick and d.warmth >= GameConfig.SICK_RECOVER_ABOVE:
+	elif d.sick and d.fever_days <= 0.0 and d.warmth >= GameConfig.SICK_RECOVER_ABOVE:
 		d.sick = false
 	if d.sick != was_sick:
 		v.update_clothes()

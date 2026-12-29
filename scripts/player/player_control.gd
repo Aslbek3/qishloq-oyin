@@ -142,6 +142,12 @@ func act() -> void:
 		"hay":
 			villager.control_hay()
 			_keys_released = false
+		"herb":
+			villager.control_herb(_action["index"])
+			_keys_released = false
+		"treat":
+			villager.control_treat(_action["home"])
+			_keys_released = false
 		"tree":
 			villager.control_chop(_action["index"])
 			_keys_released = false
@@ -182,6 +188,12 @@ func _find_action() -> Dictionary:
 			return _workshop_action(colony.building_kind_of(b), craft)
 		if b is AnimalPen and _at_door(b, pos):
 			return _pen_action(b)
+		if villager.data.profession == VillagerData.Profession.HEALER and _at_door(b, pos) and not colony.health.patients_in(b).is_empty():
+			return _treat_action(b)
+
+	var herb := colony.nature.find_nearest_herb(pos)
+	if herb >= 0 and _flat_distance(colony.nature.herb_records[herb]["pos"], pos) <= GameConfig.CONTROL_HERB_REACH:
+		return {"type": "herb", "index": herb, "text": "F: dorivor o't terish"}
 
 	for f in colony.fields:
 		if absf(pos.x - f.position.x) <= f.size.x * 0.5 and absf(pos.z - f.position.z) <= f.size.y * 0.5:
@@ -241,6 +253,15 @@ func _pen_action(pen: AnimalPen) -> Dictionary:
 		return {"type": "", "text": "Hozircha yig'adigan narsa yo'q"}
 	var what: String = "food" if pen.meat > 0 else pen.info()["product"]
 	return {"type": "pen", "pen": pen, "text": "F: %s olish" % ("go'sht" if what == "food" else GameConfig.RESOURCE_NAMES[what])}
+
+
+## Tabib kasal yotgan uy eshigida.
+func _treat_action(home: Building) -> Dictionary:
+	if not colony.health.has_hut():
+		return {"type": "", "text": "Davolash uchun avval Tabib uyini quring"}
+	if not colony.health.can_cure():
+		return {"type": "", "text": "Dorivor o't yetmaydi: avval terib, omborga topshiring"}
+	return {"type": "treat", "home": home, "text": "F: kasalni davolash"}
 
 
 ## Chorvador ochiq joyda pichan o'radi.

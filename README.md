@@ -129,6 +129,8 @@ Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstant
     │   └── elder_system.gd       ← oqsoqolga murojaatlar, qarorlar, hurmat
     ├── livestock/
     │   └── livestock_system.gd   ← chorva: yem, mahsulot, ko'payish, pichan
+    ├── health/
+    │   └── health_system.gd      ← isitma, dorivor o't, tabib
     ├── economy/
     │   └── economy_system.gd     ← pul, narx, ish haqi, soliq, bozor xaridi
     ├── lighting/
@@ -160,6 +162,7 @@ Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstant
         ├── barn.gd          ← ombor
         ├── workshop.gd      ← ustaxonalar bazasi; mill.gd, bakery.gd, smithy.gd undan yasalgan
         ├── animal_pen.gd    ← tovuqxona, qo'yxona, sigirxona va hayvonlar ko'rinishi
+        ├── healer_hut.gd    ← Tabib uyi
         └── well.gd          ← quduq
 ```
 
@@ -305,6 +308,16 @@ Dala endi bug'doy beradi. Bug'doyni shundayligicha yesa ham bo'ladi (1 bug'doy =
 - Hamma son `data/config.gd` dagi `ANIMALS`, `HAY_*`, `COAT_*` da.
 
 **Sinov** (3 yil, 3x, oila hayoti qo'shilishidan oldin, har holat 4 xil tasodif bilan; kasblar o'zgartirilmaydi va oqsoqolga murojaatlar javobsiz qoladi). Uchala molxona birinchi kundan qurilib, 2 teruvchi chorvador qilinsa, 3 yilda jami 10 kishi ochlikdan vafot etdi va qishloqda 18-24 kishi qoldi. Chorvasiz (a) holatda 32 kishi vafot etdi va 14-20 kishi qoldi. Birinchi yozda esa ovqat 0 gacha tushdi: molxonani birinchi hosildan keyin qurgan ma'qul.
+
+## Tabib va dorivor o'tlar (10-bosqich)
+
+`scripts/health/health_system.gd`, sonlar `data/config.gd` dagi "10-BOSQICH" blokida.
+
+- **Isitma** (yangi): bir odamga kuniga 0,3-1,2% ehtimol bilan boshlanadi, qishda ko'proq. Uydoshlariga yuqadi, kasal sekin ishlaydi, davolanmasa 4 kunda o'zi o'tadi va bir yil qaytalamaydi. Faqat och, sovqotgan yoki keksa odam isitmadan o'lishi mumkin. O'chirish uchun `FEVER_CHANCE_PER_DAY` dagi hamma sonni 0 qiling.
+- **Dorivor o't:** qishloq atrofida 26 joyda binafsha gulli tuplar o'sadi. Terilgach 5 kunda qaytadi, qishda yo'qoladi, shuning uchun dori qishga yozda va kuzda g'amlanadi.
+- **Tabib uyi** (25 o'tin + 6 tosh) va **Tabib** kasbi: tabib o't teradi, kasal chiqsa uning uyiga boradi va o'sha uyda yotgan hamma kasalni davolaydi (har biriga 2 dorivor o't). Tabib va dori bor bo'lsa, kasal ishga chiqmay uyida kutadi. Sovuqdan kasallik ham davolanadi, dori ichgan odam 4 kun sovuqdan qayta kasal bo'lmaydi.
+- Tabib uyi qurilganda oilalar zaxirani 10 dorivor o'tgacha to'ldiradi.
+- O'zingiz boshqarganda (`G`): o't yonida `F` terish, tabib kasal yotgan uy eshigida `F` davolash.
 
 ## Oila hayoti
 

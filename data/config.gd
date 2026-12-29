@@ -189,9 +189,10 @@ const BUILD_DEFS := {
 	"coop": {"name": "Tovuqxona", "wood": 20, "stone": 0, "time": 35.0},
 	"sheepfold": {"name": "Qo'yxona", "wood": 30, "stone": 0, "time": 45.0},
 	"cowshed": {"name": "Sigirxona", "wood": 40, "stone": 6, "time": 60.0},
+	"healer": {"name": "Tabib uyi", "wood": 25, "stone": 6, "time": 45.0},
 }
 # Qurilish paneli qatorlari ("field" = dala)
-const BUILD_ROWS := [["hut", "stone", "barn", "market", "field"], ["hunter", "mill", "bakery", "smithy"], ["coop", "sheepfold", "cowshed"]]
+const BUILD_ROWS := [["hut", "stone", "barn", "market", "field"], ["hunter", "mill", "bakery", "smithy", "healer"], ["coop", "sheepfold", "cowshed"]]
 const BUILD_CARRY := 10               # quruvchi bir safarda ko'taradigan material
 const BUILD_MAX_WORKERS := 3          # bitta qurilishda bir vaqtda ishlovchilar
 const BUILD_MAX_HEIGHT_DIFF := 0.8    # poydevor ostida ruxsat etilgan balandlik farqi
@@ -479,7 +480,7 @@ const START_TREASURY := 500           # qishloq xazinasi
 const BIRTH_COINS := 25               # har tug'ilgan bolaga xazinada yangi tanga zarb qilinadi (aholi o'ssa pul yetsin)
 
 # --- Narxlar (tanga, 1 dona uchun). Haqiqiy narx zaxiraga qarab o'zgaradi. ---
-const PRICE_BASE := {"food": 4, "wood": 6, "stone": 8, "wheat": 3, "flour": 5, "bread": 4, "tools": 24, "milk": 4, "eggs": 4, "wool": 10, "hay": 1}
+const PRICE_BASE := {"food": 4, "wood": 6, "stone": 8, "wheat": 3, "flour": 5, "bread": 4, "tools": 24, "milk": 4, "eggs": 4, "wool": 10, "hay": 1, "herbs": 6}
 const PRICE_MIN_FACTOR := 0.5         # zaxira juda ko'p bo'lsa
 const PRICE_MAX_FACTOR := 2.5         # tanqislikda
 const PRICE_FOOD_TARGET_DAYS := 15.0  # shuncha kunlik ovqat bo'lsa narx = asosiy narx
@@ -518,7 +519,7 @@ const WORKSHOP_MAX_WORKERS := 2       # bitta ustaxonada bir vaqtda ishlovchilar
 const CRAFT_KEEP_HEAT_DAYS := 2       # uylarni shuncha kun isitadigan o'tinga novvoy va temirchi tegmaydi
 const EDIBLE_ORDER := ["milk", "eggs", "bread", "food", "flour", "wheat"]   # avval tayyor ovqat, bug'doy eng oxirida yeyiladi
 const RESOURCE_NAMES := {"wood": "o'tin", "stone": "tosh", "food": "rezavor va go'sht", "wheat": "bug'doy", "flour": "un", "bread": "non", "tools": "asbob",
-	"milk": "sut", "eggs": "tuxum", "wool": "jun", "hay": "pichan"}
+	"milk": "sut", "eggs": "tuxum", "wool": "jun", "hay": "pichan", "herbs": "dorivor o't"}
 
 # --- Asboblar: o'tinchi, toshkesar, dehqon va quruvchi asbob bilan tezroq ishlaydi ---
 const TOOL_SPEED := 1.3
@@ -531,7 +532,7 @@ const CLOTHES_BAKER := Color("c98f5a")
 const CLOTHES_SMITH := Color("3a3436")
 const CARGO_COLORS := {"wood": WOOD_WALL_COLOR, "stone": STONE_WALL_COLOR, "food": Color("7a2f3a"),
 	"wheat": Color("c9a640"), "flour": Color("ddd6c4"), "bread": Color("a8692f"), "tools": Color("4b5057"),
-	"milk": Color("e6e2d6"), "eggs": Color("d8bd94"), "wool": Color("cfc8b8"), "hay": HAY_COLOR}
+	"milk": Color("e6e2d6"), "eggs": Color("d8bd94"), "wool": Color("cfc8b8"), "hay": HAY_COLOR, "herbs": HERB_LEAF_COLOR}
 const EMBER_COLOR := Color("ff7a2a")  # o'choq va qo'ra olovi
 
 # ============================================================
@@ -582,9 +583,48 @@ const COW_SPOT_COLOR := Color("d9d0c0")
 const COW_UDDER_COLOR := Color("c99a8c")
 
 # ============================================================
+# 10-BOSQICH: ISITMA, DORIVOR O'TLAR VA TABIB
+# ============================================================
+const HEALTH_SEED_OFFSET := 4141
+
+# --- Isitma ---
+const FEVER_CHANCE_PER_DAY := [0.006, 0.003, 0.008, 0.012]   # bir odam kuniga (bahor, yoz, kuz, qish); hammasi 0 = isitma yo'q
+const FEVER_SPREAD_PER_DAY := 0.1     # bir uydagi har bir kasaldan kuniga yuqish ehtimoli
+const FEVER_DAYS := 4.0               # davolanmasa shuncha kunda o'zi o'tadi
+const FEVER_IMMUNE_DAYS := 24.0       # tuzalgach shuncha kun qayta yuqmaydi
+const FEVER_DEATH_CHANCE_PER_DAY := 0.08   # faqat och, sovqotgan yoki keksa odamga
+const HEALTH_WARN_SICK := 3           # tabib yo'q bo'lsa, shuncha kasaldan ogohlantirish chiqadi
+
+# --- Davolash ---
+const HERBS_PER_CURE := 2             # bir kasalga dorivor o't
+const CURE_TIME := 8.0                # tabib bitta uyda (sekund)
+const REMEDY_DAYS := 4.0              # dori ichgan odam shuncha kun sovuqdan kasal bo'lmaydi
+const REMEDY_WARMTH := 60.0           # issiq damlama: issiqlik kamida shuncha bo'ladi
+
+# --- Dorivor o'tlar (xaritada o'sadi, qishda yo'q) ---
+const HERB_COUNT := 26                # joylar soni
+const HERB_MIN_RADIUS := 27.0
+const HERB_MAX_RADIUS := 62.0
+const HERB_CLEARANCE := 1.8           # daraxt, tosh va bir-biridan masofa
+const HERB_REGROW_DAYS := 5           # terilgach qayta o'sish
+const HERB_TIME := 8.0
+const HERBS_PER_TRIP := 6
+const HERB_STOCK_PER_PERSON := 0.6    # tabib zaxirani shu darajagacha to'ldiradi
+const HERB_STOCK_MIN := 12
+const HERB_START := 10                # Tabib uyi qurilganda oilalar uyidagi quritilgan o'tdan zaxirani shungacha to'ldiradi
+const HERB_SCALE_MIN := 0.9
+const HERB_SCALE_MAX := 1.4
+
+const CLOTHES_HEALER := Color("d9dccf")
+const HEALER_WALL_COLOR := Color("a8a08c")
+const HERB_LEAF_COLOR := Color("6f9a55")
+const HERB_FLOWER_COLOR := Color("8f6fb8")
+
+# ============================================================
 # ODAMNI O'ZI BOSHQARISH (PlayerControl)
 # ============================================================
 const CONTROL_TREE_REACH := 2.4       # daraxtni shu masofadan kesish mumkin (metr)
+const CONTROL_HERB_REACH := 2.2       # dorivor o'tgacha masofa
 const CONTROL_STORAGE_REACH := 3.0    # ombor eshigigacha masofa (yukni topshirish)
 const CONTROL_NAV_TOLERANCE := 0.15   # yurish chegarasidan shuncha chiqishga ruxsat (sirpanish silliq bo'lishi uchun)
 const CONTROL_CAM_DISTANCE := 13.0

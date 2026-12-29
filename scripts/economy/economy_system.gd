@@ -90,6 +90,7 @@ func update_prices() -> void:
 	_set_price("wood", GameConfig.PRICE_WOOD_TARGET_PER_HOUSE * houses, colony.wood)
 	_set_price("wool", GameConfig.COAT_WOOL * colony.alive_count(), colony.wool)
 	_set_price("hay", colony.livestock.hay_need(), colony.hay)
+	_set_price("herbs", colony.health.herb_target() if colony.health != null else GameConfig.HERB_STOCK_MIN, colony.herbs)
 	_set_price("stone", GameConfig.PRICE_STONE_TARGET, colony.stone)
 	economy_changed.emit()
 

@@ -16,7 +16,7 @@ const MANAGED_PROFESSIONS := [
 	VillagerData.Profession.BUILDER, VillagerData.Profession.WOODCUTTER, VillagerData.Profession.GATHERER,
 	VillagerData.Profession.STONECUTTER, VillagerData.Profession.FARMER, VillagerData.Profession.HUNTER,
 	VillagerData.Profession.MILLER, VillagerData.Profession.BAKER, VillagerData.Profession.SMITH,
-	VillagerData.Profession.HERDER,
+	VillagerData.Profession.HERDER, VillagerData.Profession.HEALER,
 ]
 
 var clock: GameClock
@@ -32,6 +32,7 @@ var events: EventSystem
 var livestock: LivestockSystem
 var elder: ElderSystem
 var family_life: FamilyLifeSystem
+var health: HealthSystem
 var road_segments: Array = []             # [Vector2 a, Vector2 b] — qurilish tekshiruvi uchun
 var building_list: Array[Building] = []   # barcha tayyor binolar (home_id shu ro'yxatga indeks)
 var storages: Array[Building] = []        # omborlar
@@ -58,6 +59,7 @@ var milk: int = 0
 var eggs: int = 0
 var wool: int = 0
 var hay: int = 0
+var herbs: int = 0                        # dorivor o't
 var reserved: Dictionary = {"wood": 0, "stone": 0}   # quruvchilar olib ketayotgan (band qilingan)
 
 # Qurilish
@@ -130,6 +132,10 @@ func setup(p_clock: GameClock, p_nature: VillageNature, p_terrain: VillageTerrai
 	family_life.name = "FamilyLife"
 	add_child(family_life)
 	family_life.setup(self)
+	health = HealthSystem.new()
+	health.name = "Health"
+	add_child(health)
+	health.setup(self)
 	nature.regrow_blocked = is_spot_built
 
 	_villagers_root = Node3D.new()
@@ -537,6 +543,7 @@ func _update_warning() -> void:
 		notes.append("Uy yetishmayapti: yangi oila va bolalarga joy yo'q")
 	notes.append_array(_craft_notes())
 	notes.append_array(livestock.warnings())
+	notes.append_array(health.warnings())
 	forecast_warning = "\n".join(notes)
 
 
@@ -600,6 +607,8 @@ func _on_site_completed(site: ConstructionSite) -> void:
 		text += " " + demography.settle_new_house(building_list.size() - 1)
 	if b is AnimalPen:
 		text += " " + livestock.on_pen_built(b)
+	if b is HealerHut:
+		text += " " + health.on_hut_built()
 	message.emit(text.strip_edges())
 	sites_changed.emit()
 	population_changed.emit()

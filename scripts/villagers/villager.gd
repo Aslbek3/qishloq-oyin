@@ -4,13 +4,13 @@ extends Node3D
 ## Ma'lumot (ism, yosh, oila) `data: VillagerData` da — bu yerda emas.
 
 enum State { INDOORS, WAITING, MOVING, WORKING }
-enum Goal { NONE, HOME, TREE, BUSH, STORAGE, WANDER, ROCK, PICKUP, DELIVER, BUILD, FIELD, HUNT, MARKET, INPUT, WORKSHOP, TOOL, AUDIENCE, GATHER, VISIT, PEN, HAY }
-enum Cargo { NONE, WOOD, FOOD, STONE, WHEAT, FLOUR, BREAD, TOOLS, MILK, EGGS, WOOL, HAY }
+enum Goal { NONE, HOME, TREE, BUSH, STORAGE, WANDER, ROCK, PICKUP, DELIVER, BUILD, FIELD, HUNT, MARKET, INPUT, WORKSHOP, TOOL, AUDIENCE, GATHER, VISIT, PEN, HAY, HERB, PATIENT }
+enum Cargo { NONE, WOOD, FOOD, STONE, WHEAT, FLOUR, BREAD, TOOLS, MILK, EGGS, WOOL, HAY, HERBS }
 
 ## Yuk turi -> Colony dagi resurs nomi.
 const CARGO_KINDS := {Cargo.WOOD: "wood", Cargo.FOOD: "food", Cargo.STONE: "stone", Cargo.WHEAT: "wheat",
 	Cargo.FLOUR: "flour", Cargo.BREAD: "bread", Cargo.TOOLS: "tools",
-	Cargo.MILK: "milk", Cargo.EGGS: "eggs", Cargo.WOOL: "wool", Cargo.HAY: "hay"}
+	Cargo.MILK: "milk", Cargo.EGGS: "eggs", Cargo.WOOL: "wool", Cargo.HAY: "hay", Cargo.HERBS: "herbs"}
 
 var data: VillagerData
 var colony: Colony
@@ -31,6 +31,8 @@ var _field_mode: String = ""            # "plant" yoki "harvest"
 var _field_m2: float = 0.0              # band qilingan bo'lak (m2)
 var workshop: Workshop = null           # hunarmand: biriktirilgan ustaxona
 var _pen: AnimalPen = null              # chorvador: band qilingan molxona
+var _herb: int = -1                     # band qilingan dorivor o't
+var patient_home: Building = null       # tabib: davolagani borayotgan uyi
 var _at_wedding: bool = false           # yig'in turi: to'y (aks holda janjal)
 var _host: int = -1                     # mehmonga borilayotgan oila
 var _shopping: bool = false             # oila uchun bozorga ketgan
@@ -181,6 +183,8 @@ func update_clothes() -> void:
 			_body_mat.albedo_color = GameConfig.CLOTHES_SMITH
 		VillagerData.Profession.HERDER:
 			_body_mat.albedo_color = GameConfig.CLOTHES_HERDER
+		VillagerData.Profession.HEALER:
+			_body_mat.albedo_color = GameConfig.CLOTHES_HEALER
 		_:
 			_body_mat.albedo_color = GameConfig.CLOTHES_IDLE
 	if data.sick:
@@ -284,6 +288,8 @@ func _process_indoors(dt: float) -> void:
 		if data.warmth < GameConfig.WARMTH_WARM_ENOUGH and colony.survival.is_heated(data.home_id):
 			return
 		_warm_up = false
+	if colony.health.awaits_healer(data) and not colony.elder.expects(data.id):
+		return                       # kasal: uyida tabibni kutadi
 	if _timer < 0.0:
 		_timer = _rng.randf_range(0.0, 1.0)   # ertalab bir zumda emas, navbat bilan chiqadi
 	_timer -= dt
@@ -321,6 +327,11 @@ func _decide() -> void:
 	if colony.elder.expects(data.id):
 		_seek_audience()
 		return
+	if data.sick and data.profession == VillagerData.Profession.HEALER and colony.health.has_hut():
+		colony.health.treat(self)        # tabib o'ziga ham dori qiladi
+	if colony.health.awaits_healer(data):
+		_go_home()
+		return
 	if colony.economy.wants_shopping(data) and _seek_market():
 		return
 	if _seek_gathering():
@@ -347,6 +358,8 @@ func _decide() -> void:
 			_seek_craft()
 		VillagerData.Profession.HERDER:
 			_seek_herd()
+		VillagerData.Profession.HEALER:
+			_seek_heal()
 		VillagerData.Profession.CHILD:
 			_wander(true)
 		_:
@@ -525,6 +538,51 @@ func _seek_herd() -> void:
 		_wander(false)
 	elif not _start_move(colony.livestock.hay_spot(position, _rng), Goal.HAY):
 		_wait(1.0)
+
+
+## Tabib: avval kasalga boradi, bo'lmasa zaxira to'lguncha dorivor o't teradi.
+func _seek_heal() -> void:
+	if not colony.health.has_hut():
+		_wander(false)
+		return
+	var home := colony.health.find_patient_home(position)
+	if home != null:
+		patient_home = home
+		if not _start_move(home.global_transform * home.get_door_position(), Goal.PATIENT):
+			patient_home = null
+			_wait(1.0)
+		return
+	var i := colony.nature.find_nearest_herb(position) if colony.herbs < colony.health.herb_target() else -1
+	if i < 0:
+		_wander(false)
+		return
+	_claim_herb(i)
+	if not _start_move(colony.nature.herb_records[i]["pos"], Goal.HERB):
+		_release_herb()
+		colony.nature.herb_records[i]["bad"] = true
+		_wait(1.0)
+
+
+func _claim_herb(i: int) -> void:
+	_herb = i
+	colony.nature.herb_records[i]["claimed"] = data.id
+
+
+func _release_herb() -> void:
+	if _herb >= 0:
+		colony.nature.herb_records[_herb]["claimed"] = -1
+		_herb = -1
+
+
+func _patient_valid() -> bool:
+	return patient_home != null and is_instance_valid(patient_home) and colony.building_list.has(patient_home)
+
+
+## Tabib kasalning uyidan chiqadi (davolash paytida ichkarida, ko'rinmaydi).
+func _leave_patient() -> void:
+	if patient_home != null:
+		patient_home = null
+		visible = true
 
 
 func _claim_pen(pen: AnimalPen) -> void:
@@ -795,6 +853,8 @@ func _release_job() -> void:
 	_release_shopping()
 	_release_workshop()
 	_release_pen()
+	_release_herb()
+	_leave_patient()
 	if cargo == Cargo.NONE:
 		_release_site()
 
@@ -953,6 +1013,21 @@ func _arrived() -> void:
 		Goal.HAY:
 			state = State.WORKING
 			_timer = GameConfig.HAY_TIME
+		Goal.HERB:
+			if not colony.nature.herb_ready(_herb):
+				_release_herb()          # shu orada ustiga bino qurilgan yoki qish kelgan
+				_wait(0.5)
+				return
+			state = State.WORKING
+			_timer = GameConfig.HERB_TIME
+		Goal.PATIENT:
+			if not _patient_valid() or colony.health.patients_in(patient_home).is_empty():
+				_leave_patient()
+				_wait(0.5)
+				return
+			state = State.WORKING
+			_timer = GameConfig.CURE_TIME
+			visible = false
 		Goal.TOOL:
 			colony.take_tool(data)
 			_wait(0.5)
@@ -1088,6 +1163,22 @@ func _process_working(dt: float) -> void:
 		Goal.HAY:
 			cargo = Cargo.HAY
 			cargo_amount = GameConfig.HAY_PER_TRIP
+		Goal.HERB:
+			if not colony.nature.herb_ready(_herb):
+				_release_herb()
+				_wait(0.5)
+				return
+			colony.nature.pick_herb(_herb)
+			_herb = -1
+			cargo = Cargo.HERBS
+			cargo_amount = GameConfig.HERBS_PER_TRIP
+		Goal.PATIENT:
+			if _patient_valid():
+				colony.health.treat_home(patient_home)
+				data.worked_today = true
+			_leave_patient()
+			_wait(0.5)
+			return
 		Goal.TREE:
 			colony.nature.cut_tree(_tree_index)
 			_tree_index = -1
@@ -1258,6 +1349,18 @@ func control_hay() -> void:
 	_arrived()
 
 
+func control_herb(i: int) -> void:
+	_claim_herb(i)
+	goal = Goal.HERB
+	_arrived()
+
+
+func control_treat(home: Building) -> void:
+	patient_home = home
+	goal = Goal.PATIENT
+	_arrived()
+
+
 func control_deposit() -> void:
 	_dump_cargo()
 
@@ -1277,6 +1380,8 @@ func describe_state() -> String:
 		return "Siz boshqaryapsiz"
 	match state:
 		State.INDOORS:
+			if colony.health.awaits_healer(data):
+				return "Kasal, uyida tabibni kutyapti"
 			return "Uyda isinmoqda" if _warm_up else "Uyda dam olyapti"
 		State.WORKING:
 			match goal:
@@ -1298,6 +1403,10 @@ func describe_state() -> String:
 					return "Molxonada ishlayapti"
 				Goal.HAY:
 					return "Pichan o'ryapti"
+				Goal.HERB:
+					return "Dorivor o't teryapti"
+				Goal.PATIENT:
+					return "Kasalni davolayapti"
 				Goal.GATHER:
 					return "To'yda" if _at_wedding else "Janjallashyapti"
 				Goal.VISIT:
@@ -1338,6 +1447,10 @@ func describe_state() -> String:
 					return "Molxonaga ketyapti"
 				Goal.HAY:
 					return "Pichan o'rgani ketyapti"
+				Goal.HERB:
+					return "Dorivor o't tergani ketyapti"
+				Goal.PATIENT:
+					return "Kasal oldiga ketyapti"
 				Goal.AUDIENCE:
 					return "Oqsoqol oldiga ketyapti"
 				Goal.GATHER:
