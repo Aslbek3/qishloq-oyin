@@ -211,12 +211,13 @@ const BUILD_DEFS := {
 	"mill": {"name": "Tegirmon", "wood": 35, "stone": 12, "time": 60.0},
 	"bakery": {"name": "Novvoyxona", "wood": 20, "stone": 18, "time": 50.0},
 	"smithy": {"name": "Temirchilik", "wood": 25, "stone": 16, "time": 50.0},
+	"cart_shed": {"name": "Aravaxona", "wood": 40, "stone": 6, "time": 50.0},
 	"coop": {"name": "Tovuqxona", "wood": 20, "stone": 0, "time": 35.0},
 	"sheepfold": {"name": "Qo'yxona", "wood": 30, "stone": 0, "time": 45.0},
 	"cowshed": {"name": "Sigirxona", "wood": 40, "stone": 6, "time": 60.0},
 }
-# Qurilish paneli qatorlari ("field" = dala)
-const BUILD_ROWS := [["hut", "stone", "barn", "market", "well", "field"], ["hunter", "mill", "bakery", "smithy"], ["coop", "sheepfold", "cowshed"]]
+# Qurilish paneli qatorlari ("field" = dala, "road" = yo'l)
+const BUILD_ROWS := [["hut", "stone", "barn", "market", "well", "field", "road"], ["hunter", "mill", "bakery", "smithy", "cart_shed"], ["coop", "sheepfold", "cowshed"]]
 const BUILD_CARRY := 10               # quruvchi bir safarda ko'taradigan material
 const BUILD_MAX_WORKERS := 3          # bitta qurilishda bir vaqtda ishlovchilar
 const BUILD_MAX_HEIGHT_DIFF := 0.8    # poydevor ostida ruxsat etilgan balandlik farqi
@@ -721,6 +722,36 @@ const FIRE_COLOR_HIGH := Color("c8320f")
 const FIRE_SMOKE_COLOR := Color(0.16, 0.15, 0.15, 0.6)
 const FIRE_LIGHT_ENERGY := 4.0
 const FIRE_LIGHT_RADIUS := 16.0
+
+# ============================================================
+# YO'LLAR VA ARAVALAR
+# ============================================================
+const ROAD_SPEED := 1.4               # yo'l va maydonda yurish shuncha baravar tez
+const ROAD_STONE_PER_M := 0.2         # yo'l narxi: har metrga tosh (darhol to'lanadi)
+const ROAD_MIN_LENGTH := 4.0
+const ROAD_MAX_LENGTH := 40.0         # bir marta tortishda
+const ROAD_SNAP := 2.5                # yo'l uchi shu masofadagi eshik yoki yo'lga yopishadi
+const ROAD_CORE_HALF := 0.6           # yo'lning odam yuradigan o'rtasi (yarim kenglik): to'siqsiz bo'lishi shart
+const ROAD_WELL_RADIUS := 2.4         # maydondagi quduq atrofi
+const ROAD_MAX_OVERLAP := 0.7         # shundan ko'pi eski yo'l ustiga tushsa, yangi yo'l qurilmaydi
+const ROAD_LIFT := 0.085              # tasma yerdan shuncha baland
+const ROAD_NODE_STEP := 3.0           # yo'l grafi nuqtalari orasi
+const ROAD_CLEAR_TOLERANCE := 0.4     # graf nuqtasi yurish chegarasidan shuncha chiqishi mumkin
+const ROAD_ROUTE_MIN := 10.0          # bundan yaqin manzilga yo'l qidirilmaydi
+const ROAD_ROUTE_GAIN := 0.97         # yo'l orqali borish kamida 3% tezroq bo'lsagina tanlanadi
+const ROAD_SAMPLE_STEP := 2.0         # yurish vaqtini hisoblash qadami (metr)
+
+const CARTS_PER_SHED := 3             # bitta aravaxonadagi aravalar
+const CART_LOADS := 3                 # aravada odatdagidan shuncha baravar ko'p yuk
+const CART_OFFROAD_SPEED := 0.8       # yukli arava yo'lsiz joyda sekin
+const CART_LAST_LOAD_HOUR := 17.0     # shundan keyin yana yuk yig'ilmaydi, bori topshiriladi
+const CART_SHED_REFRESH := 1.0        # aravaxona ko'rinishi yangilanishi (sekund)
+const CART_BEHIND := 1.55             # arava odamdan shuncha orqada (metr)
+const CART_BOX_SIZE := Vector3(0.85, 0.32, 1.15)
+const CART_WHEEL_RADIUS := 0.36
+const CART_SHAFT := 1.15              # shoti uzunligi
+const CART_SHED_SIZE := Vector3(6.6, 2.3, 3.6)
+const CART_SHED_ROOF_HEIGHT := 1.2
 
 # ============================================================
 # ODAMNI O'ZI BOSHQARISH (PlayerControl)

@@ -4,13 +4,16 @@ extends Node3D
 ## Ma'lumot (ism, yosh, oila) `data: VillagerData` da — bu yerda emas.
 
 enum State { INDOORS, WAITING, MOVING, WORKING }
-enum Goal { NONE, HOME, TREE, BUSH, STORAGE, WANDER, ROCK, PICKUP, DELIVER, BUILD, FIELD, HUNT, MARKET, INPUT, WORKSHOP, TOOL, AUDIENCE, GATHER, VISIT, PEN, HAY, WELL, POUR, DOUSE }
+enum Goal { NONE, HOME, TREE, BUSH, STORAGE, WANDER, ROCK, PICKUP, DELIVER, BUILD, FIELD, HUNT, MARKET, INPUT, WORKSHOP, TOOL, AUDIENCE, GATHER, VISIT, PEN, HAY, WELL, POUR, DOUSE, CART }
 enum Cargo { NONE, WOOD, FOOD, STONE, WHEAT, FLOUR, BREAD, TOOLS, MILK, EGGS, WOOL, HAY, WATER }
 
 ## Yuk turi -> Colony dagi resurs nomi. Suv omborga tushmaydi, shuning uchun bu yerda yo'q.
 const CARGO_KINDS := {Cargo.WOOD: "wood", Cargo.FOOD: "food", Cargo.STONE: "stone", Cargo.WHEAT: "wheat",
 	Cargo.FLOUR: "flour", Cargo.BREAD: "bread", Cargo.TOOLS: "tools",
 	Cargo.MILK: "milk", Cargo.EGGS: "eggs", Cargo.WOOL: "wool", Cargo.HAY: "hay"}
+
+## Shu ishlarga borayotganda arava yonida bo'ladi.
+const CART_GOALS := [Goal.TREE, Goal.ROCK, Goal.FIELD, Goal.STORAGE, Goal.PICKUP, Goal.DELIVER, Goal.BUILD, Goal.PEN, Goal.HAY, Goal.CART]
 
 var data: VillagerData
 var colony: Colony
@@ -47,6 +50,8 @@ var _path_i: int = 0
 var _rng := RandomNumberGenerator.new()
 
 var _visual: MeshInstance3D
+var _cart: CartVisual = null            # arava ko'rinishi (birinchi kerak bo'lganda yasaladi)
+var _cart_out: bool = false             # arava hozir yonida
 var _look: Dictionary = {}              # hozirgi ko'rinish (VillagerModel.mesh_for kaliti)
 var _walk_t: float = 0.0                # qadam fazasi
 var _walk_k: float = 0.0                # yurish kuchi 0..1 (silliq)
@@ -216,16 +221,91 @@ func _work_of_goal() -> int:
 
 ## Mesh faqat ko'rinish o'zgarganda almashadi (yasalgan mesh'lar umumiy keshda turadi).
 func _refresh_look() -> void:
+	_refresh_cart()
+	var on_back := CARGO_KINDS.get(cargo, "") as String if not _cart_out else ""
+	if cargo == Cargo.WATER:
+		on_back = "water"
 	var look := {
 		"female": data.female, "child": data.is_child(), "elder": is_elder(), "job": data.profession,
-		"style": int(_trait(6) * 3.0), "tool": _tool_name() if cargo == Cargo.NONE else "",
-		"cargo": "water" if cargo == Cargo.WATER else CARGO_KINDS.get(cargo, "")}
+		"style": int(_trait(6) * 3.0), "tool": _tool_name() if on_back == "" else "",
+		"cargo": on_back}
 	if look != _look:
 		_look = look
 		_visual.mesh = VillagerModel.mesh_for(look)
 	var grown := clampf(float(data.age) / GameConfig.MARRY_AGE, 0.0, 1.0)
 	_visual.set_instance_shader_parameter("build", Vector4(lerpf(GameConfig.CHILD_HEAD_SCALE, 1.0, grown),
 		1.0 if look["tool"] != "" else 0.0, VillagerModel.TOOL_HOLD.get(look["tool"], VillagerModel.Hold.HAND), 1.0 if data.sick else 0.0))
+
+
+## Arava odam orqasida; uyga, bozorga yoki suvga ketganda ko'rinmaydi.
+func _refresh_cart() -> void:
+	_cart_out = _cart_out and data.has_cart and cargo != Cargo.WATER
+	if _cart == null:
+		if not _cart_out:
+			return
+		_cart = CartVisual.new()
+		_cart.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		_cart.position.z = -GameConfig.CART_BEHIND
+		add_child(_cart)
+	_cart.visible = _cart_out
+	_cart.show_load(CARGO_KINDS.get(cargo, ""))
+
+
+func _loaded_cart() -> bool:
+	return _cart_out and cargo != Cargo.NONE
+
+
+func lose_cart() -> void:
+	data.has_cart = false
+	_refresh_look()
+
+
+## Aravada yana shu yukdan joy bor va kech emas: omborga bormay, ishni davom ettiradi.
+func can_load_more() -> bool:
+	if not data.has_cart or _cargo_from_stock or cargo == Cargo.NONE or colony.clock.hour() >= GameConfig.CART_LAST_LOAD_HOUR:
+		return false
+	var one := 0                       # bir martalik ish beradigan yuk
+	match cargo:
+		Cargo.WOOD:
+			one = GameConfig.WOOD_PER_TREE
+		Cargo.STONE:
+			one = GameConfig.STONE_PER_TRIP
+		Cargo.WHEAT:
+			one = ceili(GameConfig.FIELD_CHUNK_M2 * GameConfig.FIELD_YIELD_PER_M2)
+		Cargo.HAY:
+			one = GameConfig.HAY_PER_TRIP
+	return one > 0 and cargo_amount + one <= colony.transport.carry_limit(data, one)
+
+
+## Aravani to'ldirish uchun keyingi ishga boradi. Bunday ish qolmagan bo'lsa false.
+func _seek_more() -> bool:
+	if not can_load_more() or data.warmth < GameConfig.WARMTH_SEEK_HOME or colony.events.is_gathering():
+		return false
+	match cargo:
+		Cargo.WOOD:
+			if data.profession != VillagerData.Profession.WOODCUTTER or colony.nature.find_nearest_tree(position) < 0:
+				return false
+			_seek_tree()
+		Cargo.STONE:
+			if data.profession != VillagerData.Profession.STONECUTTER or colony.nature.find_nearest_rock(position) < 0:
+				return false
+			_seek_rock()
+		Cargo.WHEAT:
+			if data.profession != VillagerData.Profession.FARMER or colony.find_field_job(position).get("mode", "") != "harvest":
+				return false
+			_seek_field()
+		Cargo.HAY:
+			if data.profession != VillagerData.Profession.HERDER or colony.livestock.pens().is_empty() or not colony.livestock.wants_hay():
+				return false
+			if not _start_move(colony.livestock.hay_spot(position, _rng), Goal.HAY):
+				return false
+	return state == State.MOVING
+
+
+## Aravaxonaga boradi: arava olish yoki qaytarish uchun.
+func _seek_cart() -> bool:
+	var shed := colony.nearest_building_of_kind("cart_shed", position)
+	return shed != null and _start_move(shed.global_transform * shed.get_door_position(), Goal.CART)
 
 
 func _update_anim(dt: float) -> void:
@@ -248,7 +328,7 @@ func _update_anim(dt: float) -> void:
 		_work_t = fmod(_work_t + dt * GameConfig.PEOPLE_WORK_TEMPO, TAU)
 	var lamp := VillageLighting.torch_level(colony.clock.hour()) if _work_kind == VillagerModel.Work.NONE else 0.0
 	_visual.set_instance_shader_parameter("walk", Vector4(_walk_t, _walk_k, _work_t, _work_k))
-	_visual.set_instance_shader_parameter("pose", Vector4(_work_pose, 1.0 if cargo != Cargo.NONE else 0.0, lamp,
+	_visual.set_instance_shader_parameter("pose", Vector4(_work_pose, 1.0 if _look["cargo"] != "" else 0.0, lamp,
 		GameConfig.ELDER_STOOP if is_elder() else 0.0))
 
 
@@ -359,7 +439,7 @@ func _decide() -> void:
 	if cargo != Cargo.NONE:
 		if _carrying_for_site and _site_valid():
 			_go_deliver()
-		elif not (carries_input() and _go_workshop()):
+		elif not (carries_input() and _go_workshop()) and not _seek_more():
 			_go_storage()
 		return
 	fighting_fire = colony.fire.wants_help(self)
@@ -380,6 +460,9 @@ func _decide() -> void:
 	if colony.water.wants_fetch(data) and _seek_well():
 		return
 	if data.tool_left <= 0.0 and colony.tools > 0 and VillagerData.uses_tool(data.profession) and _seek_tool():
+		return
+	var need_cart := colony.transport.needs_cart(data)
+	if need_cart != data.has_cart and (data.has_cart or colony.transport.can_offer()) and _seek_cart():
 		return
 	match data.profession:
 		VillagerData.Profession.WOODCUTTER:
@@ -740,7 +823,7 @@ func _season_amount(base: float, factors: Array) -> int:
 
 
 func _seek_build() -> void:
-	var job := colony.find_build_job()
+	var job := colony.find_build_job(colony.transport.carry_limit(data, GameConfig.BUILD_CARRY))
 	if job.is_empty():
 		_wander(false)
 		return
@@ -819,6 +902,8 @@ func _go_storage() -> void:
 		return
 	if cargo == Cargo.WATER:
 		_carry_water()
+		return
+	if _seek_more():
 		return
 	# qurilish uchun olingan material omborga qaytayotgan bo'lsa, "yo'ldagi material" hisobini tozalaymiz
 	if _carrying_for_site and _site != null and is_instance_valid(_site):
@@ -937,7 +1022,11 @@ func _start_move(target: Vector3, new_goal: int) -> bool:
 	var end := p[p.size() - 1]
 	if Vector2(end.x - to.x, end.z - to.z).length() > 2.0:
 		return false
-	_path = p
+	var cart := data.has_cart and new_goal in CART_GOALS
+	if cart != _cart_out:
+		_cart_out = cart
+		_refresh_look()
+	_path = colony.transport.route(from, to, p, _loaded_cart())
 	_path_i = 0
 	_target = target
 	goal = new_goal
@@ -964,7 +1053,7 @@ func _repath() -> void:
 
 
 func _process_moving(dt: float) -> void:
-	var step := GameConfig.WALK_SPEED * dt
+	var step := GameConfig.WALK_SPEED * colony.transport.speed_at(position.x, position.z, _loaded_cart()) * dt
 	while step > 0.0 and _path_i < _path.size():
 		var tgt := _path[_path_i]
 		var d := Vector3(tgt.x - position.x, 0.0, tgt.z - position.z)
@@ -981,8 +1070,16 @@ func _process_moving(dt: float) -> void:
 			_face(dir, dt)
 			step = 0.0
 	position.y = colony.terrain.height_at(position.x, position.z)
+	_settle_cart()
 	if _path_i >= _path.size():
 		_arrived()
+
+
+## Arava g'ildiragi qiya yerda ham yerga tegib turadi.
+func _settle_cart() -> void:
+	if _cart_out:
+		var back := position - global_transform.basis.z * GameConfig.CART_BEHIND
+		_cart.position.y = colony.terrain.height_at(back.x, back.z) - position.y
 
 
 func _face(dir: Vector3, dt: float) -> void:
@@ -1058,6 +1155,13 @@ func _arrived() -> void:
 			_timer = GameConfig.HAY_TIME
 		Goal.TOOL:
 			colony.take_tool(data)
+			_wait(0.5)
+		Goal.CART:
+			if data.has_cart:
+				lose_cart()                # ish tugagan: arava joyiga qaytdi
+			elif colony.transport.take_cart(self):
+				_cart_out = true
+				_refresh_look()
 			_wait(0.5)
 		Goal.GATHER:
 			state = State.WORKING
@@ -1194,7 +1298,7 @@ func _process_working(dt: float) -> void:
 		Goal.WORKSHOP:
 			_finish_craft()
 		Goal.PEN:
-			var got_load := _pen.take_load() if _pen_valid() else {}
+			var got_load := _pen.take_load(colony.transport.carry_limit(data, GameConfig.PEN_CARRY)) if _pen_valid() else {}
 			_release_pen()
 			if got_load.is_empty():
 				_wait(0.5)
@@ -1202,18 +1306,15 @@ func _process_working(dt: float) -> void:
 			cargo = CARGO_KINDS.find_key(got_load["kind"])
 			cargo_amount = got_load["amount"]
 		Goal.HAY:
-			cargo = Cargo.HAY
-			cargo_amount = GameConfig.HAY_PER_TRIP
+			_add_cargo(Cargo.HAY, GameConfig.HAY_PER_TRIP)
 		Goal.TREE:
 			colony.nature.cut_tree(_tree_index)
 			_tree_index = -1
-			cargo = Cargo.WOOD
-			cargo_amount = GameConfig.WOOD_PER_TREE
+			_add_cargo(Cargo.WOOD, GameConfig.WOOD_PER_TREE)
 		Goal.ROCK:
 			var got := colony.nature.mine_rock(_rock_index)
 			_rock_index = -1
-			cargo = Cargo.STONE
-			cargo_amount = got
+			_add_cargo(Cargo.STONE, got)
 		Goal.FIELD:
 			var f := _field
 			var m2 := _field_m2
@@ -1233,8 +1334,7 @@ func _process_working(dt: float) -> void:
 			if amount <= 0:
 				_wait(0.3)
 				return
-			cargo = Cargo.WHEAT
-			cargo_amount = amount
+			_add_cargo(Cargo.WHEAT, amount)
 		Goal.HUNT:
 			var got_meat := 0
 			if _rng.randf() < GameConfig.HUNT_SUCCESS_CHANCE:
@@ -1253,6 +1353,12 @@ func _process_working(dt: float) -> void:
 			cargo_amount = berries
 	_update_pack()
 	_go_storage()
+
+
+## Yangi yuk; aravadagi shu turdagi yuk ustiga qo'shiladi.
+func _add_cargo(kind: int, amount: int) -> void:
+	cargo_amount = amount + (cargo_amount if cargo == kind else 0)
+	cargo = kind
 
 
 ## Chelaklar to'ldi (quduq quruq bo'lib chiqsa, bo'sh qaytadi).
@@ -1297,6 +1403,7 @@ func load_state(d: Dictionary) -> void:
 	cargo = d["cargo"]
 	cargo_amount = d["amount"]
 	_cargo_from_stock = d["from_stock"]
+	_cart_out = data.has_cart and cargo != Cargo.NONE
 	_update_pack()
 	if d["indoors"]:
 		_enter_home()
@@ -1315,6 +1422,8 @@ func begin_control() -> void:
 	if state == State.INDOORS:
 		_exit_home()
 	controlled = true
+	_cart_out = data.has_cart
+	_refresh_look()
 	_wait(0.0)
 
 
@@ -1330,13 +1439,14 @@ func control_move(dir: Vector3, dt: float) -> void:
 	if dir == Vector3.ZERO:
 		state = State.WAITING
 		return
-	var next := position + dir * GameConfig.WALK_SPEED * data.speed_factor() * dt
+	var next := position + dir * GameConfig.WALK_SPEED * colony.transport.speed_at(position.x, position.z, _loaded_cart()) * data.speed_factor() * dt
 	next.y = colony.terrain.height_at(next.x, next.z)
 	var on_nav := NavigationServer3D.map_get_closest_point(colony.nav_map, next)
 	if Vector2(on_nav.x - next.x, on_nav.z - next.z).length() > GameConfig.CONTROL_NAV_TOLERANCE:
 		next = on_nav
 	position = Vector3(next.x, colony.terrain.height_at(next.x, next.z), next.z)
 	_face(dir, dt)
+	_settle_cart()
 	state = State.MOVING
 	goal = Goal.NONE
 
@@ -1389,6 +1499,12 @@ func control_well(w: Well) -> void:
 
 func control_douse() -> void:
 	goal = Goal.DOUSE
+	_arrived()
+
+
+## Aravaxona eshigida: arava olish yoki qaytarish.
+func control_cart() -> void:
+	goal = Goal.CART
 	_arrived()
 
 
@@ -1458,7 +1574,7 @@ func describe_state() -> String:
 				Goal.ROCK:
 					return "Toshga ketyapti"
 				Goal.STORAGE:
-					return "Omborga yuk olib ketyapti"
+					return "Omborga aravada yuk olib ketyapti" if _cart_out else "Omborga yuk olib ketyapti"
 				Goal.PICKUP:
 					return "Omborga material olgani ketyapti"
 				Goal.DELIVER:
@@ -1477,6 +1593,8 @@ func describe_state() -> String:
 					return "Ustaxonaga xomashyo olib ketyapti"
 				Goal.TOOL:
 					return "Yangi asbob olgani ketyapti"
+				Goal.CART:
+					return "Aravani qaytargani ketyapti" if data.has_cart else "Arava olgani ketyapti"
 				Goal.PEN:
 					return "Molxonaga ketyapti"
 				Goal.HAY:

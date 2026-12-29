@@ -236,6 +236,8 @@ func _build_build_panel() -> void:
 			var btn: Button
 			if kind == BuildController.FIELD_KIND:
 				btn = _make_build_button("Dala\n%d o'tin" % GameConfig.FIELD_COST_WOOD, "Chap tugmani bosib tortib to'rtburchak chizing. Dehqon bahorda ekadi, kuzda bug'doy o'radi.")
+			elif kind == BuildController.ROAD_KIND:
+				btn = _make_build_button("Yo'l\n1 tosh / %d m" % roundi(1.0 / GameConfig.ROAD_STONE_PER_M), "Chap tugmani bosib torting. Yo'lda odamlar %d%% tez yuradi, arava ham sekinlashmaydi." % roundi((GameConfig.ROAD_SPEED - 1.0) * 100.0))
 			else:
 				var def: Dictionary = GameConfig.BUILD_DEFS[kind]
 				var tip := "Qurilish vaqti: %d sekund (bitta quruvchi)" % int(def["time"])
@@ -245,6 +247,8 @@ func _build_build_panel() -> void:
 					tip = "%s\n%s" % [_animal_text(kind), tip]
 				elif kind == "well":
 					tip = "Suv manbai: uylarga va omborga yaqin bo'lsa, suv tashish va yong'inni o'chirish tezlashadi.\n%s" % tip
+				elif kind == "cart_shed":
+					tip = "%d ta arava. O'tinchi, toshkesar, dehqon, quruvchi va chorvador o'zi oladi,\nbir safarda %d baravar ko'p yuk tashiydi.\n%s" % [GameConfig.CARTS_PER_SHED, GameConfig.CART_LOADS, tip]
 				btn = _make_build_button("%s\n%s" % [def["name"], _cost_text(def)], tip)
 			btn.pressed.connect(_on_build_pressed.bind(kind))
 			row.add_child(btn)
@@ -522,6 +526,8 @@ func _refresh_top() -> void:
 		var enough := true
 		if kind == BuildController.FIELD_KIND:
 			enough = colony.wood >= GameConfig.FIELD_COST_WOOD
+		elif kind == BuildController.ROAD_KIND:
+			enough = colony.stone > 0
 		else:
 			var def: Dictionary = GameConfig.BUILD_DEFS[kind]
 			enough = colony.wood >= int(def["wood"]) and colony.stone >= int(def["stone"])
@@ -579,6 +585,13 @@ func _process(delta: float) -> void:
 				_build_status.text = "Chap tugmani bosib torting: dala chizish  |  O'ng tugma / Esc: bekor"
 			else:
 				_build_status.text = "Bu yerga dala qo'yib bo'lmaydi: %s" % builder.status
+		elif builder.is_road_mode():
+			if builder.status != "":
+				_build_status.text = "Bu yerdan yo'l o'tmaydi: %s" % builder.status
+			elif builder.road_stone() > 0:
+				_build_status.text = "Narxi: %d tosh  |  Qo'yib yuboring: yo'l quriladi" % builder.road_stone()
+			else:
+				_build_status.text = "Chap tugmani bosib torting: yo'l  |  X: ostidagi yo'lni o'chirish  |  O'ng tugma / Esc: bekor"
 		elif builder.status == "":
 			_build_status.text = "Chap tugma: qo'yish  |  R: burish  |  O'ng tugma / Esc: bekor"
 		else:
@@ -636,6 +649,8 @@ func _refresh_info() -> void:
 		vit += "\nChanqagan (sekinroq ishlaydi)"
 	if VillagerData.uses_tool(d.profession):
 		vit += "\nAsbob: %s" % ("%d%%" % ceili(d.tool_left / GameConfig.TOOL_LIFE_SECONDS * 100.0) if d.tool_left > 0.0 else "yo'q (sekinroq ishlaydi)")
+	if d.has_cart:
+		vit += "\nAravasi bor (%d baravar ko'p yuk)" % GameConfig.CART_LOADS
 	if d.coat_left > 0.0:
 		vit += "\nJun kiyimi bor"
 	if d.sick:
@@ -701,6 +716,13 @@ func _refresh_building() -> void:
 		lines.append("Ishlayapti: %s" % (", ".join(names) if not names.is_empty() else "hech kim"))
 	elif b is AnimalPen:
 		lines.append_array(_pen_lines(b))
+	elif b is CartShed:
+		var users: Array[String] = []
+		for v in colony.villagers:
+			if v.data.has_cart:
+				users.append(v.data.given_name)
+		lines.append("Aravalar: %d ta, bo'sh %d ta" % [colony.transport.cart_total(), colony.transport.carts_free()])
+		lines.append("Aravada: %s" % (", ".join(users) if not users.is_empty() else "hech kim"))
 	elif b is Well:
 		lines.append("Suv: %d/%d, kuniga %d qo'shiladi" % [int((b as Well).water), int(GameConfig.WELL_CAPACITY), int(colony.water.refill_per_day())])
 	elif b is Market:

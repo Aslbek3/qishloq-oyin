@@ -36,6 +36,9 @@ var tool_left: float = 0.0            # qo'lidagi asbob yana necha ish sekundiga
 # --- Chorva (8-bosqich) ---
 var coat_left: float = 0.0            # jun kiyim yana necha sovuq kunga yetadi (0 = kiyimsiz)
 
+# --- Arava ---
+var has_cart: bool = false            # aravaxonadan arava olgan
+
 # --- Suv ---
 var thirsty: bool = false             # kecha uyida ichishga suv bo'lmagan
 
