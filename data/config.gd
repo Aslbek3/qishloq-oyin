@@ -1004,7 +1004,7 @@ const FESTIVAL_SATIETY := 25.0        # hammaning to'qligi shuncha oshadi
 const FESTIVAL_FROM_HOUR := 13.0      # shu soatdan ish to'xtab, hamma maydonga yig'iladi
 const FESTIVAL_RESPECT := 3.0
 const GATHER_RADIUS := 8.0            # maydonda yig'ilish radiusi
-const GATHER_UNTIL := 20.5            # yig'ilishdan uyga shu soatgacha yetib borishadi
+const GATHER_UNTIL := 21.5            # yig'ilishdan uyga shu soatgacha yetib borishadi
 
 # ============================================================
 # QISHLOQ OQSOQOLI (data/decisions.json shu nomlarga havola qiladi)

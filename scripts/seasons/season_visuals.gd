@@ -174,6 +174,8 @@ func _update_trees(phase: float) -> void:
 		var i: int = r["round_idx"]
 		var base: Color = nature.round_base_colors[i]
 		nature.set_round_color(r, _leaf_color(i0, base, i).lerp(_leaf_color(i1, base, i), f))
+	var fruit := GameConfig.LEAF_ALT_COLOR
+	nature.set_orchard_color(_leaf_color(i0, fruit, 1).lerp(_leaf_color(i1, fruit, 1), f))
 
 
 ## Fasl (0 bahor, 1 yoz, 2 kuz, 3 qish = kuz rangi) uchun bargli daraxt rangi.

@@ -30,6 +30,8 @@ var rock_node: MultiMeshInstance3D
 var round_base_colors := PackedColorArray()   # bargli daraxtlarning asl (yoz) ranglari, round_idx bo'yicha
 var bush_base_colors := PackedColorArray()
 var rock_base_colors := PackedColorArray()
+var orchard: MultiMesh                   # hovlidagi daraxtlar
+var orchard_color: Color = GameConfig.LEAF_ALT_COLOR
 var orchard_material: Material                # bargli daraxt materiali (SeasonVisuals beradi)
 
 
@@ -158,7 +160,16 @@ func make_orchard(spots: Array) -> MultiMeshInstance3D:
 	var node := make_multimesh(tree_mesh(false, true), null, items, true)
 	node.set_meta("tree", "round")
 	node.material_override = orchard_material
+	orchard = node.multimesh
+	set_orchard_color(orchard_color)
 	return node
+
+
+func set_orchard_color(c: Color) -> void:
+	orchard_color = c
+	if orchard != null:
+		for i in range(orchard.instance_count):
+			orchard.set_instance_color(i, c)
 
 
 ## Bargli daraxt rangi (SeasonVisuals): i = round_idx.

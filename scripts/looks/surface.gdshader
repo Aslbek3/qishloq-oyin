@@ -91,6 +91,10 @@ void fragment() {
 
 	c *= pow(wet_mul, 2.2);
 	float up = smoothstep(0.3, 0.6, v_up);
+	// qishda polizdagi ko'k qurib, qor ostida qoladi
+	float green = v_kind == 0 ? smoothstep(1.05, 1.3, base.g / max(max(base.r, base.b), 0.001)) * smoothstep(0.05, 0.5, snow) : 0.0;
+	c = mix(c, vec3(0.13, 0.09, 0.05), green);
+	up = max(up, green * 0.75);
 	float cov = clamp((snow * 1.5 - big.g * 0.55) * 4.0, 0.0, 1.0) * up;
 	ALBEDO = mix(c, snow_col, cov * 0.95);
 	ROUGHNESS = 1.0;
