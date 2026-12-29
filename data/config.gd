@@ -1112,3 +1112,46 @@ const WEDDING_FLAG_COLORS := [Color("b5483a"), Color("d8b04a"), Color("5f8a6a"),
 # --- Meros ---
 const INHERIT_QUARREL_MIN := 40       # shundan ko'p pul bo'linganda janjal chiqishi mumkin (tanga)
 const INHERIT_QUARREL_CHANCE := 0.35
+
+# ============================================================
+# INTERFEYS KO'RINISHI (yog'och, pergament, temir; hammasi kodda chiziladi)
+# ============================================================
+# Shrift o'yinga qo'shilmagan: kompyuterda bor birinchi nom olinadi
+const UI_FONT_NAMES := ["Palatino Linotype", "Book Antiqua", "P052", "Georgia", "Cambria", "Serif"]
+const UI_FONT_SIZE := 16
+const UI_FONT_SMALL := 14
+const UI_FONT_TITLE := 22
+const UI_FONT_MENU_TITLE := 40
+const UI_BAR_HEIGHT := 106.0          # tepa taxta balandligi (piksel)
+const UI_GAP := 12.0                  # oynalar orasi va ekran cheti
+const UI_ICON := 20                   # belgi o'lchami (piksel)
+const UI_BUILD_ICON := 30             # qurilish tugmasidagi belgi
+const UI_ZERO_ALPHA := 0.5            # zaxirada yo'q narsa xiraroq ko'rinadi
+const UI_ELDER_NOTICE_HEIGHT := 86.0  # murojaat xati joyi: kasblar oynasi undan pastda turadi
+const UI_MESSAGE_TIME := 9.0          # xabar ekranda turadigan vaqt (sekund)
+const UI_MESSAGE_FADE := 0.4          # xabarning paydo bo'lishi va so'nishi (sekund)
+const UI_MESSAGE_MAX := 4
+const UI_MENU_WIDTH := 640.0
+const UI_MENU_DIM := Color(0.07, 0.04, 0.02, 0.62)
+# --- Yog'och taxta ---
+const UI_WOOD_DARK := Color("2b1c10")
+const UI_WOOD := Color("4a3220")
+const UI_BUTTON_DARK := Color("4b321d")
+const UI_BUTTON := Color("7a5533")
+const UI_PLANK := 32                  # taxta eni (piksel)
+const UI_IRON := Color("191512")
+const UI_BRASS := Color("b98d45")
+# --- Pergament ---
+const UI_PAPER := Color("e6d3a6")
+const UI_PAPER_DARK := Color("d6bd89")
+const UI_PAPER_EDGE := Color("7d5a2e")
+const UI_PAPER_WARN := Color("e3b795")      # qurilish ogohlantirishi
+const UI_PAPER_FORECAST := Color("ead08a")  # qishga bashorat
+# --- Yozuv ---
+const UI_CREAM := Color("f0e2c0")           # yog'och ustida
+const UI_CREAM_DIM := Color("bfa77f")
+const UI_GOLD := Color("f2c65e")
+const UI_INK := Color("38230f")             # pergament ustida
+const UI_INK_DIM := Color("7a5c38")
+const UI_RED := Color("8f2a1c")             # mum muhr, xavfli ish
+const UI_LACK := Color("ff9a82")            # yetmaydigan narx

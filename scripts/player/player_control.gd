@@ -375,25 +375,16 @@ func _flat_distance(a: Vector3, b: Vector3) -> float:
 # Izoh paneli
 # ------------------------------------------------------------
 func _build_hint() -> void:
-	_hint_panel = PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.09, 0.1, 0.12, 0.85)
-	sb.border_color = GameConfig.SELECTION_COLOR
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(4)
-	sb.set_content_margin_all(8)
-	_hint_panel.add_theme_stylebox_override("panel", sb)
-	_hint_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_hint_panel = UiTheme.paper_panel(self)
+	_hint_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_hint_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_hint_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_hint_panel.offset_top = -GameConfig.CONTROL_HINT_BOTTOM
 	_hint_panel.offset_bottom = -GameConfig.CONTROL_HINT_BOTTOM
 	_hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hint_panel.visible = false
-	add_child(_hint_panel)
-	_hint = Label.new()
+	_hint = UiTheme.label("")
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint.add_theme_font_size_override("font_size", 16)
 	_hint_panel.add_child(_hint)
 
 

@@ -35,6 +35,7 @@ Belgilar: `[x]` tayyor va repoda, `[ ]` hali repoda yo'q.
 - [x] **Maktab va shogirdlik:** 10 yoshdan bola ustaga ergashib kasbini o'rganadi, 14 yoshda shu kasbni oladi; maktabda savod chiqaradi; tajribali usta 30% gacha tez ishlaydi
 - [x] **Ob-havo va tovushlar:** yomg'ir, qor, bulut va ho'l yer; qushlar, shamol, yomg'ir va bozor shovqini (hammasi kodda hosil qilinadi); balandligi menyuda
 - [x] **Odamlar ko'rinishi:** yaxlit gavda, yuz, soch-soqol, har kasbning kiyimi va asbobi, orqada yuk; yurish, ish, o'yin tushish harakati
+- [x] **Interfeys ko'rinishi:** menyu, tepa taxta, xabarlar va oynalar o'rta asr uslubida (yog'och, pergament, mum muhr, belgilar), hammasi kodda chiziladi
 - [x] **Ssenariylarga tayyorgarlik:** nikoh qoidasi, ko'payish va voqealar alohida ulanadigan qilindi (variantlarning o'zi hali yo'q)
 
 ## G'oyalar (hali tasdiqlanmagan)

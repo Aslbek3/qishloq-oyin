@@ -85,46 +85,39 @@ func _unhandled_input(event: InputEvent) -> void:
 # ------------------------------------------------------------
 func _build() -> void:
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.55)
+	dim.color = GameConfig.UI_MENU_DIM
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
-	var panel := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.09, 0.1, 0.12, 0.96)
-	sb.border_color = Color(0.4, 0.35, 0.27)
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(4)
-	sb.set_content_margin_all(18)
-	panel.add_theme_stylebox_override("panel", sb)
-	center.add_child(panel)
+	var panel := UiTheme.framed_paper(center)[1]
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
-	col.custom_minimum_size = Vector2(620, 0)
+	col.custom_minimum_size = Vector2(GameConfig.UI_MENU_WIDTH, 0)
 	panel.add_child(col)
 
-	_title = _label("", 24)
+	_title = UiTheme.title("", GameConfig.UI_FONT_MENU_TITLE)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_title)
-	_resume = _button("", _on_resume)
+	col.add_child(UiTheme.divider())
+	_resume = UiTheme.button("", _on_resume)
+	_resume.add_theme_font_size_override("font_size", GameConfig.UI_FONT_TITLE)
 	col.add_child(_resume)
-	col.add_child(HSeparator.new())
 	_rows = VBoxContainer.new()
 	_rows.add_theme_constant_override("separation", 8)
 	col.add_child(_rows)
-	_note = _label("", 15)
+	_note = UiTheme.label("", 15)
 	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_note)
-	col.add_child(HSeparator.new())
+	col.add_child(UiTheme.divider())
 	col.add_child(_volume_row())
 	var bottom := HBoxContainer.new()
 	bottom.add_theme_constant_override("separation", 10)
 	col.add_child(bottom)
-	var fresh := _button("Yangi qishloq", Callable())
+	var fresh := UiTheme.button("Yangi qishloq", Callable())
 	fresh.pressed.connect(_on_new.bind(fresh))
-	var quit := _button("O'yindan chiqish", _on_quit)
+	var quit := UiTheme.button("O'yindan chiqish", _on_quit)
 	for b: Button in [fresh, quit]:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		bottom.add_child(b)
@@ -133,7 +126,7 @@ func _build() -> void:
 func _volume_row() -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
-	row.add_child(_label("Tovush balandligi", 15))
+	row.add_child(UiTheme.label("Tovush balandligi", 15))
 	var slider := HSlider.new()
 	slider.focus_mode = Control.FOCUS_NONE
 	slider.max_value = 1.0
@@ -145,23 +138,6 @@ func _volume_row() -> HBoxContainer:
 	slider.drag_ended.connect(func(_changed: bool) -> void: Ambience.save_volume())
 	row.add_child(slider)
 	return row
-
-
-func _label(text: String, size: int) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", Color(0.9, 0.87, 0.8))
-	return l
-
-
-func _button(text: String, action: Callable) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.focus_mode = Control.FOCUS_NONE
-	if action.is_valid():
-		b.pressed.connect(action)
-	return b
 
 
 func _refresh() -> void:
@@ -176,15 +152,21 @@ func _refresh() -> void:
 			continue
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
-		_rows.add_child(row)
-		var info := _label("%s: %s" % [_slot_title(slot), _describe(h)], 15)
+		var strip := PanelContainer.new()
+		strip.theme_type_variation = "Row"
+		_rows.add_child(strip)
+		strip.add_child(row)
+		var slot_name := UiTheme.label(_slot_title(slot))
+		slot_name.theme_type_variation = "Bold"
+		row.add_child(slot_name)
+		var info := UiTheme.dim_label(_describe(h))
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(info)
 		if manual and not _at_start:
-			var save := _button("Saqlash", Callable())
+			var save := UiTheme.button("Saqlash", Callable())
 			save.pressed.connect(_on_save.bind(save, slot, not h.is_empty()))
 			row.add_child(save)
-		var load_btn := _button("Yuklash", Callable())
+		var load_btn := UiTheme.button("Yuklash", Callable())
 		load_btn.disabled = h.is_empty()
 		load_btn.pressed.connect(_on_load.bind(load_btn, slot))
 		row.add_child(load_btn)
