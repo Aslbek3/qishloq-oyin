@@ -538,13 +538,20 @@ func _cover(thick: float, open: Callable, slot: int, color: Color, segs := 20, r
 	_shell(HEAD_C, func(d: Vector3) -> float: return _face(d) - 0.01 + float(open.call(d)) * (thick + 0.01), Part.HEAD, slot, color, segs, rings, far_segs)
 
 
-func _hair(female: bool, child: bool, style: int) -> void:
+func _hair(female: bool, child: bool, style: int, loose := false) -> void:
 	var h := Part.HEAD
 	var nape := -0.75 if female else -0.5
 	_cover(0.014 if not female else 0.017, func(d: Vector3) -> float:
 		var line := lerpf(-0.12, 0.52 - 0.12 * absf(d.x), smoothstep(0.0, 0.75, d.z)) if d.z > 0.0 else lerpf(-0.12, nape, smoothstep(0.0, 0.6, -d.z))
 		return smoothstep(-0.05, 0.12, d.y - line) * (1.0 + 0.22 * sin(d.x * 30.0 + d.z * 9.0) * smoothstep(0.9, 0.3, d.y)), Slot.HAIR, WHITE, 24, 14)
 	if not female:
+		return
+	if loose:
+		var fall := [_egg(Vector3(0, 1.13, -0.05), Vector3(0.088, 0.09, 0.05), 0.03), _egg(Vector3(0, 1.02, -0.083), Vector3(0.1, 0.12, 0.034), 0.05),
+			_egg(Vector3(0, 0.93, -0.105), Vector3(0.082, 0.085, 0.026), 0.05)]
+		for s in [-1.0, 1.0]:
+			fall.append(_cap(Vector3(s * 0.082, 1.16, -0.02), Vector3(s * 0.098, 1.02, -0.02), 0.022, 0.018, 0.035))
+		_skin(fall, _line([Vector3(0, 1.21, -0.045), Vector3(0, 1.02, -0.08), Vector3(0, 0.845, -0.108)], 6), 0.09, h, Slot.HAIR, RIGID, 20, 8, WHITE, true)
 		return
 	if child or style == 0:                       # ikki o'rim soch
 		for s in [-1.0, 1.0]:
@@ -563,7 +570,7 @@ func _headwear(look: Dictionary) -> bool:
 	var P := VillagerData.Profession
 	if look["job"] == P.FARMER:                    # somon shlyapa
 		if female:
-			_scarf()
+			_women_hair(look)
 		else:
 			_hair(false, false, look["style"])
 		var straw := GameConfig.STRAW_COLOR
@@ -572,9 +579,7 @@ func _headwear(look: Dictionary) -> bool:
 		_loft([[1.268, 0.094, 0.101, -0.006], [1.266, 0.097, 0.104, -0.006], [1.25, 0.102, 0.11, -0.006], [1.246, 0.099, 0.107, -0.006]], h, Slot.PAINT, GameConfig.LEATHER_COLOR, 18, 0)
 		return true
 	if female and not look["child"]:
-		if look["job"] == P.IDLE and look["style"] != 0 and not look["elder"]:
-			return false
-		_scarf()
+		_women_hair(look)
 		return true
 	match look["job"]:
 		P.HUNTER, P.STONECUTTER:                   # kapyushon va yelka yopinchig'i
@@ -600,19 +605,39 @@ func _headwear(look: Dictionary) -> bool:
 	return false
 
 
-## Ro'mol va kapyushonda yuz uchun ochiq joy (w, t = eni va bo'yi).
+## Kapyushonda yuz uchun ochiq joy (w, t = eni va bo'yi).
 static func _face_open(d: Vector3, w: float, t: float) -> float:
 	if d.z <= 0.0:
 		return 1.0
 	return smoothstep(0.8, 1.15, Vector2(d.x / w, (d.y + 0.12) / t).length() + (1.0 - d.z) * 0.15)
 
 
-func _scarf() -> void:
-	var c := GameConfig.SCARF_COLOR
-	_cover(0.017, _face_open.bind(0.68, 0.74), Slot.PAINT, c)
-	_loft([[1.12, 0.062, 0.062, -0.006], [1.075, 0.076, 0.076, -0.006], [1.035, 0.105, 0.088, -0.008], [1.0, 0.148, 0.098, -0.008], [0.965, 0.156, 0.105, -0.006], [0.968, 0.13, 0.09, -0.006]],
-		Part.TORSO, Slot.PAINT, c, 18, 8, 0.04)
-	_ball(Vector3(0, 1.065, 0.078), Vector3(0.024, 0.018, 0.018), Part.TORSO, Slot.PAINT, c, 8)      # tugun
+## Ayol sochi va bosh kiyimi: bo'yin va yelka ochiq.
+func _women_hair(look: Dictionary) -> void:
+	var h := Part.HEAD
+	var style: int = look["style"]
+	var hat: bool = look["job"] == VillagerData.Profession.FARMER
+	if look["elder"]:
+		_hair(true, false, 1)
+		if not hat:                 # yengil ro'mol, ensada bog'langan
+			_cover(0.026, _cap_open.bind(0.5, -0.12, -0.62), Slot.PAINT, GameConfig.KERCHIEF_COLOR, 24, 16)
+			_ball(Vector3(0, 1.115, -0.103), Vector3(0.024, 0.018, 0.018), h, Slot.PAINT, GameConfig.KERCHIEF_COLOR, 8)
+			for s in [-1.0, 1.0]:
+				_limb(Vector3(s * 0.006, 1.112, -0.108), Vector3(s * 0.034, 1.05, -0.122), 0.011, 0.02, h, Slot.PAINT, GameConfig.KERCHIEF_COLOR, 0.5, 6, 4)
+		return
+	if style == 2:                                 # yelkaga tushgan soch
+		_hair(true, false, 2, true)
+		return
+	_hair(true, false, style)
+	if style == 1 and not hat:      # kichik oq qalpoqcha
+		_cover(0.027, _cap_open.bind(0.6, -0.28, -0.55), Slot.PAINT, GameConfig.LINEN_COLOR, 24, 16)
+		_ball(Vector3(0, 1.215, -0.112), Vector3(0.052, 0.05, 0.044), h, Slot.PAINT, GameConfig.LINEN_COLOR, 10, 5)
+
+
+## Qalpoqcha cheti: peshona (front), quloq (side) va ensa (nape) balandligi.
+static func _cap_open(d: Vector3, front: float, side: float, nape: float) -> float:
+	var line := lerpf(side, front, smoothstep(0.05, 0.6, d.z)) if d.z > 0.0 else lerpf(side, nape, smoothstep(0.0, 0.6, -d.z))
+	return smoothstep(-0.03, 0.06, d.y - line)
 
 
 func _job_details(female: bool, job: int) -> void:

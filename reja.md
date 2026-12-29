@@ -34,7 +34,7 @@ Belgilar: `[x]` tayyor va repoda, `[ ]` hali repoda yo'q.
 - [x] **Ovqatning buzilishi va saqlash:** ortiqcha ovqat asta buziladi; yerto'lada sekin buziladi, Tuzlovchi rezavor va go'shtni tuzlab quritadi, tuzni qishloqning o'zi sho'r suvdan qaynatadi
 - [x] **Maktab va shogirdlik:** 10 yoshdan bola ustaga ergashib kasbini o'rganadi, 14 yoshda shu kasbni oladi; maktabda savod chiqaradi; tajribali usta 30% gacha tez ishlaydi
 - [x] **Ob-havo va tovushlar:** yomg'ir, qor, bulut va ho'l yer; qushlar, shamol, yomg'ir va bozor shovqini (hammasi kodda hosil qilinadi); balandligi menyuda
-- [x] **Odamlar ko'rinishi:** yaxlit gavda, yuz, soch-soqol, har kasbning kiyimi va asbobi, orqada yuk; yurish, ish, o'yin tushish harakati
+- [x] **Odamlar ko'rinishi:** yaxlit gavda, yuz, soch-soqol, ayollarda ochiq soch, o'rim, oq qalpoqcha yoki yengil ro'mol, har kasbning kiyimi va asbobi, orqada yuk; yurish, ish, o'yin tushish harakati
 - [x] **Interfeys ko'rinishi:** qoramtir, yupqa uslub: ingichka tepa qator, nomli zaxira ro'yxati, bo'limli qurilish paneli, yirik yozuvli menyu; hammasi kodda chiziladi
 - [x] **Xarita ko'rinishi:** o'rta asr Yevropa qishlog'i: egri ko'cha va so'qmoqlar, sinchli uylar, tomorqa va devorlar, soy va ko'prik, uzoq tepalar; xarita 280×280 m, daraxt qurilishga xalaqit bermaydi
 - [x] **Ssenariylarga tayyorgarlik:** nikoh qoidasi, ko'payish va voqealar alohida ulanadigan qilindi (variantlarning o'zi hali yo'q)
