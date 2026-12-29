@@ -147,9 +147,10 @@ const TREE_NAV_RADIUS := 0.7          # daraxt atrofida yurib bo'lmaydigan doira
 # Odam ko'rinishi (shakli: scripts/villagers/villager_model.gd)
 const PEOPLE_STEP_LENGTH := 1.0       # bir qadam (metr): kichik = qadam tezroq
 const PEOPLE_STRIDE := 0.52           # oyoq ochilishi (radian)
+const PEOPLE_SKIRT_STEP := 0.7          # uzun ko'ylakda qadam shuncha marta kichik
 const PEOPLE_WORK_TEMPO := 4.2        # ish harakati tezligi (radian/sekund)
 const PEOPLE_BLEND := 7.0             # turishdan yurishga o'tish silliqligi (1/sekund)
-const PEOPLE_LOD_EDGE := 0.035        # uzoqda sodda shaklga o'tish (kichik = uzoqroqda ham batafsil)
+const PEOPLE_LOD_EDGE := 0.015         # uzoqda sodda shaklga o'tish (kichik = yaqinroqdan soddalashadi, tezroq)
 const PEOPLE_CLOTH_VARIATION := 0.14  # bir kasbdagilar kiyimi rangi qancha farq qiladi
 const PEOPLE_BUILD_VARIATION := 0.05  # bo'y va yelka farqi (ulush)
 const CHILD_HEAD_SCALE := 1.45        # eng kichik bolaning boshi (kattada 1)
@@ -162,6 +163,7 @@ const CLOTHES_HOSE_COLOR := Color("4b4238")
 const LEATHER_COLOR := Color("4d3422")
 const LINEN_COLOR := Color("cfc6b0")
 const FELT_COLOR := Color("4a4136")
+const SCARF_COLOR := Color("8f5a4c")   # ayollar ro'moli
 const STRAW_COLOR := Color("b89a56")
 const METAL_COLOR := Color("80868c")
 const TOOL_WOOD_COLOR := Color("7d5d3c")
@@ -181,7 +183,6 @@ const CLOTHES_IDLE := Color("66707a")
 const CLOTHES_WOODCUTTER := Color("7a4a2a")
 const CLOTHES_GATHERER := Color("5d6e38")
 const CLOTHES_CHILD := Color("93743e")
-const HEAD_COVER_FEMALE_COLOR := Color("b3a690")
 const SELECTION_COLOR := Color("e8c14a")
 
 # Kechasi osmon/yorug'lik
@@ -209,9 +210,12 @@ const BUILD_DEFS := {
 	"mill": {"name": "Tegirmon", "wood": 35, "stone": 12, "time": 60.0},
 	"bakery": {"name": "Novvoyxona", "wood": 20, "stone": 18, "time": 50.0},
 	"smithy": {"name": "Temirchilik", "wood": 25, "stone": 16, "time": 50.0},
+	"coop": {"name": "Tovuqxona", "wood": 20, "stone": 0, "time": 35.0},
+	"sheepfold": {"name": "Qo'yxona", "wood": 30, "stone": 0, "time": 45.0},
+	"cowshed": {"name": "Sigirxona", "wood": 40, "stone": 6, "time": 60.0},
 }
 # Qurilish paneli qatorlari ("field" = dala)
-const BUILD_ROWS := [["hut", "stone", "barn", "market", "field"], ["hunter", "mill", "bakery", "smithy"]]
+const BUILD_ROWS := [["hut", "stone", "barn", "market", "field"], ["hunter", "mill", "bakery", "smithy"], ["coop", "sheepfold", "cowshed"]]
 const BUILD_CARRY := 10               # quruvchi bir safarda ko'taradigan material
 const BUILD_MAX_WORKERS := 3          # bitta qurilishda bir vaqtda ishlovchilar
 const BUILD_MAX_HEIGHT_DIFF := 0.8    # poydevor ostida ruxsat etilgan balandlik farqi
@@ -499,7 +503,7 @@ const START_TREASURY := 500           # qishloq xazinasi
 const BIRTH_COINS := 25               # har tug'ilgan bolaga xazinada yangi tanga zarb qilinadi (aholi o'ssa pul yetsin)
 
 # --- Narxlar (tanga, 1 dona uchun). Haqiqiy narx zaxiraga qarab o'zgaradi. ---
-const PRICE_BASE := {"food": 4, "wood": 6, "stone": 8, "wheat": 3, "flour": 5, "bread": 4, "tools": 24}
+const PRICE_BASE := {"food": 4, "wood": 6, "stone": 8, "wheat": 3, "flour": 5, "bread": 4, "tools": 24, "milk": 4, "eggs": 4, "wool": 10, "hay": 1}
 const PRICE_MIN_FACTOR := 0.5         # zaxira juda ko'p bo'lsa
 const PRICE_MAX_FACTOR := 2.5         # tanqislikda
 const PRICE_FOOD_TARGET_DAYS := 15.0  # shuncha kunlik ovqat bo'lsa narx = asosiy narx
@@ -536,8 +540,9 @@ const CRAFTS := {
 }
 const WORKSHOP_MAX_WORKERS := 2       # bitta ustaxonada bir vaqtda ishlovchilar
 const CRAFT_KEEP_HEAT_DAYS := 2       # uylarni shuncha kun isitadigan o'tinga novvoy va temirchi tegmaydi
-const EDIBLE_ORDER := ["bread", "food", "flour", "wheat"]   # avval tayyor ovqat, bug'doy eng oxirida yeyiladi
-const RESOURCE_NAMES := {"wood": "o'tin", "stone": "tosh", "food": "rezavor va go'sht", "wheat": "bug'doy", "flour": "un", "bread": "non", "tools": "asbob"}
+const EDIBLE_ORDER := ["milk", "eggs", "bread", "food", "flour", "wheat"]   # avval tayyor ovqat, bug'doy eng oxirida yeyiladi
+const RESOURCE_NAMES := {"wood": "o'tin", "stone": "tosh", "food": "rezavor va go'sht", "wheat": "bug'doy", "flour": "un", "bread": "non", "tools": "asbob",
+	"milk": "sut", "eggs": "tuxum", "wool": "jun", "hay": "pichan"}
 
 # --- Asboblar: o'tinchi, toshkesar, dehqon va quruvchi asbob bilan tezroq ishlaydi ---
 const TOOL_SPEED := 1.3
@@ -549,8 +554,56 @@ const CLOTHES_MILLER := Color("b9b2a0")
 const CLOTHES_BAKER := Color("c98f5a")
 const CLOTHES_SMITH := Color("3a3436")
 const CARGO_COLORS := {"wood": WOOD_WALL_COLOR, "stone": STONE_WALL_COLOR, "food": Color("7a2f3a"),
-	"wheat": Color("c9a640"), "flour": Color("ddd6c4"), "bread": Color("a8692f"), "tools": Color("4b5057")}
+	"wheat": Color("c9a640"), "flour": Color("ddd6c4"), "bread": Color("a8692f"), "tools": Color("4b5057"),
+	"milk": Color("e6e2d6"), "eggs": Color("d8bd94"), "wool": Color("cfc8b8"), "hay": HAY_COLOR}
 const EMBER_COLOR := Color("ff7a2a")  # o'choq va qo'ra olovi
+
+# ============================================================
+# 8-BOSQICH: CHORVA (tovuq, qo'y, sigir)
+# ============================================================
+# capacity: joy (yoshlari bilan), start: birinchi molxonadagi hayvonlar, per_day: bitta katta hayvondan kuniga,
+# store: shuncha yig'ilsa mahsulot to'xtaydi, min_load: chorvador shundan kamiga bormaydi,
+# hay_per_day: qishda bir boshga pichan, birth_chance: bitta katta hayvonga kuniga, grow_days: ulg'ayish,
+# meat: so'yilganda go'sht. size, shed_height, margin, speed: ko'rinish va yurish.
+const ANIMALS := {
+	"coop": {"animal": "tovuq", "capacity": 10, "start": 4, "product": "eggs", "per_day": 0.5, "store": 20.0, "min_load": 8.0,
+		"hay_per_day": 0.25, "birth_chance": 0.08, "grow_days": 4, "meat": 2,
+		"size": Vector2(5.0, 5.0), "shed_height": 1.4, "margin": 0.45, "speed": 0.8},
+	"sheepfold": {"animal": "qo'y", "capacity": 8, "start": 3, "product": "wool", "per_day": 0.2, "store": 20.0, "min_load": 5.0,
+		"hay_per_day": 1.0, "birth_chance": 0.05, "grow_days": 6, "meat": 8,
+		"size": Vector2(7.5, 7.0), "shed_height": 1.8, "margin": 0.9, "speed": 0.6},
+	"cowshed": {"animal": "sigir", "capacity": 5, "start": 2, "product": "milk", "per_day": 2.0, "store": 30.0, "min_load": 8.0,
+		"hay_per_day": 2.0, "birth_chance": 0.05, "grow_days": 8, "meat": 20,
+		"size": Vector2(8.5, 8.0), "shed_height": 2.3, "margin": 1.3, "speed": 0.5},
+}
+const LIVESTOCK_SEED_OFFSET := 3131
+const ANIMAL_KEEP := 2                # oxirgi juftlik so'yilmaydi
+const ANIMAL_WAIT_MIN := 2.0          # o'tlab turish (o'yin sekundi)
+const ANIMAL_WAIT_MAX := 9.0
+const PEN_CARRY := 16                 # chorvador bir safarda ko'taradigan mahsulot
+const PEN_TIME := 7.0                 # sog'ish, qirqish, tuxum yig'ish (sekund)
+
+# --- Pichan ---
+const HAY_TIME := 9.0
+const HAY_PER_TRIP := 20
+const HAY_RANGE_MIN := 8.0            # molxonadan o'rim joyigacha masofa
+const HAY_RANGE_MAX := 18.0
+const HAY_STOCK_MARGIN := 1.2         # qishga keragidan shuncha baravar g'amlanadi
+
+# --- Jun kiyim: sovuq faslda ombordan beriladi, avval bolalarga ---
+const COAT_WOOL := 2                  # bitta kiyimga jun
+const COAT_LAST_DAYS := 24.0          # shuncha sovuq kunga yetadi (2 yillik kuz va qish)
+const COAT_COLD_FACTOR := 0.5         # kiyimli odam shuncha baravar sekin sovqotadi
+
+const CLOTHES_HERDER := Color("7d6a8a")
+const HEN_COLOR := Color("b5703a")
+const HEN_COMB_COLOR := Color("a83226")
+const HEN_BEAK_COLOR := Color("c9a35a")
+const SHEEP_COLOR := Color("d6cfbe")
+const SHEEP_FACE_COLOR := Color("3f362f")
+const COW_COLOR := Color("7a4c30")
+const COW_SPOT_COLOR := Color("d9d0c0")
+const COW_UDDER_COLOR := Color("c99a8c")
 
 # ============================================================
 # ODAMNI O'ZI BOSHQARISH (PlayerControl)
@@ -562,7 +615,7 @@ const CONTROL_CAM_DISTANCE := 13.0
 const CONTROL_CAM_MIN_DISTANCE := 6.0
 const CONTROL_CAM_PITCH_DEG := 34.0
 const CONTROL_CAM_DRAG := 0.006       # o'rta tugma bilan burish sezgirligi (radian/piksel)
-const CONTROL_HINT_BOTTOM := 156.0    # izoh paneli ekran pastidan (piksel)
+const CONTROL_HINT_BOTTOM := 204.0    # izoh paneli ekran pastidan (piksel)
 
 # ============================================================
 # SAQLASH
@@ -588,3 +641,120 @@ const EVENT_FIRE_WOOD_LOSS := 0.2
 const EVENT_WOLVES_WEIGHT := 1.0
 const EVENT_WOLVES_MIN_FOOD := 30
 const EVENT_WOLVES_FOOD_LOSS := 0.15
+
+# --- Hosil bayrami: hosil to'liq o'rilgan kunning ertasiga, yiliga bir marta ---
+const EVENT_FESTIVAL_WEIGHT := 1.0    # yiliga bir martalik voqeada og'irlik ishlatilmaydi
+const FESTIVAL_MIN_FOOD_DAYS := 8.0   # omborda shuncha kunlik ovqat bo'lmasa bayram qilinmaydi
+const FESTIVAL_PORTION := 1           # dasturxonga har odam uchun qo'shimcha ovqat
+const FESTIVAL_SATIETY := 25.0        # hammaning to'qligi shuncha oshadi
+const FESTIVAL_FROM_HOUR := 13.0      # shu soatdan ish to'xtab, hamma maydonga yig'iladi
+const FESTIVAL_RESPECT := 3.0
+const GATHER_RADIUS := 8.0            # maydonda yig'ilish radiusi
+const GATHER_UNTIL := 20.5            # yig'ilishdan uyga shu soatgacha yetib borishadi
+
+# ============================================================
+# QISHLOQ OQSOQOLI (data/decisions.json shu nomlarga havola qiladi)
+# ============================================================
+const DECISIONS_FILE := "res://data/decisions.json"
+const ELDER_SEED_OFFSET := 2323
+const ELDER_FIRST_DAY := 3            # birinchi murojaat shu kundan
+const ELDER_HOUR := 8.0               # odam shu soatda keladi
+const ELDER_CHANCE_PER_DAY := 0.45    # kutayotgan murojaat bo'lmasa, kuniga yangi odam kelish ehtimoli
+const ELDER_WAIT_DAYS := 2            # shuncha kunda javob bo'lmasa odam ranjib ketadi
+const ELDER_NO_REPEAT := 3            # oxirgi shuncha mavzu qaytarilmaydi
+const ELDER_SPOT := Vector2(0.0, 4.5) # murojaat qilgan odam quduq yonida shu yerda kutadi
+const ELDER_WINDOW_WIDTH := 560.0     # qaror oynasi (piksel)
+const ELDER_MARK_COLOR := Color("e8c14a")
+
+# --- Hurmat (0..100): odamlar oqsoqolga ishonsa tezroq ishlaydi ---
+const RESPECT_START := 50.0
+const RESPECT_WORK_BONUS := 0.1       # hurmat 100 da ish shuncha tezlashadi, 0 da shuncha sekinlashadi
+const RESPECT_DRIFT_PER_DAY := 0.5    # kuniga o'rtachaga qaytadi: hurmatni ushlab turish kerak
+const RESPECT_UP := 4.0
+const RESPECT_UP_SMALL := 2.0
+const RESPECT_DOWN := -4.0
+const RESPECT_DOWN_SMALL := -2.0
+
+# --- Qarorlar soni ---
+const DECISION_WEIGHT := 1.0          # mavzu tanlanish og'irligi
+const DECISION_WEIGHT_WORK := 2.0     # ish so'rash
+const DECISION_WEIGHT_SICK := 3.0     # kasal odam
+const ELDER_THEFT_MIN_FOOD := 30
+const ELDER_OLD_AGE := 55             # shu yoshdan og'ir ishdan bo'shatishni so'raydi
+const ELDER_POOR_BELOW := 30          # shundan kam tangasi bor oila kambag'al hisoblanadi
+const ELDER_AID_FOOD := 12
+const ELDER_AID_COINS := 20
+const ELDER_FINE_COINS := 20
+const ELDER_ROOF_WOOD := 8
+const ELDER_ROOF_COLD := -40.0        # tomi tuzatilmagan uydagilar issiqligi shuncha kamayadi
+const ELDER_SICK_WOOD := 6
+const ELDER_PLANT_FOOD := 10          # nihol ekuvchilarga ovqat
+const ELDER_PLANT_DAYS := 6           # nihollar shuncha kunga oldinga o'sadi
+const ELDER_PLANT_MIN_CUT := 15       # kamida shuncha daraxt kesilgan bo'lsa
+const ELDER_MICE_WOOD := 10
+const ELDER_MICE_MIN_WHEAT := 40
+const ELDER_MICE_CHANCE := 0.6
+const ELDER_MICE_LOSS := 0.2
+const ELDER_WOLF_WOOD := 12
+const ELDER_WOLF_MIN_FOOD := 30
+const ELDER_WOLF_CHANCE := 0.6
+const ELDER_WOLF_LOSS := 0.2
+const ELDER_HIGH_TAX := 10
+const ELDER_LOW_TAX := 5
+const ELDER_REST_FOOD_DAYS := 5.0     # shuncha kunlik ovqat bo'lsagina dam olish so'raladi
+
+# ============================================================
+# OILA HAYOTI (qo'shnichilik, janjal, to'y yig'ini, meros)
+# ============================================================
+const FAMILY_SEED_OFFSET := 2424
+
+# --- Munosabat: ikki oila orasida -RELATION_MAX..RELATION_MAX, 0 = begona ---
+const RELATION_MAX := 100.0
+const RELATION_FRIEND := 30.0         # shundan boshlab do'st qo'shni
+const RELATION_FEUD := -30.0          # janjaldan keyin shundan past bo'lsa, oilalar urishgan
+const RELATION_PEACE := -10.0         # shundan oshganda yarashadi
+const RELATION_COOL_PER_DAY := 1.0    # do'stlik kuniga shuncha soviydi (mehmonga bormasa)
+const RELATION_HEAL_PER_DAY := 3.0    # gina kuniga shuncha unutiladi
+const NEIGHBOR_COUNT := 3             # har bir uyga eng yaqin nechta uy qo'shni sanaladi
+
+# --- Mehmonga borish va yordam ---
+const VISIT_CHANCE := 0.25            # bo'sh yurgan odam (va bola) qo'shni eshigiga borish ehtimoli
+const VISIT_GAIN := 5.0               # mehmondan munosabat ortishi (ikki oila uchun kuniga bir marta)
+const VISIT_TIME := 7.0               # mehmonda turish (sekund)
+const HELP_POOR_BELOW := 15           # oila puli shundan kam bo'lsa, do'st qo'shni yordam beradi
+const HELP_RICH_FROM := 80            # yordam beradigan oilaning eng kam puli
+const HELP_COINS := 20
+const HELP_COOLDOWN_DAYS := 6         # bitta oila shuncha kunda bir marta yordam oladi
+
+# --- Janjal ---
+const QUARREL_CHANCE_PER_DAY := 0.15
+const QUARREL_HIT := 50.0             # janjaldan munosabat pasayishi
+const QUARREL_FRIEND_FACTOR := 0.3    # do'stlar kamroq janjallashadi
+const QUARREL_WEIGHTS := {"crowded": 4.0, "hungry": 4.0, "wealth": 2.0, "kids": 1.0}
+const QUARREL_WEALTH_RATIO := 5.0     # boy va kambag'al qo'shni: puli shuncha baravar farq qilsa
+const QUARREL_WEALTH_MIN := 100       # boyning puli kamida shuncha bo'lsa
+const QUARREL_HOURS := [9.5, 13.0]   # janjal soatlari (maydonda); 1 soat = 5 sekund
+const QUARREL_SPOT := Vector2(5.0, 4.0)   # maydondagi joyi
+const QUARREL_GAP := 0.6              # janjallashayotganlar orasining yarmi (metr)
+
+# --- To'y yig'ini ---
+const WEDDING_HOURS := [13.0, 16.5]
+const WEDDING_MAX_GUESTS := 20
+const WEDDING_MAX_WALK := 0.5          # yo'l to'yning qolgan vaqtidan shu ulushidan ko'pini olsa, odam ishida qoladi
+const WEDDING_GUEST_MIN_WARMTH := 45.0    # sovqotgan odam bormaydi
+const WEDDING_RING := 4.2             # mehmonlar davrasi radiusi (quduq atrofida)
+const WEDDING_GIFT := 5               # har bir mehmon oilaning to'yonasi (tanga)
+const WEDDING_GIFT_FROM := 40         # shundan kam puli bor oila to'yona bermaydi
+const WEDDING_KIN_RELATION := 40.0    # yangi oilaning ota-ona oilalari bilan boshlang'ich munosabati
+const WEDDING_BOND := 25.0            # to'y ikki tomon oilasini shuncha yaqinlashtiradi
+const WEDDING_POLES := 6              # bezak ustunlari
+const WEDDING_POLE_RADIUS := 6.2
+const WEDDING_POLE_HEIGHT := 2.6
+const WEDDING_FLAGS_PER_SIDE := 5     # ikki ustun orasidagi bayroqchalar
+const WEDDING_FLAG_SIZE := Vector3(0.26, 0.3, 0.03)
+const WEDDING_FLAG_SAG := 0.5         # arqonning osilishi (metr)
+const WEDDING_FLAG_COLORS := [Color("b5483a"), Color("d8b04a"), Color("5f8a6a"), Color("d9d2c0")]
+
+# --- Meros ---
+const INHERIT_QUARREL_MIN := 40       # shundan ko'p pul bo'linganda janjal chiqishi mumkin (tanga)
+const INHERIT_QUARREL_CHANCE := 0.35

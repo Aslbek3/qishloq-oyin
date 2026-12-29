@@ -63,6 +63,10 @@ Kesilgan o'tin va o'rilgan hosilni omborga o'zingiz olib borasiz. Ekish butun da
 - Fayllar Windows'da `%APPDATA%\Godot\app_userdata\Qishloq\saqlanganlar` papkasida.
 - Godot muharriridagi "to'xtatish" tugmasi o'yinni darhol o'chiradi, shunda oxirgi kun boshidagi avto-saqlash qoladi.
 
+### Qishloq oqsoqoli
+
+Odam muammo bilan kelganda o'ngda eslatma chiqadi va uning boshida sariq undov belgisi turadi. **Tinglash** qaror oynasini ochadi (vaqt to'xtaydi), **Ko'rsatish** kamerani o'sha odamga olib boradi, oynadagi **Keyinroq** javobni kechiktiradi.
+
 ### Omon qolish bosqichidagi qo'shimcha boshqaruv (5-bosqich)
 
 | Amal | Tugma |
@@ -91,6 +95,7 @@ Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstant
 ├── project.godot
 ├── data/
 │   ├── events.json          ← voqealar jadvali: id, weight, cond, effects
+│   ├── decisions.json       ← oqsoqolga murojaatlar jadvali: savol va tanlovlar
 │   ├── config.gd            ← BARCHA ranglar, o'lchamlar, miqdorlar, tezliklar (GameConfig)
 │   └── names.gd             ← o'zbekcha ismlar ro'yxati
 ├── scenes/
@@ -112,12 +117,18 @@ Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstant
     │   ├── survival_system.gd     ← ovqat, ochlik, sovuq, isitish, kasallik, o'lim, bashorat
     │   └── house_smoke.gd         ← isitilayotgan uylar mo'risidan tutun
     ├── population/
-    │   └── demography_system.gd  ← qarish, nikoh, tug'ilish, yetimlar, uyga joylashish
+    │   ├── demography_system.gd  ← qarish, nikoh, tug'ilish, yetimlar, uyga joylashish, merosxo'rlar
+    │   ├── family_life_system.gd ← oilalar munosabati, mehmon, yordam, janjal, to'y yig'ini
+    │   └── wedding_decor.gd      ← to'y kuni maydondagi bayroqchalar
     ├── rules/
     │   ├── marriage_policy.gd    ← nikoh qoidasining bazaviy klassi
     │   └── mono_policy.gd        ← bazaviy qoida: bir er, bir xotin
     ├── events/
     │   └── event_system.gd       ← voqealar jadvalini o'qiydi, shartni tekshiradi, ta'sirni bajaradi
+    ├── elder/
+    │   └── elder_system.gd       ← oqsoqolga murojaatlar, qarorlar, hurmat
+    ├── livestock/
+    │   └── livestock_system.gd   ← chorva: yem, mahsulot, ko'payish, pichan
     ├── economy/
     │   └── economy_system.gd     ← pul, narx, ish haqi, soliq, bozor xaridi
     ├── lighting/
@@ -135,11 +146,14 @@ Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstant
     │   ├── villager_data.gd ← odam MA'LUMOTI (ism, yosh, jins, kasb, oila, uy)
     │   ├── family_data.gd   ← oila ma'lumoti
     │   ├── population_generator.gd ← boshlang'ich oilalarni yaratadi
-    │   └── villager.gd      ← odamning vizuali + holat mashinasi (ish, yurish, uyqu)
+    │   ├── villager.gd      ← odamning holat mashinasi (ish, yurish, uyqu) va ko'rinishini tanlash
+    │   ├── villager_model.gd ← odam gavdasi, kiyim, asbob va yuk shakli (koddan yasaladi)
+    │   └── villager_body.gdshader ← yurish va ish harakati (bo'g'imlar)
     ├── player/
     │   └── player_control.gd ← odamni o'yinchi boshqarishi: WASD, F ish, izoh paneli
     ├── ui/
     │   ├── hud.gd           ← yuqori panel va odam oynasi
+    │   ├── elder_panel.gd   ← murojaat eslatmasi va qaror oynasi
     │   └── save_menu.gd     ← menyu (M): saqlash, yuklash, avto-saqlash
     └── buildings/
         ├── building.gd      ← bazaviy klass Building (yordamchi funksiyalar)
@@ -147,6 +161,7 @@ Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstant
         ├── stone_house.gd   ← tosh uy
         ├── barn.gd          ← ombor
         ├── workshop.gd      ← ustaxonalar bazasi; mill.gd, bakery.gd, smithy.gd undan yasalgan
+        ├── animal_pen.gd    ← tovuqxona, qo'yxona, sigirxona va hayvonlar ko'rinishi
         └── well.gd          ← quduq
 ```
 
@@ -160,6 +175,7 @@ Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstant
 ## Odamlar va ish qanday ishlaydi
 
 - **Ma'lumot vizualdan ajratilgan:** `VillagerData` / `FamilyData` oddiy ob'ektlar (Node emas). Qarish, avlodlar, o'lim, hukmdor tizimi shularga tayanadi. Odamning Node'i (`Villager`) faqat ma'lumotga havola qiladi.
+- **Ko'rinish:** gavda `villager_model.gd` da koddan yasaladi, tashqi model yo'q. Bitta odam bitta mesh; kasb, jins, yosh, asbob va yuk shaklni, teri, soch, bo'y va kiyim rangi esa har odamda farq qiladi. Harakat `villager_body.gdshader` da, uzoqdan sodda shakl chiziladi (`PEOPLE_LOD_EDGE`). Yangi kasb kiyimi: `_headwear()` va `_job_details()`; asbob: `_tool()`; yuk: `_cargo()`; ish harakati: `Work` ro'yxati va shader. Sozlamalar: `PEOPLE_*`.
 - **Kasblar:** O'tinchi (eng yaqin daraxtni kesadi, o'tinni omborga olib boradi), Teruvchi (butalardan rezavor terib omborga olib boradi), Bekor (maydon/uy oldida yuradi), Bola (uy atrofida o'ynaydi, ishlamaydi; `CHILD_AGE` dan kichiklar).
 - **Kecha:** `NIGHT_START`..`NIGHT_END` oralig'ida hamma uyiga qaytadi (yuk ko'targanlar avval omborga topshiradi), ertalab bir vaqtda emas, navbat bilan chiqadi.
 - **Yurish:** `NavigationServer3D` yo'l topadi; binolar, quduq, toshlar va daraxtlar atrofidan aylanib o'tadi.
@@ -233,9 +249,9 @@ Eslatma: o'yin mexanikasi (odamlar uyga qaytishi) eski `NIGHT_START`/`NIGHT_END`
 
 | Holat | Kasblar | Dastlabki 18 kishidan omon qolgani |
 |---|---|---|
-| (a) yetarli | 3 o'tinchi, 4 teruvchi, 3 dehqon (3 ta 12x12 dala), 1 ovchi, 1 quruvchi | 18/18 (hammasida); 2-5 bola tug'ildi, ovqat zaxirasi eng ko'pi 420-440 |
-| (b) dehqonsiz va ovchisiz | 5 o'tinchi, 3 teruvchi, 1 quruvchi, 1 toshkesar | 0-2/18, qolganlari ochlikdan vafot etdi |
-| (c) o'tinsiz | 9 teruvchi, o'tinchi yo'q, o'tin 0 | 3-6/18, ovqat mo'l, lekin qishda sovuq va kasallikdan vafot etdi |
+| (a) yetarli | 3 o'tinchi, 4 teruvchi, 3 dehqon (3 ta 12x12 dala), 1 ovchi, 1 quruvchi | 18/18 (hammasida); 2-5 bola tug'ildi, ovqat zaxirasi eng ko'pi 290-390 |
+| (b) dehqonsiz va ovchisiz | 5 o'tinchi, 3 teruvchi, 1 quruvchi, 1 toshkesar | 1/18, qolganlari ochlikdan vafot etdi |
+| (c) o'tinsiz | 9 teruvchi, o'tinchi yo'q, o'tin 0 | 3-7/18, ovqat mo'l, lekin qishda sovuq va kasallikdan vafot etdi |
 
 Muvozanat `data/config.gd` dagi "5-BOSQICH B" blokida (ratsion, hosildorlik, issiqlik tezliklari, narxlar).
 
@@ -275,6 +291,35 @@ Dala endi bug'doy beradi. Bug'doyni shundayligicha yesa ham bo'ladi (1 bug'doy =
 - Hunarmandni o'zingiz ham boshqara olasiz (`G`): ombor eshigida `F` xomashyo olish, ustaxona eshigida `F` ishlash.
 - Retseptlar: `data/config.gd` dagi `CRAFTS`.
 
+## Chorva (8-bosqich)
+
+| Bino | Hayvon | Joy | Boshida | Beradi (bitta katta hayvon) |
+|---|---|---|---|---|
+| Tovuqxona | tovuq | 10 | 4 | 2 kunda 1 tuxum, so'yilsa 2 go'sht |
+| Qo'yxona | qo'y | 8 | 3 | 5 kunda 1 jun, so'yilsa 8 go'sht |
+| Sigirxona | sigir | 5 | 2 | kuniga 2 sut, so'yilsa 20 go'sht |
+
+- Birinchi molxona qurilganda hayvonlarni oilalar o'zi qo'shadi, tashqaridan hech narsa kelmaydi. Shu turdagi ikkinchi molxonaga birinchisining yarmi ko'chadi.
+- **Chorvador** (yangi kasb) mahsulotni yig'ib omborga olib boradi, qolgan vaqtda qishga pichan o'radi. Kuzda pichan birinchi. Uchala molxonaga 2 chorvador yetadi. Ular bo'lmasa hayvonlar o'lmaydi, lekin mahsulot yig'ilmaydi.
+- Hayvonlar qishdan boshqa vaqtda ko'payadi. Joy to'lganda yangi bola o'rniga bitta katta hayvon so'yiladi.
+- **Qish:** o'tlash o'rniga ombordagi pichan yeyiladi. Pichan yetmasa mahsulot to'xtaydi va har kuni bittasi so'yiladi, oxirgi juftlik qoladi. Kuzdan ogohlantirish chiqadi.
+- Sut va tuxum ovqatga qo'shiladi, go'sht "rezavor va go'sht" hisobiga tushadi. **Jun:** kuz va qishda har odamga 2 jundan issiq kiyim beriladi (avval bolalarga). Kiyimli odam ikki baravar sekin sovqotadi, kiyim 24 sovuq kunga yetadi.
+- O'zingiz boshqarganda (`G`): molxona darvozasida `F` mahsulot olish, chorvador ochiq joyda `F` pichan o'rish.
+- Hamma son `data/config.gd` dagi `ANIMALS`, `HAY_*`, `COAT_*` da.
+
+**Sinov** (3 yil, 3x, oila hayoti qo'shilishidan oldin, har holat 4 xil tasodif bilan; kasblar o'zgartirilmaydi va oqsoqolga murojaatlar javobsiz qoladi). Uchala molxona birinchi kundan qurilib, 2 teruvchi chorvador qilinsa, 3 yilda jami 10 kishi ochlikdan vafot etdi va qishloqda 18-24 kishi qoldi. Chorvasiz (a) holatda 32 kishi vafot etdi va 14-20 kishi qoldi. Birinchi yozda esa ovqat 0 gacha tushdi: molxonani birinchi hosildan keyin qurgan ma'qul.
+
+## Oila hayoti
+
+`scripts/population/family_life_system.gd`. Har ikki oila orasida munosabat bor (-100..100): 30 dan boshlab do'st, janjaldan keyin -30 dan past bo'lsa urishgan. Odam oynasida "Do'st" va "Urishgan" qatorlari ko'rinadi.
+
+- **Qo'shnichilik:** bo'sh odam va bolalar qo'shni eshigiga mehmonga boradi, munosabat iliqlashadi. Bozor ochiq bo'lsa, puli tugagan oilaga boy do'st qo'shnisi tanga beradi.
+- **Janjal:** kuniga `QUARREL_CHANCE_PER_DAY` ehtimol bilan qo'shnilar janjallashadi. Sababi: uy torligi, ochlik, boy-kambag'allik, bolalar yoki meros. Ikki kishi ertalab maydonda tortishadi. Urishgan oilalar mehmonga bormaydi, yordam bermaydi va qudalashmaydi. Gina har kuni kamayib, oilalar yarashadi.
+- **To'y:** to'y kuni 13:00-16:30 da qarindosh va qo'shnilar quduq atrofida yig'iladi, maydonga bayroqchalar osiladi. Bozor ochiq bo'lsa mehmonlar to'yona beradi. Uzoqda ishlayotgan mehmon ishida qoladi.
+- **Meros:** oilaning oxirgi a'zosi vafot etsa, puli farzandlariga, ular bo'lmasa nabiralariga, keyin aka-uka va opa-singillariga bo'linadi; hech kim bo'lmasa xazinaga o'tadi. Bo'sh qolgan uyga boshqa oila bilan birga yashayotgan merosxo'r ko'chadi. Ishchi vafot etsa, kasbi va asbobi avval bo'sh farzandiga o'tadi. Pul ko'p bo'lsa, merosxo'rlar talashib qolishi mumkin.
+- Boshqa tizimlar uchun: `colony.family_life` dagi `relation()`, `add_relation()`, `are_feuding()`, `quarrel()`.
+- Sonlar: `data/config.gd` dagi "OILA HAYOTI" bloki.
+
 ## Saqlash qanday ishlaydi
 
 `scripts/save/save_game.gd`. Xarita `WORLD_SEED` dan har safar bir xil yasaladi, faylda faqat o'zgargan narsalar turadi. Yuklash sahnani qayta ochadi va holatni ustiga qo'yadi.
@@ -288,17 +333,24 @@ Yangi holat qo'shganda:
 
 ## Voqealar va ssenariy uchun joylar
 
-**Voqealar** (`data/events.json`, `scripts/events/event_system.gd`). Kuniga `EVENT_CHANCE_PER_DAY` ehtimol bilan, sharti mos kelganlardan bittasi sodir bo'ladi:
+**Voqealar** (`data/events.json`, `scripts/events/event_system.gd`). Kuniga `EVENT_CHANCE_PER_DAY` ehtimol bilan, sharti mos kelganlardan bittasi sodir bo'ladi (hosil bayrami bundan mustasno: u har yili, hosil to'liq o'rilgach bo'ladi):
 
 | Voqea | Qachon | Ta'siri |
 |---|---|---|
 | Qurg'oqchilik | yozda, ekilgan dala bo'lsa | daladagi hosilning 25% i nobud bo'ladi |
 | Yong'in | yoz va kuzda, omborda 30+ o'tin bo'lsa | o'tinning 20% i yonadi |
 | Bo'rilar | qishda, omborda 30+ rezavor va go'sht bo'lsa | shuning 15% i yo'qoladi |
+| Hosil bayrami | kuzda, hosil to'liq o'rilgach, 8+ kunlik ovqat bo'lsa | har odamga 1 qo'shimcha ovqat, to'qlik va hurmat oshadi; 13:00 dan hamma maydonda |
 
 - Jadval qatori: `{id, weight, cond, effects}`. Sonlar o'rniga `data/config.gd` dagi doimiy nomi turadi (`EVENT_*`).
-- `cond`: `seasons` (SPRING, SUMMER, AUTUMN, WINTER) va `min` (`day`, `population`, `planted_fields` yoki mahsulot nomi). `effects`: `message`, `stock_loss`, `crop_loss`.
+- `cond`: `seasons` (SPRING, SUMMER, AUTUMN, WINTER) va `min` (`day`, `population`, `planted_fields` yoki mahsulot nomi; to'liq ro'yxat `EventSystem.METRICS`), `yearly: true` = tasodifsiz, yiliga bir marta. `effects`: `message`, `stock_loss`, `crop_loss`, `stock_take`, `pantry_aid`, `coins`, `respect`, `heal`, `warmth`, `job`, `tax`, `regrow`, `gather`, `feast`; har biriga `chance` (ehtimol) qo'shsa bo'ladi.
 - Yangi turdagi ta'sir uchun `event_system.gd` ga bitta `_effect_<nom>()` funksiyasi qo'shiladi.
+
+**Qishloq oqsoqoli** (`data/decisions.json`, `scripts/elder/elder_system.gd`). Oqsoqol o'yinchining o'zi.
+- Har kuni `ELDER_HOUR` da `ELDER_CHANCE_PER_DAY` ehtimol bilan bitta odam keladi va o'sha kuni quduq yonida kutadi. `ELDER_WAIT_DAYS` kunda javob bo'lmasa, ranjib ketadi.
+- 11 mavzu bor: och oila, ombordan o'g'irlik, og'ir soliq, tomi oqqan uy, kasal, keksa ishchi, ish so'rash, dam olish kuni, siyrak o'rmon, sichqon, bo'ri izi. Har birida 2-4 tanlov, natijasi tugmada yozilgan.
+- **Hurmat** (0-100, boshida 50): qarorlarga qarab o'zgaradi va har kuni o'rtachaga biroz qaytadi. Hurmat 100 da odamlar 10% tez, 0 da 10% sekin yuradi va ishlaydi (`RESPECT_*`).
+- Yangi mavzu: jadvalga qator qo'shing: `{id, weight, cond, who, other, text, choices}`. `cond` va `effects` voqealardagidek; tanlovdagi `needs` yetmasa tugma o'chiq; matnda `{name}`, `{other}` va `{CONFIG_NOMI}` ishlaydi. `who`: `adult`, `poor`, `rich`, `sick`, `old`, `idle`.
 
 **Ssenariy variantlari ulanadigan joylar** (variantlarning o'zi hali yozilmagan):
 - **Nikoh:** `scripts/rules/<nom>_policy.gd` (`extends MarriagePolicy`) yozing va `MARRIAGE_POLICY` ga nomini qo'ying. `should_marry(v)` bir odamni, `can_pair(a, b)` juftlikni tekshiradi, `on_marriage(a, b)` bog'laydi.

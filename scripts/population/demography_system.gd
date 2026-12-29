@@ -109,7 +109,7 @@ func _try_wedding() -> void:
 	for m in men:
 		for w in women:
 			var diff := absf(m.age - w.age)
-			if diff < best_diff and marriage.can_pair(m, w):
+			if diff < best_diff and marriage.can_pair(m, w) and not colony.family_life.are_feuding(m.family_id, w.family_id):
 				best_diff = diff
 				best_m = m
 				best_w = w
@@ -145,6 +145,7 @@ func _empty_house() -> int:
 
 
 func _marry(m: VillagerData, w: VillagerData, home: int) -> void:
+	var from: Array[int] = [m.family_id, w.family_id]
 	marriage.on_marriage(m, w)
 	var movers: Array[VillagerData] = [m, w]
 	# yosh bolalari (avvalgi nikohdan) birga ko'chadi
@@ -157,6 +158,7 @@ func _marry(m: VillagerData, w: VillagerData, home: int) -> void:
 	fam.father_id = m.id
 	fam.mother_id = w.id
 	colony.message.emit("To'y: %s va %s oila qurdi" % [m.given_name, w.given_name])
+	colony.family_life.on_wedding(m, w, from)
 
 
 ## Odamlarni eski oilasidan ajratib, yangi oila tuzadi. Har kim oila pulidan o'z ulushini olib ketadi.
@@ -266,6 +268,49 @@ func _pick_name(female: bool) -> String:
 	if free.is_empty():
 		free = pool
 	return free[_rng.randi_range(0, free.size() - 1)]
+
+
+# ------------------------------------------------------------
+# Meros
+# ------------------------------------------------------------
+## Merosxo'r oilalar navbati: farzandlar, bo'lmasa nabiralar, bo'lmasa aka-uka va opa-singillar.
+func heirs_of(d: VillagerData) -> Array[FamilyData]:
+	var kin: Array[int] = d.children_ids.duplicate()
+	var out := _living_families_of(kin, d)
+	if out.is_empty():
+		var grandkids: Array[int] = []
+		for cid in kin:
+			grandkids.append_array(colony.people[cid].children_ids)
+		out = _living_families_of(grandkids, d)
+	if out.is_empty():
+		var siblings: Array[int] = []
+		for pid in [d.legal_father, d.mother_id]:
+			var p := colony.get_person(pid)
+			if p != null:
+				siblings.append_array(p.children_ids)
+		out = _living_families_of(siblings, d)
+	return out
+
+
+func _living_families_of(ids: Array[int], except: VillagerData) -> Array[FamilyData]:
+	var out: Array[FamilyData] = []
+	for id in ids:
+		var p := colony.people[id]
+		var fam := colony.economy.family_of(p)
+		if p.alive and fam != null and fam.id != except.family_id and not out.has(fam):
+			out.append(fam)
+	return out
+
+
+## Bo'sh qolgan uyga boshqa oila bilan birga yashayotgan merosxo'r ko'chadi; bunday oila bo'lmasa uy bo'sh turadi.
+func inherit_house(home: int, heirs: Array[FamilyData]) -> void:
+	if not colony.is_house(home) or colony.occupants_of(home) > 0:
+		return
+	for fam in heirs:
+		if colony.occupants_of(colony.family_life.home_of(fam)) > fam.member_ids.size():
+			_move_family(fam, home)
+			colony.message.emit("Meros uyga %s ko'chdi" % fam.display_name)
+			return
 
 
 # ------------------------------------------------------------

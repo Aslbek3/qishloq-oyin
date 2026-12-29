@@ -136,6 +136,12 @@ func act() -> void:
 		"craft":
 			if villager.control_craft(_action["workshop"]):
 				_keys_released = false
+		"pen":
+			if villager.control_pen(_action["pen"]):
+				_keys_released = false
+		"hay":
+			villager.control_hay()
+			_keys_released = false
 		"tree":
 			villager.control_chop(_action["index"])
 			_keys_released = false
@@ -174,6 +180,8 @@ func _find_action() -> Dictionary:
 	for b in colony.building_list:
 		if b is Workshop and _at_door(b, pos):
 			return _workshop_action(colony.building_kind_of(b), craft)
+		if b is AnimalPen and _at_door(b, pos):
+			return _pen_action(b)
 
 	for f in colony.fields:
 		if absf(pos.x - f.position.x) <= f.size.x * 0.5 and absf(pos.z - f.position.z) <= f.size.y * 0.5:
@@ -198,6 +206,8 @@ func _find_action() -> Dictionary:
 		return {"type": "tree", "index": best, "text": "F: daraxtni kesish"}
 	if taken:
 		return {"type": "", "text": "Bu daraxtni boshqa o'tinchi band qilgan"}
+	if villager.data.profession == VillagerData.Profession.HERDER and not colony.livestock.pens().is_empty():
+		return _hay_action(pos)
 	return {"type": "", "text": "Daraxt, dala yoki ombor yoniga boring"}
 
 
@@ -221,6 +231,25 @@ func _workshop_action(kind: String, craft: String) -> Dictionary:
 	if kind == craft:
 		return {"type": "", "text": "Avval ombordan %s olib keling" % GameConfig.RESOURCE_NAMES[GameConfig.CRAFTS[craft]["input"]]}
 	return {"type": "", "text": "%s: bu yerda ishlash uchun odamning kasbini o'zgartiring" % GameConfig.BUILD_DEFS[kind]["name"]}
+
+
+## Molxona eshigida: mahsulotni har qanday katta odam yig'a oladi.
+func _pen_action(pen: AnimalPen) -> Dictionary:
+	if pen.claimed_by >= 0:
+		return {"type": "", "text": "Bu yerda chorvador ishlayapti"}
+	if not pen.has_load():
+		return {"type": "", "text": "Hozircha yig'adigan narsa yo'q"}
+	var what: String = "food" if pen.meat > 0 else pen.info()["product"]
+	return {"type": "pen", "pen": pen, "text": "F: %s olish" % ("go'sht" if what == "food" else GameConfig.RESOURCE_NAMES[what])}
+
+
+## Chorvador ochiq joyda pichan o'radi.
+func _hay_action(pos: Vector3) -> Dictionary:
+	if not colony.livestock.wants_hay():
+		return {"type": "", "text": "Hozir pichan kerak emas: molxona yoniga boring"}
+	if Vector2(pos.x, pos.z).length() <= GameConfig.PLAZA_RADIUS or colony.is_spot_built(pos):
+		return {"type": "", "text": "Pichan o'rish uchun maydondan tashqariga, o'tloqqa chiqing"}
+	return {"type": "hay", "text": "F: pichan o'rish"}
 
 
 ## Fasl qoidasi dehqonniki bilan bir xil: bahorda ekiladi, kuzda o'riladi.

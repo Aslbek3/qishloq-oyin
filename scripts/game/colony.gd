@@ -16,6 +16,7 @@ const MANAGED_PROFESSIONS := [
 	VillagerData.Profession.BUILDER, VillagerData.Profession.WOODCUTTER, VillagerData.Profession.GATHERER,
 	VillagerData.Profession.STONECUTTER, VillagerData.Profession.FARMER, VillagerData.Profession.HUNTER,
 	VillagerData.Profession.MILLER, VillagerData.Profession.BAKER, VillagerData.Profession.SMITH,
+	VillagerData.Profession.HERDER,
 ]
 
 var clock: GameClock
@@ -28,6 +29,9 @@ var survival: SurvivalSystem
 var demography: DemographySystem
 var economy: EconomySystem
 var events: EventSystem
+var livestock: LivestockSystem
+var elder: ElderSystem
+var family_life: FamilyLifeSystem
 var road_segments: Array = []             # [Vector2 a, Vector2 b] — qurilish tekshiruvi uchun
 var building_list: Array[Building] = []   # barcha tayyor binolar (home_id shu ro'yxatga indeks)
 var storages: Array[Building] = []        # omborlar
@@ -50,6 +54,10 @@ var wheat: int = 0
 var flour: int = 0
 var bread: int = 0
 var tools: int = 0
+var milk: int = 0
+var eggs: int = 0
+var wool: int = 0
+var hay: int = 0
 var reserved: Dictionary = {"wood": 0, "stone": 0}   # quruvchilar olib ketayotgan (band qilingan)
 
 # Qurilish
@@ -110,7 +118,19 @@ func setup(p_clock: GameClock, p_nature: VillageNature, p_terrain: VillageTerrai
 	events.name = "Events"
 	add_child(events)
 	events.setup(self)
-	nature.regrow_blocked = _tree_spot_blocked
+	livestock = LivestockSystem.new()
+	livestock.name = "Livestock"
+	add_child(livestock)
+	livestock.setup(self)
+	elder = ElderSystem.new()
+	elder.name = "Elder"
+	add_child(elder)
+	elder.setup(self)
+	family_life = FamilyLifeSystem.new()
+	family_life.name = "FamilyLife"
+	add_child(family_life)
+	family_life.setup(self)
+	nature.regrow_blocked = is_spot_built
 
 	_villagers_root = Node3D.new()
 	_villagers_root.name = "Villagers"
@@ -169,7 +189,7 @@ func house_capacity(idx: int) -> int:
 
 
 ## Bino, qurilish yoki dala ustida daraxt qayta o'smaydi.
-func _tree_spot_blocked(pos: Vector3) -> bool:
+func is_spot_built(pos: Vector3) -> bool:
 	var p := Vector2(pos.x, pos.z)
 	var pad := GameConfig.TREE_NAV_RADIUS + 0.3
 	for b in building_list:
@@ -266,7 +286,10 @@ func stock_of(kind: String) -> int:
 
 ## Ombordagi yesa bo'ladigan hamma narsa (1 dona = 1 ovqat).
 func edible_stock() -> int:
-	return bread + food + flour + wheat
+	var n := 0
+	for kind in GameConfig.EDIBLE_ORDER:
+		n += stock_of(kind)
+	return n
 
 
 ## Zaxira minus quruvchilar band qilganlari.
@@ -354,7 +377,7 @@ func take_tool(d: VillagerData) -> bool:
 		return false
 	add_stock("tools", -1)
 	d.tool_left = GameConfig.TOOL_LIFE_SECONDS
-	economy.charge_tool(d)
+	economy.charge_item(d, "tools", 1)
 	return true
 
 
@@ -426,23 +449,31 @@ func kill_villager(v: Villager, cause: String) -> void:
 	villagers.erase(v)
 	if selected == v:
 		select(null)
+	message.emit("%s %s vafot etdi (%d yosh)" % [d.given_name, cause, d.age])
 	if d.family_id >= 0 and d.family_id < families.size():
 		var fam := families[d.family_id]
 		fam.member_ids.erase(d.id)
 		_refresh_family(fam)
 		economy.settle_inheritance(fam, d)
 		demography.adopt_orphans(fam)
-	_replace_worker(d.profession)
+	_replace_worker(d)
 	v.queue_free()
-	message.emit("%s %s vafot etdi (%d yosh)" % [d.given_name, cause, d.age])
 	population_changed.emit()
 	professions_changed.emit()
 
 
-## Vafot etgan ishchining o'rnini bo'sh (Bekor) kattalardan biri egallaydi.
-func _replace_worker(prof: int) -> void:
-	if prof in MANAGED_PROFESSIONS:
-		adjust_profession(prof, 1)
+## Vafot etgan ishchining o'rnini avval bo'sh (Bekor) farzandi, bo'lmasa bo'sh kattalardan biri egallaydi.
+func _replace_worker(d: VillagerData) -> void:
+	if not d.profession in MANAGED_PROFESSIONS:
+		return
+	for cid in d.children_ids:
+		var c := villager_of(cid)
+		if c != null and not c.data.is_child() and c.data.profession == VillagerData.Profession.IDLE:
+			c.data.tool_left = maxf(c.data.tool_left, d.tool_left)      # asbobi ham farzandiga qoladi
+			set_profession(c, d.profession)
+			message.emit("%s ota-onasining kasbini oldi: %s" % [c.data.given_name, VillagerData.profession_text(d.profession)])
+			return
+	adjust_profession(d.profession, 1)
 
 
 ## Oila yangilanadi: boshliq vafot etsa, tirik eng katta a'zo yangi boshliq bo'ladi.
@@ -505,6 +536,7 @@ func _update_warning() -> void:
 	if demography.housing_short:
 		notes.append("Uy yetishmayapti: yangi oila va bolalarga joy yo'q")
 	notes.append_array(_craft_notes())
+	notes.append_array(livestock.warnings())
 	forecast_warning = "\n".join(notes)
 
 
@@ -566,6 +598,8 @@ func _on_site_completed(site: ConstructionSite) -> void:
 	var text := "%s qurildi." % b.building_name
 	if is_house(building_list.size() - 1):
 		text += " " + demography.settle_new_house(building_list.size() - 1)
+	if b is AnimalPen:
+		text += " " + livestock.on_pen_built(b)
 	message.emit(text.strip_edges())
 	sites_changed.emit()
 	population_changed.emit()
@@ -630,6 +664,11 @@ func demolish_building(b: Building) -> String:
 		var err := _rehome_residents(idx)
 		if err != "":
 			return err
+
+	if b is AnimalPen:
+		var lost := livestock.on_pen_removed(b)
+		if lost != "":
+			message.emit(lost)
 
 	var refund := refund_for(kind)
 	building_list.remove_at(idx)
@@ -972,6 +1011,9 @@ func describe_family(d: VillagerData) -> String:
 				sibs.append(get_person(sid).given_name)
 		if not sibs.is_empty():
 			lines.append("Aka-uka/opa-singil: %s" % ", ".join(sibs))
+	var ties := family_life.describe(d)
+	if ties != "":
+		lines.append(ties)
 	return "\n".join(lines)
 
 

@@ -1,11 +1,12 @@
 shader_type spatial;
 // Odam gavdasi: hamma bo'lak bitta mesh'da, bo'g'imlar shu yerda buriladi (bitta odam = bitta chizish).
+// UV = bo'g'im ulushi (x: yelka/son, y: tirsak/tizza): 0..1 orasida egiladi, shuning uchun chok ochilmaydi.
 // UV2.x = bo'lak raqami (VillagerModel.Part), UV2.y = rang o'rni (VillagerModel.Slot).
 // Burchak musbat = oldinga (+Z). Yangi holat qo'shilsa VillagerModel.Work bilan bir xil tartibda bo'lsin.
 
 instance uniform vec4 walk;       // x: qadam fazasi, y: yurish kuchi 0..1, z: ish fazasi, w: ish kuchi 0..1
 instance uniform vec4 pose;       // x: ish turi, y: yuk ko'targan 0..1, z: chap qo'lda fonus 0..1, w: bukchayish (radian)
-instance uniform vec4 build;      // x: bosh kattaligi, y: asbob ko'rinadimi, z: asbobni ko'tarish turi, w: kasallik 0..1
+instance uniform vec4 build;      // x: bosh kattaligi, y: asbob ko'rinadimi, z: ko'tarish turi (VillagerModel.Hold), w: kasallik 0..1
 instance uniform vec3 cloth_col : source_color = vec3(0.4);
 instance uniform vec3 skin_col : source_color = vec3(0.7, 0.55, 0.4);
 instance uniform vec3 hair_col : source_color = vec3(0.2, 0.15, 0.1);
@@ -15,10 +16,10 @@ uniform float stride = 0.5;       // oyoq ochilishi (radian)
 
 const float HIP_Y = 0.63;
 const float KNEE_Y = 0.34;
-const float SHOULDER_X = 0.165;
-const float SHOULDER_Y = 0.985;
+const float SHOULDER_X = 0.152;
+const float SHOULDER_Y = 0.965;
 const float ELBOW_Y = 0.785;
-const float HAND_Y = 0.575;
+const vec3 HAND = vec3(-0.19, 0.57, 0.012);
 const float NECK_Y = 1.05;
 
 varying vec3 v_col;
@@ -93,7 +94,7 @@ void vertex() {
 		wrist = 0.25;
 	}
 	// hassa: qo'l oldinda, qadam bilan yuradi
-	if (build.z > 1.5 && build.y > 0.5) {
+	if (build.z > 1.5 && build.z < 2.5 && build.y > 0.5) {
 		arm_r = 0.3 + swing * 0.25;
 		fore_r = 0.45;
 		wrist = lean - 0.75;
@@ -122,7 +123,7 @@ void vertex() {
 			float up = smoothstep(0.0, 0.5, t) * (1.0 - smoothstep(0.6, 0.72, t));
 			k_lean = 0.22;
 			arms = vec4(0.6, mix(0.6, 1.5, up), 0.9, mix(0.75, 1.5, up));
-			inw = vec2(0.35, 0.15);
+			inw = vec2(0.35, -0.2);
 			k_wrist = mix(-0.9, -0.2, up);
 			k_nod = -0.25;
 		} else if (kind == 3) {                    // egilib terish / o'roq bilan o'rish
@@ -137,14 +138,25 @@ void vertex() {
 			float pull = smoothstep(0.1, 0.7, t) * (1.0 - smoothstep(0.9, 0.94, t));
 			k_lean = 0.0;
 			k_yaw = -0.5;
-			arms = vec4(1.5, 1.5 - 0.35 * pull, 0.05, 0.3 + 1.6 * pull);
-			inw = vec2(-0.45, 0.75 - 0.7 * pull);
+			arms = vec4(1.5, 1.4 - 0.75 * pull, 0.05, 0.25 + 1.5 * pull);
+			inw = vec2(-0.45, 0.7 - 0.45 * pull);
 		} else if (kind == 5) {                    // stol ustida ish: qorish, tortish
 			k_lean = 0.22 + 0.05 * wave;
 			arms = vec4(0.75 + wave * 0.25, 0.75 - wave * 0.25, 0.7, 0.7);
 			inw = vec2(0.3, 0.3);
 			k_nod = -0.3;
-		} else {                                   // turib gaplashish (bozor)
+		} else if (kind == 7) {                    // to'yda o'yin: qo'llar tepada
+			k_lean = 0.0;
+			k_yaw = 0.35 * wave;
+			arms = vec4(1.9 + 0.3 * wave, 1.9 - 0.3 * wave, 0.9, 0.9);
+			inw = vec2(-0.5, -0.5);
+			k_knees = 0.3 * abs(wave);
+		} else if (kind == 8) {                    // janjal: qo'l siltash
+			k_lean = 0.12 + 0.06 * wave;
+			arms = vec4(0.2, 1.1 + 0.35 * sin(walk.z * 2.0), 1.3, 0.5 + 0.4 * wave);
+			inw = vec2(0.3, 0.1);
+			k_nod = -0.05;
+		} else {                                   // turib gaplashish (bozor, mehmon)
 			k_lean = 0.03;
 			arms = vec4(0.1, 0.45 + 0.2 * wave, 0.2, 1.1 + 0.25 * wave);
 			inw = vec2(0.0, 0.2);
@@ -163,35 +175,39 @@ void vertex() {
 		nod = mix(nod, k_nod, work);
 	}
 
+	// savat qo'l qanday burilsa ham tik osiladi
+	if (build.z > 2.5) { wrist = lean - arm_r - fore_r; }
+
 	// --- bo'laklarni burish ---
-	if (part == 6 || part == 7) {                  // oyoqlar
+	if (part == 4) {                               // oyoqlar
 		float side = p.x >= 0.0 ? 1.0 : -1.0;
-		float leg = swing * side;
 		float flex = max(0.0, cos(w) * side) * 0.95 * amp + 0.06 * amp;
-		if (part == 7) { bend(p, n, KNEE_Y, -flex - knees); }
-		bend(p, n, HIP_Y, leg * stride + knees * 0.5);
-	} else if (part == 8) {                        // etak: tizza tomonga cho'ziladi
+		bend(p, n, KNEE_Y, (-flex - knees) * UV.y);
+		bend(p, n, HIP_Y, swing * side * stride + knees * 0.5);
+	} else if (part == 5) {                        // etak: tizza tomonga cho'ziladi
 		float down = clamp((HIP_Y + 0.05 - p.y) / 0.55, 0.0, 1.0);
 		float side = clamp(p.x / 0.08, -1.0, 1.0);
-		float reach = sin(swing * stride) * down * 0.5;
-		p.z += reach * side * step(0.0, side * reach * p.z);
+		float reach = sin(swing * stride) * down * 0.5 * side;
+		p.z += reach * step(0.0, reach * p.z);
 		p.z += knees * down * 0.16;
-	} else if (part != 9) {                        // beldan yuqorisi
+	} else {                                       // beldan yuqorisi
 		if (part == 1) {                           // bosh
 			p = (p - vec3(0.0, NECK_Y, 0.0)) * build.x + vec3(0.0, NECK_Y, 0.0);
 			bend(p, n, NECK_Y, nod);                 // bosh bo'g'im ustida: musbat = yuqoriga qaraydi
-		} else if (part == 2 || part == 3) {
-			if (part == 3) { bend(p, n, ELBOW_Y, fore_l); }
-			bend(p, n, SHOULDER_Y, arm_l);
-			turn(p, n, SHOULDER_X, -in_l);
-		} else if (part == 4 || part == 5 || part == 10) {
-			if (part == 10) {
-				p = mix(vec3(-SHOULDER_X, HAND_Y, 0.0), p, build.y);
-				bend(p, n, HAND_Y, wrist);
+		} else if (part == 2) {
+			bend(p, n, ELBOW_Y, fore_l * UV.y);
+			bend(p, n, SHOULDER_Y, arm_l * UV.x);
+			turn(p, n, SHOULDER_X, -in_l * UV.x);
+		} else if (part == 3 || part == 6) {
+			if (part == 6) {
+				p = mix(HAND, p, build.y);
+				p.z -= HAND.z;
+				bend(p, n, HAND.y, wrist);
+				p.z += HAND.z;
 			}
-			if (part != 4) { bend(p, n, ELBOW_Y, fore_r); }
-			bend(p, n, SHOULDER_Y, arm_r);
-			turn(p, n, -SHOULDER_X, in_r);
+			bend(p, n, ELBOW_Y, fore_r * UV.y);
+			bend(p, n, SHOULDER_Y, arm_r * UV.x);
+			turn(p, n, -SHOULDER_X, in_r * UV.x);
 		}
 		bend(p, n, HIP_Y, -lean);
 		turn(p, n, 0.0, yaw);
@@ -202,7 +218,7 @@ void vertex() {
 	p.y = max(p.y, 0.0);
 
 	VERTEX = p;
-	NORMAL = normalize(n);
+	NORMAL = n / max(length(n), 0.0001);
 }
 
 void fragment() {

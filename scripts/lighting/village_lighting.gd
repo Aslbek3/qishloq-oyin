@@ -98,8 +98,8 @@ func _sync_buildings() -> void:
 func _add_lantern(v: Villager) -> void:
 	var l := Torch.new()
 	l.is_lantern = true
-	v.add_child(l)
-	l.position = Vector3(0.4, 0.8, 0.18)
+	v._visual.add_child(l)
+	l.position = Vector3(0.19, 0.62, 0.25)       # oldinga cho'zilgan chap qo'l ostida
 	lanterns.append(l)
 	_lantern_owner[v] = l
 

@@ -3,7 +3,7 @@ extends RefCounted
 ## Odam MA'LUMOTI — vizualdan to'liq ajratilgan (Node emas).
 ## Keyingi bosqichlarda avlodlar, qarish, o'lim va hukmdor tizimi shu ma'lumotga tayanadi.
 
-enum Profession { IDLE, WOODCUTTER, GATHERER, CHILD, BUILDER, STONECUTTER, FARMER, HUNTER, MILLER, BAKER, SMITH }
+enum Profession { IDLE, WOODCUTTER, GATHERER, CHILD, BUILDER, STONECUTTER, FARMER, HUNTER, MILLER, BAKER, SMITH, HERDER }
 
 var id: int = -1
 var given_name: String = ""
@@ -32,6 +32,9 @@ var worked_today: bool = false        # kunlik haq oladigan ish qildi (quruvchi,
 
 # --- Hunarmandlar (7-bosqich) ---
 var tool_left: float = 0.0            # qo'lidagi asbob yana necha ish sekundiga yetadi (0 = asbobsiz)
+
+# --- Chorva (8-bosqich) ---
+var coat_left: float = 0.0            # jun kiyim yana necha sovuq kunga yetadi (0 = kiyimsiz)
 
 
 func is_child() -> bool:
@@ -95,5 +98,7 @@ static func profession_text(p: int) -> String:
 			return "Novvoy"
 		Profession.SMITH:
 			return "Temirchi"
+		Profession.HERDER:
+			return "Chorvador"
 		_:
 			return "Bekor"

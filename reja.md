@@ -8,9 +8,9 @@ Belgilar: `[x]` tayyor va repoda, `[ ]` hali repoda yo'q.
 
 - [x] **Qishloq va tabiat:** yer, o'rmon, toshlar, yo'llar, uylar, ombor, quduq
 - [x] **Aholi:** 5 oila, 18 kishi; har birining ismi, yoshi, oilasi va uyi bor
-- [x] **Kasblar:** o'tinchi, teruvchi, quruvchi, toshkesar, dehqon, ovchi, tegirmonchi, novvoy, temirchi
-- [x] **Resurslar:** o'tin, tosh, rezavor va go'sht, bug'doy, un, non, asbob
-- [x] **Qurilish:** kulba, tosh uy, ombor, bozor, ovchi kulbasi, tegirmon, novvoyxona, temirchilik, dala; binoni buzish
+- [x] **Kasblar:** o'tinchi, teruvchi, quruvchi, toshkesar, dehqon, ovchi, tegirmonchi, novvoy, temirchi, chorvador
+- [x] **Resurslar:** o'tin, tosh, rezavor va go'sht, bug'doy, un, non, asbob, sut, tuxum, jun, pichan
+- [x] **Qurilish:** kulba, tosh uy, ombor, bozor, ovchi kulbasi, tegirmon, novvoyxona, temirchilik, tovuqxona, qo'yxona, sigirxona, dala; binoni buzish
 - [x] **Yangi oila:** yangi uyga voyaga yetgan farzand ko'chib, oila ochadi
 - [x] **Kun va tun:** kun tartibi, oy, mash'alalar, deraza nuri, fonuslar
 - [x] **To'rt fasl:** qor, barglar rangi, ekish va o'rim vaqti
@@ -18,19 +18,17 @@ Belgilar: `[x]` tayyor va repoda, `[ ]` hali repoda yo'q.
 - [x] **Ogohlantirish:** qishga ovqat yoki o'tin yetmasligi oldindan aytiladi
 - [x] **Odamni o'zingiz boshqarish:** tanlangan odam `G` bilan olinadi, `WASD` yurish, `F` ish (daraxt kesish, ekish, o'rish, omborga topshirish)
 - [x] **Avlodlar:** qarish, to'y, tug'ilish, qarilikdan o'lim; yetimlarni qarindoshi oladi, oila puli merosga o'tadi
+- [x] **Oila hayoti:** maydonda to'y yig'ini, do'st va urishgan oilalar, mehmonga borish, qo'shni yordami, janjal va yarashish, meros (pul, uy, kasb)
 - [x] **O'rmon tiklanishi:** kesilgan daraxt o'rnida nihol chiqib, qayta o'sadi
 - [x] **Pul va bozor:** ish haqi, zaxiraga qarab o'zgaradigan narx, soliq; pul faqat qishloq ichida aylanadi
 - [x] **Hunarmandlar:** tegirmonchi, novvoy, temirchi; dala bug'doyidan un, undan non; asbob bilan ishchilar tezroq ishlaydi
+- [x] **Chorva:** tovuq, qo'y, sigir; tuxum, jun, sut va go'sht beradi, ko'payadi, qishda pichan yeydi; jundan issiq kiyim
 - [x] **Saqlash va yuklash:** menyu (`M`), 3 ta saqlash joyi, har o'yin kunida va oyna yopilganda avto-saqlash
 - [x] **Voqealar:** qurg'oqchilik, yong'in, bo'rilar; `data/events.json` jadvalida
+- [x] **Hosil bayrami:** hosil yig'ib olingach yiliga bir marta, hamma maydonga chiqadi
+- [x] **Qishloq oqsoqoli:** odamlar 11 xil muammo bilan keladi, siz qaror qilasiz; qarorlar hurmatni, hurmat esa ish tezligini o'zgartiradi
+- [x] **Odamlar ko'rinishi:** yaxlit gavda, yuz, soch-soqol, har kasbning kiyimi va asbobi, orqada yuk; yurish, ish, o'yin tushish harakati
 - [x] **Ssenariylarga tayyorgarlik:** nikoh qoidasi, ko'payish va voqealar alohida ulanadigan qilindi (variantlarning o'zi hali yo'q)
-
-## Keyin qilinadi
-
-- [ ] **Chorva:** qo'y, sigir, tovuq; go'sht, sut, jun
-- [ ] **Oila hayoti:** qo'shnichilik, janjallar
-- [ ] **Hosil bayrami**
-- [ ] **Qishloq oqsoqoli:** odamlar muammo bilan keladi, siz qaror qilasiz
 
 ## G'oyalar (hali tasdiqlanmagan)
 

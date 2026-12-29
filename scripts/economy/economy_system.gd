@@ -88,6 +88,8 @@ func update_prices() -> void:
 		_set_price(kind, GameConfig.PRICE_FOOD_TARGET_DAYS * maxi(1, daily_food_need()), total_food())
 	_set_price("tools", colony.tool_target(), colony.tools)
 	_set_price("wood", GameConfig.PRICE_WOOD_TARGET_PER_HOUSE * houses, colony.wood)
+	_set_price("wool", GameConfig.COAT_WOOL * colony.alive_count(), colony.wool)
+	_set_price("hay", colony.livestock.hay_need(), colony.hay)
 	_set_price("stone", GameConfig.PRICE_STONE_TARGET, colony.stone)
 	economy_changed.emit()
 
@@ -141,11 +143,11 @@ func pay_delivery(d: VillagerData, cargo: int, amount: int) -> void:
 	_pay(fam, maxi(0, roundi(value * GameConfig.WORKER_SHARE)))
 
 
-## Ishchi yangi asbob oldi: oilasi narxini to'laydi (puli yetmasa boricha).
-func charge_tool(d: VillagerData) -> void:
+## Odam ombordan buyum (asbob, jun) oldi: oilasi narxini to'laydi (puli yetmasa boricha).
+func charge_item(d: VillagerData, kind: String, amount: int) -> void:
 	var fam := family_of(d)
 	if fam != null and is_open():
-		_charge(fam, int(prices["tools"]))
+		_charge(fam, amount * int(prices[kind]))
 
 
 func _pay_day_wages() -> void:
@@ -310,21 +312,18 @@ func move_share(from: FamilyData, to: FamilyData) -> void:
 	to.pantry += meals
 
 
-## Oilada hech kim qolmasa: pul tirik farzandlarning oilalariga, farzand bo'lmasa xazinaga.
+## Oilada hech kim qolmasa: pul merosxo'rlarga (DemographySystem.heirs_of), merosxo'r bo'lmasa xazinaga.
 func settle_inheritance(fam: FamilyData, last: VillagerData) -> void:
 	if not fam.member_ids.is_empty():
 		return
 	colony.food += fam.pantry
 	fam.pantry = 0
-	var heirs: Array[FamilyData] = []
-	for cid in last.children_ids:
-		var c := colony.people[cid]
-		var hf := family_of(c)
-		if c.alive and hf != null and hf != fam and not heirs.has(hf):
-			heirs.append(hf)
+	var heirs := colony.demography.heirs_of(last)
+	var coins := fam.money
 	for i in range(heirs.size()):
 		var part := fam.money / (heirs.size() - i)
 		heirs[i].money += part
 		fam.money -= part
 	treasury += fam.money
 	fam.money = 0
+	colony.family_life.on_inheritance(last, heirs, coins)

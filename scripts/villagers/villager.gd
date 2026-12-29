@@ -4,12 +4,13 @@ extends Node3D
 ## Ma'lumot (ism, yosh, oila) `data: VillagerData` da — bu yerda emas.
 
 enum State { INDOORS, WAITING, MOVING, WORKING }
-enum Goal { NONE, HOME, TREE, BUSH, STORAGE, WANDER, ROCK, PICKUP, DELIVER, BUILD, FIELD, HUNT, MARKET, INPUT, WORKSHOP, TOOL }
-enum Cargo { NONE, WOOD, FOOD, STONE, WHEAT, FLOUR, BREAD, TOOLS }
+enum Goal { NONE, HOME, TREE, BUSH, STORAGE, WANDER, ROCK, PICKUP, DELIVER, BUILD, FIELD, HUNT, MARKET, INPUT, WORKSHOP, TOOL, AUDIENCE, GATHER, VISIT, PEN, HAY }
+enum Cargo { NONE, WOOD, FOOD, STONE, WHEAT, FLOUR, BREAD, TOOLS, MILK, EGGS, WOOL, HAY }
 
 ## Yuk turi -> Colony dagi resurs nomi.
 const CARGO_KINDS := {Cargo.WOOD: "wood", Cargo.FOOD: "food", Cargo.STONE: "stone", Cargo.WHEAT: "wheat",
-	Cargo.FLOUR: "flour", Cargo.BREAD: "bread", Cargo.TOOLS: "tools"}
+	Cargo.FLOUR: "flour", Cargo.BREAD: "bread", Cargo.TOOLS: "tools",
+	Cargo.MILK: "milk", Cargo.EGGS: "eggs", Cargo.WOOL: "wool", Cargo.HAY: "hay"}
 
 var data: VillagerData
 var colony: Colony
@@ -29,6 +30,9 @@ var _field: Field = null                # dehqon: biriktirilgan dala
 var _field_mode: String = ""            # "plant" yoki "harvest"
 var _field_m2: float = 0.0              # band qilingan bo'lak (m2)
 var workshop: Workshop = null           # hunarmand: biriktirilgan ustaxona
+var _pen: AnimalPen = null              # chorvador: band qilingan molxona
+var _at_wedding: bool = false           # yig'in turi: to'y (aks holda janjal)
+var _host: int = -1                     # mehmonga borilayotgan oila
 var _shopping: bool = false             # oila uchun bozorga ketgan
 var _cargo_from_stock: bool = false     # yuk ombordan olingan (qaytarilsa haq to'lanmaydi)
 var _warm_up: bool = false              # uyda isinish uchun qaytgan
@@ -47,6 +51,7 @@ var _walk_k: float = 0.0                # yurish kuchi 0..1 (silliq)
 var _work_t: float = 0.0
 var _work_k: float = 0.0
 var _work_kind: int = VillagerModel.Work.NONE
+var _work_pose: int = VillagerModel.Work.NONE   # ish tugagach qo'l silliq tushguncha oxirgi holat
 
 
 func setup(p_data: VillagerData, p_colony: Colony) -> void:
@@ -124,6 +129,8 @@ func update_clothes() -> void:
 			cloth = GameConfig.CLOTHES_BAKER
 		VillagerData.Profession.SMITH:
 			cloth = GameConfig.CLOTHES_SMITH
+		VillagerData.Profession.HERDER:
+			cloth = GameConfig.CLOTHES_HERDER
 	var shade := (_trait(3) - 0.5) * 2.0 * GameConfig.PEOPLE_CLOTH_VARIATION
 	cloth = cloth.lightened(shade) if shade > 0.0 else cloth.darkened(-shade)
 	var skins: Array = GameConfig.SKIN_COLORS
@@ -156,6 +163,10 @@ func _tool_name() -> String:
 				return "bow"
 			Goal.BUSH:
 				return "basket"
+			Goal.HAY:
+				return "sickle"
+			Goal.PEN, Goal.GATHER, Goal.VISIT, Goal.MARKET:
+				return ""                 # qo'li bo'sh
 			Goal.WORKSHOP:
 				return "hammer" if data.profession == VillagerData.Profession.SMITH else ""
 	match data.profession:
@@ -173,6 +184,8 @@ func _tool_name() -> String:
 			return "basket"
 		VillagerData.Profession.BAKER:
 			return "peel"
+		VillagerData.Profession.HERDER:
+			return "crook"
 	return "cane" if is_elder() else ""
 
 
@@ -188,8 +201,10 @@ func _work_of_goal() -> int:
 			return VillagerModel.Work.STRIKE if _field_mode == "plant" else VillagerModel.Work.BEND
 		Goal.HUNT:
 			return VillagerModel.Work.BOW
-		Goal.MARKET:
+		Goal.MARKET, Goal.VISIT:
 			return VillagerModel.Work.TALK
+		Goal.GATHER:
+			return VillagerModel.Work.DANCE if _at_wedding else VillagerModel.Work.QUARREL
 		Goal.WORKSHOP:
 			return VillagerModel.Work.HAMMER if data.profession == VillagerData.Profession.SMITH else VillagerModel.Work.KNEAD
 	return VillagerModel.Work.BEND
@@ -216,18 +231,20 @@ func _update_anim(dt: float) -> void:
 	if kind != _work_kind:
 		if kind != VillagerModel.Work.NONE:
 			_work_t = 0.0
+			_work_pose = kind
 		_work_kind = kind
 		_refresh_look()
 	var k := 1.0 - exp(-GameConfig.PEOPLE_BLEND * dt)
-	_walk_k = lerpf(_walk_k, 1.0 if state == State.MOVING else 0.0, k)
+	var step := GameConfig.PEOPLE_SKIRT_STEP if data.female else 1.0
+	_walk_k = lerpf(_walk_k, step if state == State.MOVING else 0.0, k)
 	_work_k = lerpf(_work_k, 1.0 if kind != VillagerModel.Work.NONE else 0.0, k)
 	if state == State.MOVING:
-		_walk_t = fmod(_walk_t + dt * GameConfig.WALK_SPEED / (GameConfig.PEOPLE_STEP_LENGTH * _visual.scale.y / GameConfig.VILLAGER_SCALE) * PI, TAU)
+		_walk_t = fmod(_walk_t + dt * GameConfig.WALK_SPEED / (GameConfig.PEOPLE_STEP_LENGTH * step * _visual.scale.y / GameConfig.VILLAGER_SCALE) * PI, TAU)
 	if kind != VillagerModel.Work.NONE:
 		_work_t = fmod(_work_t + dt * GameConfig.PEOPLE_WORK_TEMPO, TAU)
 	var lamp := VillageLighting.torch_level(colony.clock.hour()) if _work_kind == VillagerModel.Work.NONE else 0.0
 	_visual.set_instance_shader_parameter("walk", Vector4(_walk_t, _walk_k, _work_t, _work_k))
-	_visual.set_instance_shader_parameter("pose", Vector4(_work_kind, 1.0 if cargo != Cargo.NONE else 0.0, lamp,
+	_visual.set_instance_shader_parameter("pose", Vector4(_work_pose, 1.0 if cargo != Cargo.NONE else 0.0, lamp,
 		GameConfig.ELDER_STOOP if is_elder() else 0.0))
 
 
@@ -245,14 +262,16 @@ func _should_be_home() -> bool:
 	var dist := Vector2(position.x - door.x, position.z - door.z).length() * 1.4
 	var hour_seconds := GameConfig.DAY_LENGTH_SECONDS / 24.0
 	var lead := dist / (GameConfig.WALK_SPEED * maxf(data.speed_factor(), 0.3)) / hour_seconds
-	return h + lead >= _home_hour
+	# bayram va dam olish kuni maydonda kechroq qolishadi
+	return h + lead >= (GameConfig.GATHER_UNTIL if colony.events.is_gathering() else _home_hour)
 
 
 func _process(delta: float) -> void:
 	var dt := delta * colony.clock.time_scale
 	if dt <= 0.0:
 		return
-	var perf := data.speed_factor()          # och yoki kasal odam sekin yuradi va sekin ishlaydi
+	# och yoki kasal odam sekin yuradi va ishlaydi; oqsoqolga hurmat ham ta'sir qiladi
+	var perf := data.speed_factor() * colony.elder.work_factor()
 
 	if controlled:
 		if state == State.WORKING:
@@ -336,7 +355,15 @@ func _decide() -> void:
 		elif not (carries_input() and _go_workshop()):
 			_go_storage()
 		return
+	if colony.elder.expects(data.id):
+		_seek_audience()
+		return
 	if colony.economy.wants_shopping(data) and _seek_market():
+		return
+	if _seek_gathering():
+		return
+	if colony.events.is_gathering():
+		_gather()
 		return
 	if data.tool_left <= 0.0 and colony.tools > 0 and VillagerData.uses_tool(data.profession) and _seek_tool():
 		return
@@ -355,6 +382,8 @@ func _decide() -> void:
 			_seek_hunt()
 		VillagerData.Profession.MILLER, VillagerData.Profession.BAKER, VillagerData.Profession.SMITH:
 			_seek_craft()
+		VillagerData.Profession.HERDER:
+			_seek_herd()
 		VillagerData.Profession.CHILD:
 			_wander(true)
 		_:
@@ -364,6 +393,21 @@ func _decide() -> void:
 # ------------------------------------------------------------
 # Ishlar
 # ------------------------------------------------------------
+## Oqsoqolga murojaati bor odam quduq yonida javob kutadi.
+func _seek_audience() -> void:
+	var spot := Vector3(GameConfig.ELDER_SPOT.x, 0.0, GameConfig.ELDER_SPOT.y)
+	if Vector2(position.x - spot.x, position.z - spot.z).length() < 1.5 or not _start_move(spot, Goal.AUDIENCE):
+		_wait(GameConfig.IDLE_WAIT_MIN)
+
+
+## Bayram yoki dam olish kuni: hamma maydonda aylanadi.
+func _gather() -> void:
+	var r := sqrt(_rng.randf()) * GameConfig.GATHER_RADIUS
+	var p := Vector2.from_angle(_rng.randf() * TAU) * r
+	if not _start_move(Vector3(p.x, 0.0, p.y), Goal.WANDER):
+		_wait(GameConfig.IDLE_WAIT_MIN)
+
+
 func _seek_tree() -> void:
 	var idx := colony.nature.find_nearest_tree(position)
 	if idx < 0:
@@ -503,6 +547,70 @@ func _finish_craft() -> void:
 	cargo_amount = roundi(cargo_amount * float(c["ratio"]))
 	_cargo_from_stock = false
 	_release_workshop()
+
+
+## Chorvador: avval tayyor mahsulotni yig'adi, bo'lmasa qishga pichan o'radi (kuzda pichan birinchi).
+func _seek_herd() -> void:
+	var hay_first := colony.clock.season == GameClock.Season.AUTUMN and colony.livestock.wants_hay()
+	var pen: AnimalPen = null if hay_first else colony.livestock.find_pen_job(position)
+	if pen != null:
+		_claim_pen(pen)
+		if not _start_move(pen.global_transform * pen.get_door_position(), Goal.PEN):
+			_release_pen()
+			_wait(1.0)
+	elif not colony.livestock.wants_hay():
+		_wander(false)
+	elif not _start_move(colony.livestock.hay_spot(position, _rng), Goal.HAY):
+		_wait(1.0)
+
+
+func _claim_pen(pen: AnimalPen) -> void:
+	_pen = pen
+	pen.claimed_by = data.id
+
+
+func _release_pen() -> void:
+	if _pen_valid() and _pen.claimed_by == data.id:
+		_pen.claimed_by = -1
+	_pen = null
+
+
+func _pen_valid() -> bool:
+	return _pen != null and is_instance_valid(_pen) and colony.building_list.has(_pen)
+
+
+## To'y yoki janjal vaqti bo'lsa, maydondagi o'z joyiga boradi.
+func _seek_gathering() -> bool:
+	var g := colony.family_life.gathering_of(data)
+	if g.is_empty():
+		return false
+	var spot := colony.family_life.gathering_spot(g, data)
+	_at_wedding = g["type"] == "wedding"
+	# uzoqdagi mehmon ishini tashlab bormaydi (kelin-kuyov ro'yxatda birinchi, ular doim boradi)
+	if _at_wedding and g["ids"].find(data.id) > 1:
+		var walk := position.distance_to(spot) / (GameConfig.WALK_SPEED * data.speed_factor())
+		if walk > colony.family_life.seconds_left(g) * GameConfig.WEDDING_MAX_WALK:
+			return false
+	return _start_move(spot, Goal.GATHER)
+
+
+## Yig'in boshlandi: qo'li bo'sh odam ishini qo'yib boradi, yuk ko'targani avval yukini topshiradi.
+func call_to_gathering() -> void:
+	if controlled or cargo != Cargo.NONE or goal == Goal.HOME or state == State.INDOORS:
+		return
+	if not colony.family_life.gathering_of(data).is_empty():
+		_release_job()
+		_wait(0.1)
+
+
+## Qo'shni eshigiga mehmonga boradi.
+func _seek_visit() -> bool:
+	_host = colony.family_life.pick_host(data)
+	if _host < 0:
+		return false
+	var home := colony.building_list[colony.family_life.home_of(colony.families[_host])]
+	var door := home.global_transform * home.get_door_position()
+	return _start_move(door + Vector3(_rng.randf_range(-1.0, 1.0), 0.0, _rng.randf_range(-1.0, 1.0)), Goal.VISIT)
 
 
 ## Oila uchun bozorga boradi. Yo'l topilmasa false (o'sha kuni qayta urinmaydi).
@@ -678,6 +786,8 @@ func _go_storage() -> void:
 
 
 func _wander(child_mode: bool) -> void:
+	if _rng.randf() < GameConfig.VISIT_CHANCE and _seek_visit():
+		return
 	var center := Vector3.ZERO
 	var radius := GameConfig.IDLE_WANDER_RADIUS
 	if child_mode or _rng.randf() < 0.4:
@@ -721,6 +831,7 @@ func _release_job() -> void:
 	_release_field()
 	_release_shopping()
 	_release_workshop()
+	_release_pen()
 	if cargo == Cargo.NONE:
 		_release_site()
 
@@ -867,9 +978,31 @@ func _arrived() -> void:
 			workshop.set_working(data.id, true)
 			var wp := workshop.global_position
 			rotation.y = atan2(wp.x - position.x, wp.z - position.z)
+		Goal.PEN:
+			if not _pen_valid():
+				_release_pen()
+				_wait(0.2)
+				return
+			state = State.WORKING
+			_timer = GameConfig.PEN_TIME
+			var pp := _pen.global_position
+			rotation.y = atan2(pp.x - position.x, pp.z - position.z)
+		Goal.HAY:
+			state = State.WORKING
+			_timer = GameConfig.HAY_TIME
 		Goal.TOOL:
 			colony.take_tool(data)
 			_wait(0.5)
+		Goal.GATHER:
+			state = State.WORKING
+			var g := colony.family_life.gathering_of(data)
+			if not g.is_empty():
+				var gc := colony.family_life.gathering_center(g)
+				rotation.y = atan2(gc.x - position.x, gc.z - position.z)
+		Goal.VISIT:
+			state = State.WORKING
+			_timer = GameConfig.VISIT_TIME
+			colony.family_life.on_visit(data, _host)
 		Goal.PICKUP:
 			_arrive_pickup()
 		Goal.DELIVER:
@@ -941,6 +1074,10 @@ func _process_working(dt: float) -> void:
 	if tool > 1.0:
 		data.tool_left = maxf(0.0, data.tool_left - dt)
 		dt *= tool
+	if goal == Goal.GATHER:
+		if colony.family_life.gathering_of(data).is_empty():
+			_wait(0.5)                 # yig'in tugadi
+		return
 	if goal == Goal.WORKSHOP:
 		if not _workshop_valid():
 			_release_workshop()        # ustaxona buzildi: xomashyo omborga qaytadi
@@ -972,8 +1109,22 @@ func _process_working(dt: float) -> void:
 			_release_shopping()
 			_wait(0.5)
 			return
+		Goal.VISIT:
+			_wait(0.5)
+			return
 		Goal.WORKSHOP:
 			_finish_craft()
+		Goal.PEN:
+			var got_load := _pen.take_load() if _pen_valid() else {}
+			_release_pen()
+			if got_load.is_empty():
+				_wait(0.5)
+				return
+			cargo = CARGO_KINDS.find_key(got_load["kind"])
+			cargo_amount = got_load["amount"]
+		Goal.HAY:
+			cargo = Cargo.HAY
+			cargo_amount = GameConfig.HAY_PER_TRIP
 		Goal.TREE:
 			colony.nature.cut_tree(_tree_index)
 			_tree_index = -1
@@ -1129,6 +1280,21 @@ func control_craft(w: Workshop) -> bool:
 	return true
 
 
+## Molxonadan mahsulot yig'adi. false = hozir yig'adigan narsa yo'q yoki boshqasi band qilgan.
+func control_pen(pen: AnimalPen) -> bool:
+	if pen.claimed_by >= 0 or not pen.has_load():
+		return false
+	_claim_pen(pen)
+	goal = Goal.PEN
+	_arrived()
+	return true
+
+
+func control_hay() -> void:
+	goal = Goal.HAY
+	_arrived()
+
+
 func control_deposit() -> void:
 	_dump_cargo()
 
@@ -1165,6 +1331,14 @@ func describe_state() -> String:
 					return "Bozorda xarid qilyapti"
 				Goal.WORKSHOP:
 					return _craft_text()
+				Goal.PEN:
+					return "Molxonada ishlayapti"
+				Goal.HAY:
+					return "Pichan o'ryapti"
+				Goal.GATHER:
+					return "To'yda" if _at_wedding else "Janjallashyapti"
+				Goal.VISIT:
+					return "Qo'shnisi bilan gaplashyapti"
 				_:
 					return "Rezavor teryapti"
 		State.MOVING:
@@ -1197,9 +1371,23 @@ func describe_state() -> String:
 					return "Ustaxonaga xomashyo olib ketyapti"
 				Goal.TOOL:
 					return "Yangi asbob olgani ketyapti"
+				Goal.PEN:
+					return "Molxonaga ketyapti"
+				Goal.HAY:
+					return "Pichan o'rgani ketyapti"
+				Goal.AUDIENCE:
+					return "Oqsoqol oldiga ketyapti"
+				Goal.GATHER:
+					return "To'yga ketyapti" if _at_wedding else "Janjallashgani ketyapti"
+				Goal.VISIT:
+					return "Mehmonga ketyapti"
 				_:
-					return "Aylanib yuribdi"
+					return "Maydonda, hamma bilan" if colony.events.is_gathering() else "Aylanib yuribdi"
 		_:
+			if colony.elder.expects(data.id):
+				return "Oqsoqol javobini kutyapti"
+			if colony.events.is_gathering():
+				return "Maydonda, hamma bilan"
 			return "Dam olyapti"
 
 
