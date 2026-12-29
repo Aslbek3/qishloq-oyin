@@ -57,14 +57,14 @@ func has_load() -> bool:
 
 
 ## Bir ko'tarim mahsulot: avval go'sht. {"kind", "amount"}; hech narsa bo'lmasa {}.
-func take_load() -> Dictionary:
+func take_load(limit: int = GameConfig.PEN_CARRY) -> Dictionary:
 	if not has_load():
 		return {}
 	if meat > 0:
-		var m := mini(meat, GameConfig.PEN_CARRY)
+		var m := mini(meat, limit)
 		meat -= m
 		return {"kind": "food", "amount": m}
-	var n := mini(int(product), GameConfig.PEN_CARRY)
+	var n := mini(int(product), limit)
 	product -= n
 	return {"kind": info()["product"], "amount": n}
 

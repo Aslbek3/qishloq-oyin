@@ -34,6 +34,7 @@ var elder: ElderSystem
 var family_life: FamilyLifeSystem
 var water: WaterSystem
 var fire: FireSystem
+var transport: TransportSystem
 var health: HealthSystem
 var school: SchoolSystem
 var weather: WeatherSystem
@@ -156,6 +157,10 @@ func setup(p_clock: GameClock, p_nature: VillageNature, p_terrain: VillageTerrai
 	weather.name = "Weather"
 	add_child(weather)
 	weather.setup(self)             # voqealardan keyin: qurg'oqchilik o'sha kungi yomg'irni ham to'xtatadi
+	transport = TransportSystem.new()
+	transport.name = "Transport"
+	add_child(transport)
+	transport.setup(self, root.get("road_paths"))
 	nature.regrow_blocked = is_spot_built
 
 	_villagers_root = Node3D.new()
@@ -214,7 +219,7 @@ func house_capacity(idx: int) -> int:
 	return int(GameConfig.HOUSE_CAPACITY[building_kind_of(building_list[idx])])
 
 
-## Bino, qurilish yoki dala ustida daraxt qayta o'smaydi.
+## Bino, qurilish, dala yoki yo'l ustida daraxt qayta o'smaydi.
 func is_spot_built(pos: Vector3) -> bool:
 	var p := Vector2(pos.x, pos.z)
 	var pad := GameConfig.TREE_NAV_RADIUS + 0.3
@@ -227,7 +232,7 @@ func is_spot_built(pos: Vector3) -> bool:
 	for f in fields:
 		if absf(p.x - f.position.x) < f.size.x * 0.5 + 0.9 and absf(p.y - f.position.z) < f.size.y * 0.5 + 0.9:
 			return true
-	return false
+	return transport.blocks_tree(pos)
 
 
 ## Katta oilalarga katta uylarni beradi.
@@ -522,7 +527,8 @@ func _refresh_family(fam: FamilyData) -> void:
 # Qurilish
 # ------------------------------------------------------------
 ## Quruvchiga ish topadi: {"type": "build", "site"} yoki {"type": "fetch", "site", "kind", "amount"}; bo'sh = ish yo'q.
-func find_build_job() -> Dictionary:
+## carry: quruvchi bir safarda ko'tara oladigan material.
+func find_build_job(carry: int) -> Dictionary:
 	for s in sites:
 		if s.can_work():
 			return {"type": "build", "site": s}
@@ -535,7 +541,7 @@ func find_build_job() -> Dictionary:
 				continue
 			var avail := available(kind)
 			if avail > 0:
-				return {"type": "fetch", "site": s, "kind": kind, "amount": mini(mini(miss, avail), GameConfig.BUILD_CARRY)}
+				return {"type": "fetch", "site": s, "kind": kind, "amount": mini(mini(miss, avail), carry)}
 	return {}
 
 

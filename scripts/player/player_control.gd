@@ -145,6 +145,8 @@ func act() -> void:
 		"pen":
 			if villager.control_pen(_action["pen"]):
 				_keys_released = false
+		"cart":
+			villager.control_cart()
 		"hay":
 			villager.control_hay()
 			_keys_released = false
@@ -185,6 +187,11 @@ func _find_action() -> Dictionary:
 				return {"type": "", "text": "Yukni ustaxonaga olib boring: %s" % GameConfig.BUILD_DEFS[craft]["name"]}
 		if at_storage:
 			return {"type": "deposit", "text": "F: yukni omborga topshirish"}
+		if villager.can_load_more():
+			var more := _load_more_action(pos)
+			if not more.is_empty():
+				return more
+			return {"type": "", "text": "Aravada joy bor (%d). To'ldiring yoki omborga olib boring" % villager.cargo_amount}
 		return {"type": "", "text": "Yukni omborga olib boring"}
 	var well := colony.water.nearest_well(pos)
 	if well != null and colony.water.can_carry(villager.data) and _flat_distance(well.global_position, pos) <= GameConfig.CONTROL_WELL_REACH:
@@ -205,6 +212,8 @@ func _find_action() -> Dictionary:
 			return _workshop_action(colony.building_kind_of(b), craft)
 		if b is AnimalPen and _at_door(b, pos):
 			return _pen_action(b)
+		if b is CartShed and _at_door(b, pos):
+			return _cart_action()
 		if villager.data.profession == VillagerData.Profession.HEALER and _at_door(b, pos) and not colony.health.patients_in(b).is_empty():
 			return _treat_action(b)
 
@@ -216,6 +225,38 @@ func _find_action() -> Dictionary:
 		if absf(pos.x - f.position.x) <= f.size.x * 0.5 and absf(pos.z - f.position.z) <= f.size.y * 0.5:
 			return _field_action(f)
 
+	var tree := _tree_action(pos)
+	if not tree.is_empty():
+		return tree
+	if villager.data.profession == VillagerData.Profession.HERDER and not colony.livestock.pens().is_empty():
+		return _hay_action(pos)
+	return {"type": "", "text": "Daraxt, dala yoki ombor yoniga boring"}
+
+
+## Aravaga yana shu yukdan qo'shish: daraxt, pishgan dala yoki pichan. Yaqinda yo'q bo'lsa bo'sh.
+func _load_more_action(pos: Vector3) -> Dictionary:
+	match villager.cargo:
+		Villager.Cargo.WOOD:
+			return _tree_action(pos)
+		Villager.Cargo.HAY:
+			return _hay_action(pos)
+		Villager.Cargo.WHEAT:
+			for f in colony.fields:
+				if absf(pos.x - f.position.x) <= f.size.x * 0.5 and absf(pos.z - f.position.z) <= f.size.y * 0.5:
+					return _field_action(f)
+	return {}
+
+
+func _cart_action() -> Dictionary:
+	if villager.data.has_cart:
+		return {"type": "cart", "text": "F: aravani qaytarish"}
+	if colony.transport.carts_free() > 0:
+		return {"type": "cart", "text": "F: arava olish (bir safarda %d baravar ko'p yuk)" % GameConfig.CART_LOADS}
+	return {"type": "", "text": "Hamma arava band"}
+
+
+## Yaqindagi daraxt; yo'q bo'lsa bo'sh.
+func _tree_action(pos: Vector3) -> Dictionary:
 	var taken := false
 	var best := -1
 	var best_d := GameConfig.CONTROL_TREE_REACH
@@ -235,9 +276,7 @@ func _find_action() -> Dictionary:
 		return {"type": "tree", "index": best, "text": "F: daraxtni kesish"}
 	if taken:
 		return {"type": "", "text": "Bu daraxtni boshqa o'tinchi band qilgan"}
-	if villager.data.profession == VillagerData.Profession.HERDER and not colony.livestock.pens().is_empty():
-		return _hay_action(pos)
-	return {"type": "", "text": "Daraxt, dala yoki ombor yoniga boring"}
+	return {}
 
 
 const CRAFT_VERBS := {"mill": "un tortish", "bakery": "non yopish", "smithy": "asbob yasash"}

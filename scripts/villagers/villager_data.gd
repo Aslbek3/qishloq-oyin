@@ -36,6 +36,9 @@ var tool_left: float = 0.0            # qo'lidagi asbob yana necha ish sekundiga
 # --- Chorva (8-bosqich) ---
 var coat_left: float = 0.0            # jun kiyim yana necha sovuq kunga yetadi (0 = kiyimsiz)
 
+# --- Arava ---
+var has_cart: bool = false            # aravaxonadan arava olgan
+
 # --- Suv ---
 var thirsty: bool = false             # kecha uyida ichishga suv bo'lmagan
 
@@ -44,7 +47,7 @@ var fever_days: float = 0.0           # isitma yana necha kun davom etadi (0 = i
 var immune_days: float = 0.0          # shuncha kun isitma yuqmaydi
 var remedy_days: float = 0.0          # dori ta'siri: shuncha kun sovuqdan kasal bo'lmaydi
 
-# --- Mahorat, maktab va shogirdlik (12-bosqich) ---
+# --- Mahorat, maktab va shogirdlik (13-bosqich) ---
 var skills: Dictionary = {}           # kasb -> mahorat 0..100; kasb almashsa ham unutilmaydi
 var schooling: float = 0.0            # savod 0..100
 var trade_wish: int = Profession.CHILD   # bola o'rganadigan kasb (CHILD = ustani o'zi tanlaydi)

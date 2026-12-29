@@ -132,6 +132,9 @@ Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstant
     │   ├── event_system.gd       ← voqealar jadvalini o'qiydi, shartni tekshiradi, ta'sirni bajaradi
     │   ├── fire_system.gd        ← yong'in: olov kuchi, yongan o'tin, yordamchilar
     │   └── fire_visual.gd        ← olov, tutun va yorug'i
+    ├── transport/
+    │   ├── transport_system.gd   ← yo'llar (tezlik, yo'nalish tanlash) va aravalar hisobi
+    │   └── cart_visual.gd        ← arava ko'rinishi va ustidagi yuk
     ├── water/
     │   └── water_system.gd       ← quduqlar, uydagi suv, chanqoq
     ├── elder/
@@ -174,6 +177,7 @@ Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstant
         ├── stone_house.gd   ← tosh uy
         ├── barn.gd          ← ombor
         ├── workshop.gd      ← ustaxonalar bazasi; mill.gd, bakery.gd, smithy.gd undan yasalgan
+        ├── cart_shed.gd     ← aravaxona
         ├── animal_pen.gd    ← tovuqxona, qo'yxona, sigirxona va hayvonlar ko'rinishi
         ├── healer_hut.gd    ← Tabib uyi
         ├── schoolhouse.gd   ← Maktab
@@ -360,9 +364,21 @@ Yomg'ir olovni pasaytiradi. Quduq qurib qolsa yong'inni o'chirish cho'ziladi va 
 
 (a) holatda ikkalasida ham 18 kishining hammasi omon qoldi.
 
-## Maktab va shogirdlik (12-bosqich)
+## Yo'llar va aravalar (12-bosqich)
 
-`scripts/school/school_system.gd`, sonlar `data/config.gd` dagi "12-BOSQICH" blokida.
+`scripts/transport/transport_system.gd`.
+- **Yo'l:** pastdagi "Yo'l" tugmasi, so'ng chap tugmani bosib torting. Har 5 metri 1 tosh, darhol quriladi. Uchi yaqindagi eshik yoki yo'lga o'zi yopishadi. Shu rejimda `X` sichqoncha ostidagi yo'lni o'chiradi (toshning yarmi qaytadi); xaritada boshidan bor yo'llar o'chmaydi.
+- Yo'l va maydonda hamma `ROAD_SPEED` (1.4) baravar tez yuradi, o'zingiz boshqargan odam ham. Odam uzoqqa borayotganda yo'l orqali borish tezroq bo'lsa, o'shani tanlaydi.
+- **Arava:** Aravaxona (40 o'tin + 6 tosh) 3 ta arava beradi. O'tinchi, toshkesar, dehqon (o'rimda), quruvchi va chorvador o'zi borib oladi, ishi qolmasa qaytaradi. Aravada `CART_LOADS` (3) baravar ko'p yuk ketadi: o'tinchi uchta daraxt kesib, keyin omborga boradi.
+- Yukli arava yo'lsiz joyda sekin (`CART_OFFROAD_SPEED`), yo'lda sekinlashmaydi. O'rmon va omborni yo'l bilan ulash foydali.
+- O'zingiz boshqarganda (`G`): aravaxona oldida `F` arava olish yoki qaytarish; joy bor bo'lsa, yana daraxt kesib yoki hosil o'rib to'ldirasiz.
+- Sonlar: `data/config.gd` dagi `ROAD_*` va `CART_*`.
+
+**Sinov** ((a) holat, 4 xil tasodif). Birinchi kundan aravaxona qurilsa, 3 o'tinchi bir yilda yig'gan o'tin 310-355 dan 470-540 ga oshdi, hamma omon qoldi. Aravaxonasiz, faqat xaritadagi yo'llar bilan 3 yil o'tkazilganda (kasblar o'zgartirilmaydi) ochlikdan jami 37 kishi vafot etdi, yo'l tezligi qo'shilmasdan oldin 64 kishi edi.
+
+## Maktab va shogirdlik (13-bosqich)
+
+`scripts/school/school_system.gd`, sonlar `data/config.gd` dagi "13-BOSQICH" blokida.
 
 - **Mahorat** (0-100, har kasbga alohida, odam oynasida ko'rinadi): ishlagan sari o'sadi. 30 dan "tajribali", 70 dan "usta". To'liq usta ishni 30% tez bajaradi, yurish tezligi o'zgarmaydi. Kasb almashsa, eski mahorat unutilmaydi. `K` oynasida `+` shu kasbda eng mahoratli bo'sh odamni oladi, `-` eng tajribasizini bo'shatadi.
 - **Shogirdlik:** 10 yoshdan bola tajribali ustaga biriktiriladi (bitta ustada bitta shogird, avval ota-onasi) va unga ergashib, u ishlaganda kasbini o'rganadi (50 gacha). Qaysi kasbni o'rganishini bola oynasidagi "O'rganadi" ro'yxatidan tanlash mumkin. 14 yoshda mahorati 10 dan oshgan bo'lsa, shu kasbni o'zi oladi. Maktab shart emas.
