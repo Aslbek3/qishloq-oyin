@@ -618,6 +618,10 @@ func _job_details(female: bool, job: int) -> void:
 			apron = GameConfig.LEATHER_COLOR
 		P.BAKER, P.MILLER:
 			apron = GameConfig.LINEN_COLOR
+		P.HEALER:                                  # yashil peshband va yonida dori xaltasi
+			apron = GameConfig.HERB_LEAF_COLOR
+			_box(Vector3(0.19, 0.66, 0.02), Vector3(0.06, 0.13, 0.15), Part.TORSO, Slot.PAINT, GameConfig.LEATHER_COLOR)
+			_box(Vector3(0.19, 0.7, 0.02), Vector3(0.068, 0.06, 0.158), Part.TORSO, Slot.PAINT, GameConfig.LEATHER_COLOR.darkened(0.25))
 		P.IDLE, P.GATHERER, P.HERDER:
 			if female:
 				apron = GameConfig.LINEN_COLOR
@@ -733,7 +737,7 @@ func _cargo(kind: String) -> void:
 			_limb(Vector3(0, 0.74, -0.2), Vector3(0, 0.94, -0.21), 0.1, 0.14, t, Slot.PAINT, GameConfig.STRAW_COLOR.darkened(0.25), 0.8, 10, 5)
 			for k in range(4):
 				_box(Vector3(-0.07 + 0.05 * k, 0.95 + 0.02 * (k % 2), -0.2 - 0.03 * (k % 3)), Vector3(0.1, 0.09, 0.1), t, Slot.PAINT, col.lightened(0.05 * k), Vector3(k, k * 2.0, 0.4), true)
-		"food", "bread", "eggs", "wool":                           # savat
+		"food", "bread", "eggs", "wool", "herbs":                           # savat
 			_limb(Vector3(0, 0.74, -0.2), Vector3(0, 0.96, -0.21), 0.1, 0.14, t, Slot.PAINT, GameConfig.STRAW_COLOR.darkened(0.15), 0.8, 10, 5)
 			_ball(Vector3(0, 0.96, -0.21), Vector3(0.125, 0.05, 0.1), t, Slot.PAINT, col, 8, 4)
 		"tools":

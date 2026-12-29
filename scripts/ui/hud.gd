@@ -249,6 +249,8 @@ func _build_build_panel() -> void:
 					tip = "Suv manbai: uylarga va omborga yaqin bo'lsa, suv tashish va yong'inni o'chirish tezlashadi.\n%s" % tip
 				elif kind == "cart_shed":
 					tip = "%d ta arava. O'tinchi, toshkesar, dehqon, quruvchi va chorvador o'zi oladi,\nbir safarda %d baravar ko'p yuk tashiydi.\n%s" % [GameConfig.CARTS_PER_SHED, GameConfig.CART_LOADS, tip]
+				elif kind == "healer":
+					tip = "Tabib dorivor o't teradi va kasallarni uyida davolaydi.\n%s" % tip
 				btn = _make_build_button("%s\n%s" % [def["name"], _cost_text(def)], tip)
 			btn.pressed.connect(_on_build_pressed.bind(kind))
 			row.add_child(btn)
@@ -512,7 +514,7 @@ func _refresh_top() -> void:
 	_pop.text = "Aholi: %d" % colony.alive_count()
 	_wood.text = "O'tin: %d" % colony.wood
 	_stone.text = "Tosh: %d" % colony.stone
-	_tools.text = "Asbob: %d    Jun: %d    Pichan: %d" % [colony.tools, colony.wool, colony.hay]
+	_tools.text = "Asbob: %d    Jun: %d    Pichan: %d    Dorivor o't: %d" % [colony.tools, colony.wool, colony.hay, colony.herbs]
 	_food.text = "Ovqat: %d  (rezavor va go'sht %d, bug'doy %d, un %d, non %d, sut %d, tuxum %d)" % [
 		colony.edible_stock(), colony.food, colony.wheat, colony.flour, colony.bread, colony.milk, colony.eggs]
 	_money.text = ("Xazina: %d" % colony.economy.treasury) if colony.economy.is_open() else "Bozor yo'q"
@@ -654,7 +656,7 @@ func _refresh_info() -> void:
 	if d.coat_left > 0.0:
 		vit += "\nJun kiyimi bor"
 	if d.sick:
-		vit += "\nKasal (sovuqdan)"
+		vit += "\nIsitmasi bor (yana ~%d kun)" % ceili(d.fever_days) if d.fever_days > 0.0 else "\nKasal (sovuqdan)"
 	if d.satiety <= 0.0:
 		vit += "\nOch! (%.1f kun)" % d.starving_days
 	_vitals.text = vit
@@ -727,6 +729,8 @@ func _refresh_building() -> void:
 		lines.append("Suv: %d/%d, kuniga %d qo'shiladi" % [int((b as Well).water), int(GameConfig.WELL_CAPACITY), int(colony.water.refill_per_day())])
 	elif b is Market:
 		lines.append_array(_market_lines())
+	elif b is HealerHut:
+		lines.append_array(_healer_lines())
 	var r := colony.refund_for(kind)
 	lines.append("Buzilsa qaytadi: %d o'tin, %d tosh" % [r["wood"], r["stone"]])
 	_bld_info.text = "\n".join(lines)
@@ -746,6 +750,22 @@ func _pen_lines(p: AnimalPen) -> Array[String]:
 	return out
 
 
+func _healer_lines() -> Array[String]:
+	var healers: Array[String] = []
+	var ill: Array[String] = []
+	for v in colony.villagers:
+		if v.data.profession == VillagerData.Profession.HEALER:
+			healers.append(v.data.given_name)
+		if v.data.sick:
+			ill.append(v.data.given_name)
+	return [
+		"Tabib: %s" % (", ".join(healers) if not healers.is_empty() else "yo'q (K oynasida tayinlang)"),
+		"Kasallar: %s" % (", ".join(ill) if not ill.is_empty() else "yo'q"),
+		"Dorivor o't: %d (zaxira %d gacha teriladi)" % [colony.herbs, colony.health.herb_target()],
+		"Bir kasalga %d ta kerak, qishda o't o'smaydi" % GameConfig.HERBS_PER_CURE,
+	]
+
+
 ## Bozor oynasi: narxlar, kechagi aylanma va oilalar hamyoni (boyidan kambag'aliga).
 func _market_lines() -> Array[String]:
 	var eco := colony.economy
@@ -754,7 +774,7 @@ func _market_lines() -> Array[String]:
 		"Xazina: %d tanga" % eco.treasury,
 		"Narxlar: ovqat %d, o'tin %d, tosh %d" % [eco.prices["food"], eco.prices["wood"], eco.prices["stone"]],
 		"Bug'doy %d, un %d, non %d, asbob %d" % [eco.prices["wheat"], eco.prices["flour"], eco.prices["bread"], eco.prices["tools"]],
-		"Sut %d, tuxum %d, jun %d, pichan %d" % [eco.prices["milk"], eco.prices["eggs"], eco.prices["wool"], eco.prices["hay"]],
+		"Sut %d, tuxum %d, jun %d, pichan %d, dorivor o't %d" % [eco.prices["milk"], eco.prices["eggs"], eco.prices["wool"], eco.prices["hay"], eco.prices["herbs"]],
 		"Kecha: ish haqi %d, savdo %d, soliq %d, yordam %d" % [y["wages"], y["sales"], y["tax"], y["aid"]],
 		"Oilalar (puli, uydagi ovqati):",
 	]

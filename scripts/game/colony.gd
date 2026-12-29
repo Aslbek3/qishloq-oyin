@@ -16,7 +16,7 @@ const MANAGED_PROFESSIONS := [
 	VillagerData.Profession.BUILDER, VillagerData.Profession.WOODCUTTER, VillagerData.Profession.GATHERER,
 	VillagerData.Profession.STONECUTTER, VillagerData.Profession.FARMER, VillagerData.Profession.HUNTER,
 	VillagerData.Profession.MILLER, VillagerData.Profession.BAKER, VillagerData.Profession.SMITH,
-	VillagerData.Profession.HERDER,
+	VillagerData.Profession.HERDER, VillagerData.Profession.HEALER,
 ]
 
 var clock: GameClock
@@ -35,6 +35,7 @@ var family_life: FamilyLifeSystem
 var water: WaterSystem
 var fire: FireSystem
 var transport: TransportSystem
+var health: HealthSystem
 var weather: WeatherSystem
 var road_segments: Array = []             # [Vector2 a, Vector2 b] — qurilish tekshiruvi uchun
 var building_list: Array[Building] = []   # barcha tayyor binolar (home_id shu ro'yxatga indeks)
@@ -62,6 +63,7 @@ var milk: int = 0
 var eggs: int = 0
 var wool: int = 0
 var hay: int = 0
+var herbs: int = 0                        # dorivor o't
 var reserved: Dictionary = {"wood": 0, "stone": 0}   # quruvchilar olib ketayotgan (band qilingan)
 
 # Qurilish
@@ -142,6 +144,10 @@ func setup(p_clock: GameClock, p_nature: VillageNature, p_terrain: VillageTerrai
 	fire.name = "Fire"
 	add_child(fire)
 	fire.setup(self)
+	health = HealthSystem.new()
+	health.name = "Health"
+	add_child(health)
+	health.setup(self)
 	weather = WeatherSystem.new()
 	weather.name = "Weather"
 	add_child(weather)
@@ -561,6 +567,7 @@ func _update_warning() -> void:
 	notes.append_array(_craft_notes())
 	notes.append_array(livestock.warnings())
 	notes.append_array(water.warnings())
+	notes.append_array(health.warnings())
 	forecast_warning = "\n".join(notes)
 
 
@@ -624,6 +631,8 @@ func _on_site_completed(site: ConstructionSite) -> void:
 		text += " " + demography.settle_new_house(building_list.size() - 1)
 	if b is AnimalPen:
 		text += " " + livestock.on_pen_built(b)
+	if b is HealerHut:
+		text += " " + health.on_hut_built()
 	message.emit(text.strip_edges())
 	sites_changed.emit()
 	population_changed.emit()

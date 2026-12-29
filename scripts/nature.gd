@@ -18,6 +18,8 @@ var avoid_segments: Array = []
 var tree_records: Array = []          # {pos, alive, claimed, bad, trunk_idx, foliage_idx, conifer}
 var bush_positions: Array[Vector3] = []
 var rock_records: Array = []          # {pos, radius, alive, claimed, remaining, idx, basis}
+var herb_records: Array = []          # {pos, days (HERB_REGROW_DAYS = pishgan), claimed, bad, xform}
+var _herb_mm: MultiMesh
 var _rock_mm: MultiMesh
 var _trunk_mm: MultiMesh
 var _conifer_mm: MultiMesh
@@ -38,6 +40,7 @@ func build() -> void:
 	_build_trees()
 	_build_rocks()
 	_build_bushes()
+	_build_herbs()
 
 
 func _blocked(p: Vector2, margin: float) -> bool:
@@ -213,7 +216,11 @@ func save_state() -> Dictionary:
 	for r in rock_records:
 		if int(r["remaining"]) < GameConfig.ROCK_STONE_AMOUNT:
 			mined[_spot(r["pos"])] = r["remaining"]
-	return {"cut": cut, "mined": mined}
+	var picked := {}
+	for r in herb_records:
+		if int(r["days"]) < GameConfig.HERB_REGROW_DAYS:
+			picked[_spot(r["pos"])] = r["days"]
+	return {"cut": cut, "mined": mined, "herbs": picked}
 
 
 ## Navigatsiya yasalishidan OLDIN chaqiriladi, shuning uchun obstacles_changed yuborilmaydi.
@@ -231,6 +238,10 @@ func load_state(d: Dictionary) -> void:
 			r["remaining"] = d["mined"][key]
 			r["alive"] = int(r["remaining"]) > 0
 			_update_rock(r)
+	var picked: Dictionary = d.get("herbs", {})      # eski saqlanmada yo'q
+	for i in range(herb_records.size()):
+		herb_records[i]["days"] = int(picked.get(_spot(herb_records[i]["pos"]), GameConfig.HERB_REGROW_DAYS))
+		_update_herb(i)
 
 
 ## Eng yaqin tirik, band qilinmagan tosh indeksi (yo'q bo'lsa -1).
@@ -371,6 +382,110 @@ func _build_bushes() -> void:
 	add_child(bush_node)
 	for it in items:
 		bush_base_colors.append(it["color"])
+
+
+# ------------------------------------------------------------
+# Dorivor o'tlar
+# ------------------------------------------------------------
+## Alohida tasodif bilan qo'yiladi: daraxt, tosh va butalar joyi o'zgarmaydi.
+func _build_herbs() -> void:
+	var own := RandomNumberGenerator.new()
+	own.seed = GameConfig.WORLD_SEED + GameConfig.HEALTH_SEED_OFFSET
+	var gap := GameConfig.HERB_CLEARANCE
+	var tries := 0
+	while herb_records.size() < GameConfig.HERB_COUNT and tries < 3000:
+		tries += 1
+		var r := sqrt(own.randf_range(GameConfig.HERB_MIN_RADIUS ** 2, GameConfig.HERB_MAX_RADIUS ** 2))
+		var p := Vector2.from_angle(own.randf() * TAU) * r
+		var near := func(rec: Dictionary) -> bool:
+			return Vector2(rec["pos"].x, rec["pos"].z).distance_to(p) < gap + float(rec.get("radius", 0.0))
+		if _blocked(p, 1.0) or tree_records.any(near) or rock_records.any(near) or herb_records.any(near):
+			continue
+		var pos := Vector3(p.x, terrain.height_at(p.x, p.y), p.y)
+		var s := own.randf_range(GameConfig.HERB_SCALE_MIN, GameConfig.HERB_SCALE_MAX)
+		herb_records.append({"pos": pos, "days": GameConfig.HERB_REGROW_DAYS, "claimed": -1, "bad": false,
+			"xform": Transform3D(Basis(Vector3.UP, own.randf() * TAU).scaled(Vector3(s, s, s)), pos)})
+	_herb_mm = MultiMesh.new()
+	_herb_mm.transform_format = MultiMesh.TRANSFORM_3D
+	_herb_mm.mesh = _make_herb_mesh()
+	_herb_mm.instance_count = herb_records.size()
+	for i in range(herb_records.size()):
+		_update_herb(i)
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = _herb_mm
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+
+
+## Bitta tup: yashil poyalar va binafsha gullar (ikki material, bitta MultiMesh).
+func _make_herb_mesh() -> Mesh:
+	var mesh := ArrayMesh.new()
+	for part in ["leaf", "flower"]:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in range(7):
+			var ang := i * 2.4
+			var base := Vector3(cos(ang), 0.0, sin(ang)) * (0.12 + 0.07 * i)
+			var h := 0.62 - 0.04 * i
+			if part == "leaf":
+				var stem := PrismMesh.new()
+				stem.size = Vector3(0.24, h, 0.1)
+				st.append_from(stem, 0, Transform3D(Basis(Vector3.UP, ang), base + Vector3(0, h * 0.5, 0)))
+			else:
+				var head := BoxMesh.new()
+				head.size = Vector3(0.13, 0.18, 0.13)
+				st.append_from(head, 0, Transform3D(Basis(Vector3.UP, ang), base + Vector3(0, h, 0)))
+		st.commit(mesh)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = GameConfig.HERB_LEAF_COLOR if part == "leaf" else GameConfig.HERB_FLOWER_COLOR
+		mat.roughness = 1.0
+		mesh.surface_set_material(mesh.get_surface_count() - 1, mat)
+	return mesh
+
+
+## Terilgan tup asta qayta o'sadi.
+func _update_herb(i: int) -> void:
+	var r: Dictionary = herb_records[i]
+	var f := float(r["days"]) / GameConfig.HERB_REGROW_DAYS
+	var xf: Transform3D = r["xform"]
+	_herb_mm.set_instance_transform(i, Transform3D(xf.basis * Basis.from_scale(Vector3(f, f, f)), xf.origin))
+
+
+func herb_ready(i: int) -> bool:
+	return int(herb_records[i]["days"]) >= GameConfig.HERB_REGROW_DAYS
+
+
+## Eng yaqin pishgan, band qilinmagan o't; yo'q bo'lsa -1.
+func find_nearest_herb(from: Vector3) -> int:
+	var best := -1
+	var best_d := INF
+	for i in range(herb_records.size()):
+		var r: Dictionary = herb_records[i]
+		if not herb_ready(i) or r["claimed"] != -1 or r["bad"]:
+			continue
+		var d := Vector2(r["pos"].x - from.x, r["pos"].z - from.z).length_squared()
+		if d < best_d:
+			best_d = d
+			best = i
+	return best
+
+
+func pick_herb(i: int) -> void:
+	herb_records[i]["days"] = 0
+	herb_records[i]["claimed"] = -1
+	_update_herb(i)
+
+
+## Har kuni: terilgan o't o'sadi; qishda va bino ostida o't yo'q.
+func grow_herbs_one_day(winter: bool) -> void:
+	for i in range(herb_records.size()):
+		var r: Dictionary = herb_records[i]
+		if winter or (regrow_blocked.is_valid() and regrow_blocked.call(r["pos"])):
+			r["days"] = 0
+		else:
+			r["days"] = mini(int(r["days"]) + 1, GameConfig.HERB_REGROW_DAYS)
+		r["bad"] = false
+		_update_herb(i)
 
 
 # ------------------------------------------------------------

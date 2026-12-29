@@ -12,7 +12,7 @@ extends Node
 const KEYS := ["id", "weight", "cond", "effects"]
 ## Mahsulot nomidan boshqa ko'rsatkichlar (_metric).
 const METRICS := ["day", "population", "planted_fields", "harvest_done", "edible", "food_days", "cut_trees",
-	"market", "tax_rate"]
+	"market", "tax_rate", "healers"]
 ## Ta'sirning son bo'lishi shart kalitlari.
 const NUMBERS := {"stock_loss": ["share"], "crop_loss": ["share"], "stock_take": ["amount"], "pantry_aid": ["amount"],
 	"coins": ["amount"], "respect": ["amount"], "warmth": ["amount"], "tax": ["rate"], "regrow": ["days"], "dry": ["days"],
@@ -131,6 +131,8 @@ func _metric(metric: String) -> float:
 			return 1.0 if colony.economy.is_open() else 0.0
 		"tax_rate":
 			return colony.economy.tax_rate
+		"healers":            # Tabib uyi qurilgan bo'lsa, tabiblar soni
+			return colony.health.healer_count() if colony.health.has_hut() else 0
 	return colony.stock_of(metric)
 
 
@@ -228,9 +230,8 @@ func _effect_respect(fx: Dictionary) -> void:
 func _effect_heal(_fx: Dictionary) -> void:
 	var v := colony.villager_of(int(_ctx.get("who", -1)))
 	if v != null:
-		v.data.sick = false
+		colony.health.cure(v)
 		v.data.warmth = 100.0
-		v.update_clothes()
 
 
 ## Murojaat qilgan odamning uyidagilar sovqotadi (manfiy) yoki isinadi.

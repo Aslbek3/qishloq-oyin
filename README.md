@@ -132,12 +132,17 @@ Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstant
     │   ├── event_system.gd       ← voqealar jadvalini o'qiydi, shartni tekshiradi, ta'sirni bajaradi
     │   ├── fire_system.gd        ← yong'in: olov kuchi, yongan o'tin, yordamchilar
     │   └── fire_visual.gd        ← olov, tutun va yorug'i
+    ├── transport/
+    │   ├── transport_system.gd   ← yo'llar (tezlik, yo'nalish tanlash) va aravalar hisobi
+    │   └── cart_visual.gd        ← arava ko'rinishi va ustidagi yuk
     ├── water/
     │   └── water_system.gd       ← quduqlar, uydagi suv, chanqoq
     ├── elder/
     │   └── elder_system.gd       ← oqsoqolga murojaatlar, qarorlar, hurmat
     ├── livestock/
     │   └── livestock_system.gd   ← chorva: yem, mahsulot, ko'payish, pichan
+    ├── health/
+    │   └── health_system.gd      ← isitma, dorivor o't, tabib
     ├── economy/
     │   └── economy_system.gd     ← pul, narx, ish haqi, soliq, bozor xaridi
     ├── lighting/
@@ -170,7 +175,9 @@ Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstant
         ├── stone_house.gd   ← tosh uy
         ├── barn.gd          ← ombor
         ├── workshop.gd      ← ustaxonalar bazasi; mill.gd, bakery.gd, smithy.gd undan yasalgan
+        ├── cart_shed.gd     ← aravaxona
         ├── animal_pen.gd    ← tovuqxona, qo'yxona, sigirxona va hayvonlar ko'rinishi
+        ├── healer_hut.gd    ← Tabib uyi
         └── well.gd          ← quduq
 ```
 
@@ -334,6 +341,37 @@ Dala endi bug'doy beradi. Bug'doyni shundayligicha yesa ham bo'ladi (1 bug'doy =
 | Hech kim o'chirmasa | 40% |
 
 Yomg'ir olovni pasaytiradi. Quduq qurib qolsa yong'inni o'chirish cho'ziladi va zarar oshadi. O'zingiz boshqarganda (`G`): quduq yonida `F` suv olish, uy eshigida `F` quyish, yonayotgan ombor yonida `F` sepish.
+
+## Tabib va dorivor o'tlar (11-bosqich)
+
+`scripts/health/health_system.gd`, sonlar `data/config.gd` dagi "11-BOSQICH" blokida.
+
+- **Isitma** (yangi): bir odamga kuniga 0,3-1,2% ehtimol bilan boshlanadi, qishda ko'proq. Uydoshlariga yuqadi, kasal sekin ishlaydi, davolanmasa 4 kunda o'zi o'tadi va bir yil qaytalamaydi. Faqat och, sovqotgan yoki keksa odam isitmadan o'lishi mumkin. O'chirish uchun `FEVER_CHANCE_PER_DAY` dagi hamma sonni 0 qiling.
+- **Dorivor o't:** qishloq atrofida 26 joyda binafsha gulli tuplar o'sadi. Terilgach 5 kunda qaytadi, qishda yo'qoladi, shuning uchun dori qishga yozda va kuzda g'amlanadi.
+- **Tabib uyi** (25 o'tin + 6 tosh) va **Tabib** kasbi: tabib o't teradi, kasal chiqsa uning uyiga boradi va o'sha uyda yotgan hamma kasalni davolaydi (har biriga 2 dorivor o't). Tabib va dori bor bo'lsa, kasal ishga chiqmay uyida kutadi. Sovuqdan kasallik ham davolanadi, dori ichgan odam 4 kun sovuqdan qayta kasal bo'lmaydi.
+- Tabib uyi qurilganda oilalar zaxirani 10 dorivor o'tgacha to'ldiradi.
+- O'zingiz boshqarganda (`G`): o't yonida `F` terish, tabib kasal yotgan uy eshigida `F` davolash.
+
+**Sinov** (1 yil, 3x, har holat 5 xil tasodif bilan, o'rtacha):
+
+| Holat | Tabibsiz | Tabib bilan |
+|---|---|---|
+| (a) yetarli: jami kasal kunlar | 22 | 14 (tabib uyi yil o'rtasida quriladi) |
+| (c) o'tinsiz: 18 kishidan omon qolgani | 4,6 | 8,4 |
+
+(a) holatda ikkalasida ham 18 kishining hammasi omon qoldi.
+
+## Yo'llar va aravalar (12-bosqich)
+
+`scripts/transport/transport_system.gd`.
+- **Yo'l:** pastdagi "Yo'l" tugmasi, so'ng chap tugmani bosib torting. Har 5 metri 1 tosh, darhol quriladi. Uchi yaqindagi eshik yoki yo'lga o'zi yopishadi. Shu rejimda `X` sichqoncha ostidagi yo'lni o'chiradi (toshning yarmi qaytadi); xaritada boshidan bor yo'llar o'chmaydi.
+- Yo'l va maydonda hamma `ROAD_SPEED` (1.4) baravar tez yuradi, o'zingiz boshqargan odam ham. Odam uzoqqa borayotganda yo'l orqali borish tezroq bo'lsa, o'shani tanlaydi.
+- **Arava:** Aravaxona (40 o'tin + 6 tosh) 3 ta arava beradi. O'tinchi, toshkesar, dehqon (o'rimda), quruvchi va chorvador o'zi borib oladi, ishi qolmasa qaytaradi. Aravada `CART_LOADS` (3) baravar ko'p yuk ketadi: o'tinchi uchta daraxt kesib, keyin omborga boradi.
+- Yukli arava yo'lsiz joyda sekin (`CART_OFFROAD_SPEED`), yo'lda sekinlashmaydi. O'rmon va omborni yo'l bilan ulash foydali.
+- O'zingiz boshqarganda (`G`): aravaxona oldida `F` arava olish yoki qaytarish; joy bor bo'lsa, yana daraxt kesib yoki hosil o'rib to'ldirasiz.
+- Sonlar: `data/config.gd` dagi `ROAD_*` va `CART_*`.
+
+**Sinov** ((a) holat, 4 xil tasodif). Birinchi kundan aravaxona qurilsa, 3 o'tinchi bir yilda yig'gan o'tin 310-355 dan 470-540 ga oshdi, hamma omon qoldi. Aravaxonasiz, faqat xaritadagi yo'llar bilan 3 yil o'tkazilganda (kasblar o'zgartirilmaydi) ochlikdan jami 37 kishi vafot etdi, yo'l tezligi qo'shilmasdan oldin 64 kishi edi.
 
 ## Ob-havo va tovushlar
 

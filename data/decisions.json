@@ -114,7 +114,7 @@
 		"id": "sick_person",
 		"weight": "DECISION_WEIGHT_SICK", "who": "sick",
 		"cond": {},
-		"text": "Sovuqdan kasal bo'lib qoldim. Uyni yaxshi isitsam, tuzalib ketardim.",
+		"text": "Kasal bo'lib qoldim. Uyni yaxshi isitsam, tuzalib ketardim.",
 		"choices": [
 			{
 				"label": "Qo'shimcha o'tin bering", "hint": "-{ELDER_SICK_WOOD} o'tin, sog'ayadi",
@@ -124,6 +124,16 @@
 					{"type": "heal"},
 					{"type": "respect", "amount": "RESPECT_UP"},
 					{"type": "message", "text": "{name} isinib, sog'ayib ketdi"}
+				]
+			},
+			{
+				"label": "Tabib davolasin", "hint": "-{HERBS_PER_CURE} dorivor o't, sog'ayadi (tabib kerak)",
+				"needs": {"healers": 1, "herbs": "HERBS_PER_CURE"},
+				"effects": [
+					{"type": "stock_take", "kind": "herbs", "amount": "HERBS_PER_CURE"},
+					{"type": "heal"},
+					{"type": "respect", "amount": "RESPECT_UP"},
+					{"type": "message", "text": "Tabib {name}ni davoladi"}
 				]
 			},
 			{
