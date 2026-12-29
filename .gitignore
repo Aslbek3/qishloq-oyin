@@ -2,3 +2,6 @@
 *.import
 
 .claude/
+
+# yig'ilgan EXE (Godot bilan yasaladi, repoga qo'yilmaydi)
+build/

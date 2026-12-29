@@ -17,6 +17,7 @@ Tashqi asset ishlatilmagan: hamma narsa kod orqali primitiv shakllardan (Box, Pr
 
 Terminaldan: `godot --path .`
 Xatolarni tekshirish (oynasiz): `godot --headless --path . --quit-after 120`
+Windows EXE yasash (4.7.2 eksport shablonlari kerak): `godot --headless --path . --export-release Windows build/Qishloq.exe`
 
 **Interfeys ko'rinishi.** Qoramtir, yupqa oynalar va belgilar rasm faylisiz, kodda chiziladi: `scripts/ui/ui_theme.gd` (oyna, tugma, yozuv) va `scripts/ui/ui_icons.gd` (belgilar). Ranglar va o'lchamlar `data/config.gd` dagi `UI_*` da. Yangi oyna uchun `UiTheme.panel()` yoki `UiTheme.window()` ni chaqiring. Shrift kompyuterdagidan olinadi (Windows'da Segoe UI, sarlavhalar Palatino Linotype).
 
