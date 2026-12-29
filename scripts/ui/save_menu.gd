@@ -85,25 +85,50 @@ func _unhandled_input(event: InputEvent) -> void:
 # ------------------------------------------------------------
 func _build() -> void:
 	var dim := ColorRect.new()
-	dim.color = GameConfig.UI_MENU_DIM
+	dim.color = UiTheme.pal("dim")
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
-	var panel := UiTheme.framed_paper(center)[1]
+	var frames := UiTheme.framed_paper(center)
+	var panel := frames[1]
+	if UiTheme.style == "sokin":            # chap chetda, ekran bo'yi
+		frames[0].reparent(self, false)
+		frames[0].set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+		var sb: StyleBoxFlat = frames[0].get_theme_stylebox("panel")
+		sb.border_width_top = 0
+		sb.border_width_right = 1
+		sb.content_margin_left = 56
+		sb.content_margin_right = 40
+		sb.bg_color.a = 0.9
+	elif UiTheme.style == "bayroq":         # osilgan bayroq
+		frames[0].add_child(BannerTail.new())
+		center.offset_bottom = -70
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
 	col.custom_minimum_size = Vector2(GameConfig.UI_MENU_WIDTH, 0)
 	panel.add_child(col)
+	var quiet := UiTheme.style == "sokin"
+	if quiet:
+		col.alignment = BoxContainer.ALIGNMENT_CENTER
+		col.custom_minimum_size = Vector2(500, 0)
+		col.add_theme_constant_override("separation", 14)
 
 	_title = UiTheme.title("", GameConfig.UI_FONT_MENU_TITLE)
-	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if quiet or UiTheme.style == "ochiq" else HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_title)
-	col.add_child(UiTheme.divider())
+	if not quiet and UiTheme.style != "ochiq": col.add_child(UiTheme.divider())
 	_resume = UiTheme.button("", _on_resume)
 	_resume.add_theme_font_size_override("font_size", GameConfig.UI_FONT_TITLE)
 	col.add_child(_resume)
+	if quiet:
+		_resume.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	elif UiTheme.style == "ochiq":
+		var green := UiTheme.btn("normal") as StyleBoxFlat
+		green.bg_color = Color("4f8a54")
+		_resume.add_theme_stylebox_override("normal", green)
+		_resume.add_theme_color_override("font_color", Color.WHITE)
 	_rows = VBoxContainer.new()
 	_rows.add_theme_constant_override("separation", 8)
 	col.add_child(_rows)
@@ -120,6 +145,7 @@ func _build() -> void:
 	var quit := UiTheme.button("O'yindan chiqish", _on_quit)
 	for b: Button in [fresh, quit]:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if quiet: b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		bottom.add_child(b)
 
 

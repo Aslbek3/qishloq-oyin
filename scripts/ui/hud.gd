@@ -93,6 +93,10 @@ func _build_top_bar() -> void:
 	var panel := UiTheme.wood_panel(self)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	panel.custom_minimum_size = Vector2(0, GameConfig.UI_BAR_HEIGHT)
+	if UiTheme.style == "ochiq":
+		panel.offset_left = 10
+		panel.offset_right = -10
+		panel.offset_top = 8
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 5)
 	panel.add_child(col)
@@ -114,7 +118,7 @@ func _build_top_bar() -> void:
 	for item in [["wood", "O'tin"], ["stone", "Tosh"], ["tools", "Asbob"], ["wool", "Jun"], ["hay", "Pichan"], ["herbs", "Dorivor o't"], ["salt", "Tuz"], ["water", "Quduqda suv"]]:
 		_stock[item[0]] = _chip(rows[1], item[0], item[1])
 	_food = _chip(rows[2], "food", "Ovqat", "Omborda yeyishga tayyor hamma ovqat")
-	_food.add_theme_color_override("font_color", GameConfig.UI_GOLD)
+	_food.add_theme_color_override("font_color", UiTheme.pal("gold"))
 	rows[2].add_child(VSeparator.new())
 	for item in [["food", "Rezavor va go'sht", "berries"], ["wheat", "Bug'doy"], ["flour", "Un"], ["bread", "Non"], ["milk", "Sut"], ["eggs", "Tuxum"], ["dried", "Tuzlangan"]]:
 		_stock[item[0]] = _chip(rows[2], item[-1] if item.size() > 2 else item[0], item[1])
@@ -154,7 +158,7 @@ func _chip(row: HBoxContainer, icon: String, title: String, tip: String = "") ->
 func _set_stock(kind: String, amount: int) -> void:
 	var l: Label = _stock[kind]
 	l.text = str(amount)
-	(l.get_parent() as Control).modulate.a = 1.0 if amount > 0 else GameConfig.UI_ZERO_ALPHA
+	(l.get_parent() as Control).modulate.a = 1.0 if amount > 0 else float(UiTheme.pal("zero"))
 
 
 ## Yuqori o'rtada: qurilish va qish ogohlantirishlari, ostida muhrli xabarlar (har biri alohida xat).
@@ -175,7 +179,8 @@ func _build_notice_area() -> void:
 
 ## Pergament parchasi: chapda belgi, o'ngda yozuv. Boshida ko'rinmaydi.
 func _note(parent: Node, icon: String, tint: Color) -> PanelContainer:
-	var p := UiTheme.paper_panel(parent, tint)
+	var p := UiTheme.paper_panel(parent)
+	p.add_theme_stylebox_override("panel", UiTheme.note_box(icon))
 	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.visible = false
@@ -524,7 +529,7 @@ func _refresh_top() -> void:
 		for res in _build_costs[kind]:
 			var c: Dictionary = _build_costs[kind][res]
 			var lack: bool = int(stock[res]) < int(c["need"])
-			(c["label"] as Label).add_theme_color_override("font_color", GameConfig.UI_LACK if lack else GameConfig.UI_CREAM)
+			(c["label"] as Label).add_theme_color_override("font_color", UiTheme.pal("lack") if lack else UiTheme.pal("ok"))
 			enough = enough and not lack
 		(_build_buttons[kind].get_child(0) as Control).modulate.a = 1.0 if enough else 0.75
 

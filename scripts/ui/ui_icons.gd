@@ -94,6 +94,7 @@ static func get_icon(kind: String, size: int) -> Texture2D:
 		var img := Image.new()
 		if kind == "empty" or img.load_svg_from_string(svg, size / 24.0) != OK:
 			img = Image.create_empty(size, size, false, Image.FORMAT_RGBA8)
+		_restyle(img, kind)
 		_cache[key] = ImageTexture.create_from_image(img)
 	return _cache[key]
 
@@ -104,3 +105,19 @@ static func building(kind: String) -> String:
 
 static func profession(prof: int) -> String:
 	return PROFESSIONS.get(prof, "people")
+
+
+## SINOV: "sokin" uslubida belgilar bir rangli; "ochiq"da boshqaruv belgilari to'q.
+static func _restyle(img: Image, kind: String) -> void:
+	var control := kind in ["pause", "speed1", "speed2", "speed3", "menu", "plus", "minus", "close", "arrow_down"]
+	if UiTheme.style == "bayroq" or (UiTheme.style == "ochiq" and not control) or kind in ["warning", "frost", "knob"]:
+		return
+	for y in range(img.get_height()):
+		for x in range(img.get_width()):
+			var c := img.get_pixel(x, y)
+			if c.a <= 0.0: continue
+			var lum := c.get_luminance()
+			if UiTheme.style == "ochiq":
+				img.set_pixel(x, y, Color(Color("3d4347"), c.a * smoothstep(0.03, 0.3, lum)))
+			else:
+				img.set_pixel(x, y, Color(Color("dcd6c6").darkened(clampf(0.75 - lum, 0.0, 0.45)), c.a * smoothstep(0.02, 0.16, lum)))
