@@ -10,7 +10,7 @@ Belgilar: `[x]` tayyor va repoda, `[ ]` hali repoda yo'q.
 - [x] **Aholi:** 5 oila, 18 kishi; har birining ismi, yoshi, oilasi va uyi bor
 - [x] **Kasblar:** o'tinchi, teruvchi, quruvchi, toshkesar, dehqon, ovchi, tegirmonchi, novvoy, temirchi, chorvador, tabib
 - [x] **Resurslar:** o'tin, tosh, rezavor va go'sht, bug'doy, un, non, asbob, sut, tuxum, jun, pichan, dorivor o't
-- [x] **Qurilish:** kulba, tosh uy, ombor, bozor, ovchi kulbasi, tegirmon, novvoyxona, temirchilik, tovuqxona, qo'yxona, sigirxona, Tabib uyi, dala; binoni buzish
+- [x] **Qurilish:** kulba, tosh uy, ombor, bozor, ovchi kulbasi, quduq, tegirmon, novvoyxona, temirchilik, tovuqxona, qo'yxona, sigirxona, Tabib uyi, dala; binoni buzish
 - [x] **Yangi oila:** yangi uyga voyaga yetgan farzand ko'chib, oila ochadi
 - [x] **Kun va tun:** kun tartibi, oy, mash'alalar, deraza nuri, fonuslar
 - [x] **To'rt fasl:** qor, barglar rangi, ekish va o'rim vaqti
@@ -25,6 +25,8 @@ Belgilar: `[x]` tayyor va repoda, `[ ]` hali repoda yo'q.
 - [x] **Chorva:** tovuq, qo'y, sigir; tuxum, jun, sut va go'sht beradi, ko'payadi, qishda pichan yeydi; jundan issiq kiyim
 - [x] **Saqlash va yuklash:** menyu (`M`), 3 ta saqlash joyi, har o'yin kunida va oyna yopilganda avto-saqlash
 - [x] **Voqealar:** qurg'oqchilik, yong'in, bo'rilar; `data/events.json` jadvalida
+- [x] **Quduq va suv:** oilalar (bolalar ham) quduqdan uyiga suv tashiydi, suvsiz odam chanqab sekinlashadi; yangi quduq qurish mumkin
+- [x] **Yong'inni o'chirish:** ombor yonganda odamlar quduqdan suv tashib o'chiradi; o'zingiz ham suv olib sepa olasiz
 - [x] **Hosil bayrami:** hosil yig'ib olingach yiliga bir marta, hamma maydonga chiqadi
 - [x] **Qishloq oqsoqoli:** odamlar 11 xil muammo bilan keladi, siz qaror qilasiz; qarorlar hurmatni, hurmat esa ish tezligini o'zgartiradi
 - [x] **Tabib va dorivor o'tlar:** isitma uydoshlarga yuqadi; tabib o't terib, kasallarni uyida davolaydi; qishga dori g'amlanadi
@@ -34,7 +36,6 @@ Belgilar: `[x]` tayyor va repoda, `[ ]` hali repoda yo'q.
 
 ## G'oyalar (hali tasdiqlanmagan)
 
-- Quduq va suv: suv ham kundalik ehtiyoj bo'ladi
 - Maktab va shogirdlik: bolalar kasb o'rganadi
 - Yo'llar va aravalar: yuk tezroq tashiladi
 - Omborda ovqatning buzilishi

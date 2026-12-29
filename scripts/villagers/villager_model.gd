@@ -744,6 +744,13 @@ func _cargo(kind: String) -> void:
 			for k in range(3):
 				_limb(Vector3(-0.1 + 0.1 * k, 0.7, -0.16), Vector3(0.08 - 0.08 * k, 1.12, -0.17), 0.013, 0.013, t, Slot.PAINT, GameConfig.TOOL_WOOD_COLOR, 1.0, 5, 4)
 				_box(Vector3(0.08 - 0.08 * k, 1.12, -0.17), Vector3(0.12, 0.05, 0.04), t, Slot.PAINT, col, Vector3.ZERO, true)
+		"water":                                   # yelkada obkash, ikki uchida chelak
+			_limb(Vector3(-0.4, 0.99, -0.13), Vector3(0.4, 0.99, -0.13), 0.018, 0.018, t, Slot.PAINT, GameConfig.TOOL_WOOD_COLOR, 1.0, 6, 4)
+			for s in [-0.38, 0.38]:
+				_limb(Vector3(s, 0.62, -0.13), Vector3(s, 0.99, -0.13), 0.006, 0.006, t, Slot.PAINT, GameConfig.LEATHER_COLOR, 1.0, 4, 0)
+				_limb(Vector3(s, 0.42, -0.13), Vector3(s, 0.62, -0.13), 0.08, 0.1, t, Slot.PAINT, GameConfig.TOOL_WOOD_COLOR, 1.0, 10, 6)
+				_limb(Vector3(s, 0.615, -0.13), Vector3(s, 0.625, -0.13), 0.088, 0.088, t, Slot.PAINT, col, 1.0, 10, 0)
+			return                                 # tasma kerak emas
 		"milk":                                    # yog'och chelak
 			_limb(Vector3(0, 0.76, -0.2), Vector3(0, 0.96, -0.2), 0.085, 0.1, t, Slot.PAINT, GameConfig.TOOL_WOOD_COLOR, 1.0, 12, 6)
 			_limb(Vector3(0, 0.955, -0.2), Vector3(0, 0.965, -0.2), 0.088, 0.088, t, Slot.PAINT, col, 1.0, 12, 0)

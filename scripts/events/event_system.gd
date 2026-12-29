@@ -172,6 +172,11 @@ func _effect_crop_loss(fx: Dictionary) -> void:
 	_loss += roundi(before - colony.expected_harvest())
 
 
+## Yong'in: olov shu kuni kunduzi chiqadi, odamlar suv bilan o'chiradi (FireSystem).
+func _effect_ignite(_fx: Dictionary) -> void:
+	colony.fire.schedule()
+
+
 ## Ombordan aniq miqdor sarflanadi. kind "edible" = istalgan ovqat (arzonidan boshlab).
 func _effect_stock_take(fx: Dictionary) -> void:
 	_loss += _take(fx["kind"], int(_num(fx["amount"])))

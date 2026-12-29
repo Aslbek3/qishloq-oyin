@@ -129,7 +129,11 @@ Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstant
     │   ├── marriage_policy.gd    ← nikoh qoidasining bazaviy klassi
     │   └── mono_policy.gd        ← bazaviy qoida: bir er, bir xotin
     ├── events/
-    │   └── event_system.gd       ← voqealar jadvalini o'qiydi, shartni tekshiradi, ta'sirni bajaradi
+    │   ├── event_system.gd       ← voqealar jadvalini o'qiydi, shartni tekshiradi, ta'sirni bajaradi
+    │   ├── fire_system.gd        ← yong'in: olov kuchi, yongan o'tin, yordamchilar
+    │   └── fire_visual.gd        ← olov, tutun va yorug'i
+    ├── water/
+    │   └── water_system.gd       ← quduqlar, uydagi suv, chanqoq
     ├── elder/
     │   └── elder_system.gd       ← oqsoqolga murojaatlar, qarorlar, hurmat
     ├── livestock/
@@ -257,9 +261,9 @@ Eslatma: o'yin mexanikasi (odamlar uyga qaytishi) eski `NIGHT_START`/`NIGHT_END`
 
 | Holat | Kasblar | Dastlabki 18 kishidan omon qolgani |
 |---|---|---|
-| (a) yetarli | 3 o'tinchi, 4 teruvchi, 3 dehqon (3 ta 12x12 dala), 1 ovchi, 1 quruvchi | 18/18 (hammasida); 2-5 bola tug'ildi, ovqat zaxirasi eng ko'pi 290-390 |
-| (b) dehqonsiz va ovchisiz | 5 o'tinchi, 3 teruvchi, 1 quruvchi, 1 toshkesar | 1/18, qolganlari ochlikdan vafot etdi |
-| (c) o'tinsiz | 9 teruvchi, o'tinchi yo'q, o'tin 0 | 3-7/18, ovqat mo'l, lekin qishda sovuq va kasallikdan vafot etdi |
+| (a) yetarli | 3 o'tinchi, 4 teruvchi, 3 dehqon (3 ta 12x12 dala), 1 ovchi, 1 quruvchi | 18/18 (hammasida); 2-5 bola tug'ildi, ovqat zaxirasi eng ko'pi 280-390 |
+| (b) dehqonsiz va ovchisiz | 5 o'tinchi, 3 teruvchi, 1 quruvchi, 1 toshkesar | 0-2/18, qolganlari ochlikdan vafot etdi |
+| (c) o'tinsiz | 9 teruvchi, o'tinchi yo'q, o'tin 0 | 2-7/18, ovqat mo'l, lekin qishda sovuq va kasallikdan vafot etdi |
 
 Muvozanat `data/config.gd` dagi "5-BOSQICH B" blokida (ratsion, hosildorlik, issiqlik tezliklari, narxlar).
 
@@ -317,9 +321,26 @@ Dala endi bug'doy beradi. Bug'doyni shundayligicha yesa ham bo'ladi (1 bug'doy =
 
 **Sinov** (3 yil, 3x, oila hayoti qo'shilishidan oldin, har holat 4 xil tasodif bilan; kasblar o'zgartirilmaydi va oqsoqolga murojaatlar javobsiz qoladi). Uchala molxona birinchi kundan qurilib, 2 teruvchi chorvador qilinsa, 3 yilda jami 10 kishi ochlikdan vafot etdi va qishloqda 18-24 kishi qoldi. Chorvasiz (a) holatda 32 kishi vafot etdi va 14-20 kishi qoldi. Birinchi yozda esa ovqat 0 gacha tushdi: molxonani birinchi hosildan keyin qurgan ma'qul.
 
-## Tabib va dorivor o'tlar (10-bosqich)
+## Quduq, suv va yong'in (10-bosqich)
 
-`scripts/health/health_system.gd`, sonlar `data/config.gd` dagi "10-BOSQICH" blokida.
+**Suv** (`scripts/water/water_system.gd`).
+- Har odam kuniga `WATER_PER_PERSON` suv ichadi (kechki ovqat bilan, uyidagi idishdan). Suvni oila a'zolari quduqdan uyga tashiydi: avval 8 yoshdan katta bolalar va bo'sh kattalar, ishchi esa faqat uyda bugunga suv qolmaganda yoki tushga yaqin.
+- Suvsiz qolgan odam chanqaydi va `THIRST_SPEED` baravar sekin yuradi va ishlaydi. Chanqoqdan o'lmaydi.
+- Quduqda 80 suv bor, kuniga 40-60 qo'shiladi (yozda eng kam). Maydondagi bitta quduq taxminan 40 kishiga yetadi, keyin yangi **Quduq** quring (8 o'tin + 14 tosh). Yangi quduqni uylar va omborga yaqin qo'yish yo'lni qisqartiradi.
+- Qurg'oqchilikda quduqlar `DROUGHT_DRY_DAYS` kun sekin to'ladi.
+
+**Yong'in** (`scripts/events/fire_system.gd`). Voqea chiqqan kuni 10:00 da omborlardan biri yona boshlaydi. Olov o'zi kuchayadi va o'tinni asta yoqadi. Atrofdagi kattalar (`FIRE_MAX_HELPERS` tagacha) ishini qo'yib, quduqdan suv tashib o'chiradi.
+
+| Holat (sinov, omborda 200 o'tin) | Yongan o'tin |
+|---|---|
+| Odamlar suv tashisa | odatda 10-20% |
+| Hech kim o'chirmasa | 40% |
+
+Yomg'ir olovni pasaytiradi. Quduq qurib qolsa yong'inni o'chirish cho'ziladi va zarar oshadi. O'zingiz boshqarganda (`G`): quduq yonida `F` suv olish, uy eshigida `F` quyish, yonayotgan ombor yonida `F` sepish.
+
+## Tabib va dorivor o'tlar (11-bosqich)
+
+`scripts/health/health_system.gd`, sonlar `data/config.gd` dagi "11-BOSQICH" blokida.
 
 - **Isitma** (yangi): bir odamga kuniga 0,3-1,2% ehtimol bilan boshlanadi, qishda ko'proq. Uydoshlariga yuqadi, kasal sekin ishlaydi, davolanmasa 4 kunda o'zi o'tadi va bir yil qaytalamaydi. Faqat och, sovqotgan yoki keksa odam isitmadan o'lishi mumkin. O'chirish uchun `FEVER_CHANCE_PER_DAY` dagi hamma sonni 0 qiling.
 - **Dorivor o't:** qishloq atrofida 26 joyda binafsha gulli tuplar o'sadi. Terilgach 5 kunda qaytadi, qishda yo'qoladi, shuning uchun dori qishga yozda va kuzda g'amlanadi.
@@ -329,7 +350,7 @@ Dala endi bug'doy beradi. Bug'doyni shundayligicha yesa ham bo'ladi (1 bug'doy =
 
 ## Ob-havo va tovushlar
 
-- **Ob-havo** (`weather_system.gd`): har kuni `WEATHER_CHANCE` ehtimol bilan 4-11 soatlik yog'in bo'ladi: kuz oxiri va qishda qor, qolgan vaqtda yomg'ir. Osmon bulutlanadi, yer va yo'llar ho'l bo'lib qorayadi, keyin quriydi. Yuqori panelda fasl yonida yoziladi. Hosil, sovuq va ishga ta'sir qilmaydi. Qurg'oqchilikdan keyin `DROUGHT_DRY_DAYS` kun yomg'ir yog'maydi.
+- **Ob-havo** (`weather_system.gd`): har kuni `WEATHER_CHANCE` ehtimol bilan 4-11 soatlik yog'in bo'ladi: kuz oxiri va qishda qor, qolgan vaqtda yomg'ir. Osmon bulutlanadi, yer va yo'llar ho'l bo'lib qorayadi, keyin quriydi. Yuqori panelda fasl yonida yoziladi. Hosil, sovuq va ishga ta'sir qilmaydi, faqat yomg'ir yong'inni pasaytiradi. Qurg'oqchilikdan keyin `DROUGHT_DRY_DAYS` kun yomg'ir yog'maydi.
 - **Tezlik:** tomchilar bitta MultiMesh, joyini shader hisoblaydi, protsessor har kadr zarra hisoblamaydi. Sekinlashsa `FALL_AMOUNT` ni kamaytiring.
 - **Tovushlar:** audio fayl yo'q, hammasi o'yin ochilganda fon oqimida hosil qilinadi: yomg'ir, shamol, 4 xil qush, odamlar g'ovuri. Qushlar kunduzi daraxtlarda sayraydi (bahorda ko'p, qishda kam, yog'inda jim). G'ovur bozor yonida ish vaqtida va maydonda odam yig'ilganda eshitiladi, yaqinlashsangiz kuchayadi. Pauzada hammasi jim.
 - **Balandlik:** menyudagi (`M`) "Tovush balandligi". U `user://sozlamalar.cfg` da turadi, saqlanmalarga bog'liq emas.
@@ -363,13 +384,13 @@ Yangi holat qo'shganda:
 
 | Voqea | Qachon | Ta'siri |
 |---|---|---|
-| Qurg'oqchilik | yozda, ekilgan dala bo'lsa | daladagi hosilning 25% i nobud bo'ladi |
-| Yong'in | yoz va kuzda, omborda 30+ o'tin bo'lsa | o'tinning 20% i yonadi |
+| Qurg'oqchilik | yozda, ekilgan dala bo'lsa | daladagi hosilning 25% i nobud bo'ladi, quduqlar 4 kun sekin to'ladi |
+| Yong'in | yoz va kuzda, omborda 30+ o'tin bo'lsa | 10:00 da ombor yonadi, odamlar suv bilan o'chiradi; o'tinning 40% igacha yonadi |
 | Bo'rilar | qishda, omborda 30+ rezavor va go'sht bo'lsa | shuning 15% i yo'qoladi |
 | Hosil bayrami | kuzda, hosil to'liq o'rilgach, 8+ kunlik ovqat bo'lsa | har odamga 1 qo'shimcha ovqat, to'qlik va hurmat oshadi; 13:00 dan hamma maydonda |
 
 - Jadval qatori: `{id, weight, cond, effects}`. Sonlar o'rniga `data/config.gd` dagi doimiy nomi turadi (`EVENT_*`).
-- `cond`: `seasons` (SPRING, SUMMER, AUTUMN, WINTER) va `min` (`day`, `population`, `planted_fields` yoki mahsulot nomi; to'liq ro'yxat `EventSystem.METRICS`), `yearly: true` = tasodifsiz, yiliga bir marta. `effects`: `message`, `stock_loss`, `crop_loss`, `stock_take`, `pantry_aid`, `coins`, `respect`, `heal`, `warmth`, `job`, `tax`, `regrow`, `dry`, `gather`, `feast`; har biriga `chance` (ehtimol) qo'shsa bo'ladi.
+- `cond`: `seasons` (SPRING, SUMMER, AUTUMN, WINTER) va `min` (`day`, `population`, `planted_fields` yoki mahsulot nomi; to'liq ro'yxat `EventSystem.METRICS`), `yearly: true` = tasodifsiz, yiliga bir marta. `effects`: `message`, `stock_loss`, `crop_loss`, `stock_take`, `pantry_aid`, `coins`, `respect`, `heal`, `warmth`, `job`, `tax`, `regrow`, `dry`, `gather`, `feast`, `ignite` (yong'in); har biriga `chance` (ehtimol) qo'shsa bo'ladi.
 - Yangi turdagi ta'sir uchun `event_system.gd` ga bitta `_effect_<nom>()` funksiyasi qo'shiladi.
 
 **Qishloq oqsoqoli** (`data/decisions.json`, `scripts/elder/elder_system.gd`). Oqsoqol o'yinchining o'zi.

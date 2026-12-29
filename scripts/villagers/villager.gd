@@ -4,10 +4,10 @@ extends Node3D
 ## Ma'lumot (ism, yosh, oila) `data: VillagerData` da — bu yerda emas.
 
 enum State { INDOORS, WAITING, MOVING, WORKING }
-enum Goal { NONE, HOME, TREE, BUSH, STORAGE, WANDER, ROCK, PICKUP, DELIVER, BUILD, FIELD, HUNT, MARKET, INPUT, WORKSHOP, TOOL, AUDIENCE, GATHER, VISIT, PEN, HAY, HERB, PATIENT }
-enum Cargo { NONE, WOOD, FOOD, STONE, WHEAT, FLOUR, BREAD, TOOLS, MILK, EGGS, WOOL, HAY, HERBS }
+enum Goal { NONE, HOME, TREE, BUSH, STORAGE, WANDER, ROCK, PICKUP, DELIVER, BUILD, FIELD, HUNT, MARKET, INPUT, WORKSHOP, TOOL, AUDIENCE, GATHER, VISIT, PEN, HAY, WELL, POUR, DOUSE, HERB, PATIENT }
+enum Cargo { NONE, WOOD, FOOD, STONE, WHEAT, FLOUR, BREAD, TOOLS, MILK, EGGS, WOOL, HAY, WATER, HERBS }
 
-## Yuk turi -> Colony dagi resurs nomi.
+## Yuk turi -> Colony dagi resurs nomi. Suv omborga tushmaydi, shuning uchun bu yerda yo'q.
 const CARGO_KINDS := {Cargo.WOOD: "wood", Cargo.FOOD: "food", Cargo.STONE: "stone", Cargo.WHEAT: "wheat",
 	Cargo.FLOUR: "flour", Cargo.BREAD: "bread", Cargo.TOOLS: "tools",
 	Cargo.MILK: "milk", Cargo.EGGS: "eggs", Cargo.WOOL: "wool", Cargo.HAY: "hay", Cargo.HERBS: "herbs"}
@@ -31,6 +31,8 @@ var _field_mode: String = ""            # "plant" yoki "harvest"
 var _field_m2: float = 0.0              # band qilingan bo'lak (m2)
 var workshop: Workshop = null           # hunarmand: biriktirilgan ustaxona
 var _pen: AnimalPen = null              # chorvador: band qilingan molxona
+var _well: Well = null                  # suv olinadigan quduq
+var fighting_fire: bool = false         # yong'in o'chiryapti
 var _herb: int = -1                     # band qilingan dorivor o't
 var patient_home: Building = null       # tabib: davolagani borayotgan uyi
 var _at_wedding: bool = false           # yig'in turi: to'y (aks holda janjal)
@@ -169,7 +171,7 @@ func _tool_name() -> String:
 				return "basket"
 			Goal.HAY:
 				return "sickle"
-			Goal.PEN, Goal.GATHER, Goal.VISIT, Goal.MARKET:
+			Goal.PEN, Goal.GATHER, Goal.VISIT, Goal.MARKET, Goal.WELL, Goal.DOUSE:
 				return ""                 # qo'li bo'sh
 			Goal.WORKSHOP:
 				return "hammer" if data.profession == VillagerData.Profession.SMITH else ""
@@ -205,6 +207,8 @@ func _work_of_goal() -> int:
 			return VillagerModel.Work.STRIKE if _field_mode == "plant" else VillagerModel.Work.BEND
 		Goal.HUNT:
 			return VillagerModel.Work.BOW
+		Goal.DOUSE:
+			return VillagerModel.Work.STRIKE
 		Goal.MARKET, Goal.VISIT:
 			return VillagerModel.Work.TALK
 		Goal.GATHER:
@@ -219,7 +223,7 @@ func _refresh_look() -> void:
 	var look := {
 		"female": data.female, "child": data.is_child(), "elder": is_elder(), "job": data.profession,
 		"style": int(_trait(6) * 3.0), "tool": _tool_name() if cargo == Cargo.NONE else "",
-		"cargo": CARGO_KINDS.get(cargo, "")}
+		"cargo": "water" if cargo == Cargo.WATER else CARGO_KINDS.get(cargo, "")}
 	if look != _look:
 		_look = look
 		_visual.mesh = VillagerModel.mesh_for(look)
@@ -355,12 +359,20 @@ func on_death() -> void:
 
 
 func _decide() -> void:
+	if cargo == Cargo.WATER:
+		_carry_water()
+		return
 	if cargo != Cargo.NONE:
 		if _carrying_for_site and _site_valid():
 			_go_deliver()
 		elif not (carries_input() and _go_workshop()):
 			_go_storage()
 		return
+	fighting_fire = colony.fire.wants_help(self)
+	if fighting_fire:
+		if _seek_well():
+			return
+		fighting_fire = false
 	if colony.elder.expects(data.id):
 		_seek_audience()
 		return
@@ -375,6 +387,8 @@ func _decide() -> void:
 		return
 	if colony.events.is_gathering():
 		_gather()
+		return
+	if colony.water.wants_fetch(data) and _seek_well():
 		return
 	if data.tool_left <= 0.0 and colony.tools > 0 and VillagerData.uses_tool(data.profession) and _seek_tool():
 		return
@@ -419,6 +433,40 @@ func _gather() -> void:
 	var p := Vector2.from_angle(_rng.randf() * TAU) * r
 	if not _start_move(Vector3(p.x, 0.0, p.y), Goal.WANDER):
 		_wait(GameConfig.IDLE_WAIT_MIN)
+
+
+## Suvga boradi. Hamma quduq quruq yoki yo'l bo'lmasa false.
+func _seek_well() -> bool:
+	_well = colony.water.nearest_well(position)
+	return _well != null and _start_move(_well.spot_near(position), Goal.WELL)
+
+
+func is_fetching_water() -> bool:
+	return not fighting_fire and (goal == Goal.WELL or cargo == Cargo.WATER)
+
+
+## Chelakdagi suvni yong'inga, u bo'lmasa uyiga olib boradi.
+func _carry_water() -> void:
+	fighting_fire = fighting_fire and colony.fire.is_active()
+	if fighting_fire:
+		var b := colony.fire.building()
+		var spot := b.global_transform * (b.get_door_position() + Vector3(_rng.randf_range(-b.footprint.x, b.footprint.x) * 0.4, 0.0, 0.0))
+		if _start_move(spot, Goal.DOUSE):
+			return
+		fighting_fire = false
+	if not _start_move(_home_door(), Goal.POUR):
+		_deposit_cargo()
+		_wait(1.0)
+
+
+## Yong'in chiqdi: yaqindagi qo'li bo'sh odam ishini tashlab boradi, yuklisi avval yukini topshiradi.
+func call_to_fire() -> void:
+	if controlled or cargo != Cargo.NONE or goal == Goal.HOME or state == State.INDOORS:
+		return
+	if colony.fire.wants_help(self):
+		_release_job()
+		fighting_fire = true
+		_wait(0.1)
 
 
 func _seek_tree() -> void:
@@ -827,6 +875,9 @@ func _go_storage() -> void:
 	if controlled:
 		_wait(0.0)             # yukni o'yinchi o'zi olib boradi
 		return
+	if cargo == Cargo.WATER:
+		_carry_water()
+		return
 	# qurilish uchun olingan material omborga qaytayotgan bo'lsa, "yo'ldagi material" hisobini tozalaymiz
 	if _carrying_for_site and _site != null and is_instance_valid(_site):
 		var k := "wood" if cargo == Cargo.WOOD else "stone"
@@ -894,10 +945,15 @@ func _release_job() -> void:
 	_leave_patient()
 	if cargo == Cargo.NONE:
 		_release_site()
+		fighting_fire = false
 
 
 ## Yukni omborga topshiradi; o'zi ishlab topgan mahsulot uchun oilasi haq oladi.
 func _deposit_cargo() -> void:
+	if cargo == Cargo.WATER:
+		colony.water.add_home(data, cargo_amount)      # suv omborga emas, uyga
+		_clear_cargo()
+		return
 	colony.deposit(cargo, cargo_amount)
 	if not _cargo_from_stock:
 		colony.economy.pay_delivery(data, cargo, cargo_amount)
@@ -1021,7 +1077,17 @@ func _arrived() -> void:
 			state = State.WORKING
 			_timer = GameConfig.SHOP_TIME
 			_face_market()
-		Goal.STORAGE:
+		Goal.WELL:
+			state = State.WORKING
+			_timer = GameConfig.WATER_TIME
+			if is_instance_valid(_well):
+				_face_point(_well.global_position)
+		Goal.DOUSE:
+			state = State.WORKING
+			_timer = GameConfig.FIRE_DOUSE_TIME
+			if colony.fire.is_active():
+				_face_point(colony.fire.building().global_position)
+		Goal.STORAGE, Goal.POUR:
 			_deposit_cargo()
 			_wait(0.3)
 		Goal.INPUT:
@@ -1092,6 +1158,10 @@ func _arrived() -> void:
 				_wait(0.2)
 		_:
 			_wait(_rng.randf_range(GameConfig.IDLE_WAIT_MIN, GameConfig.IDLE_WAIT_MAX))
+
+
+func _face_point(p: Vector3) -> void:
+	rotation.y = atan2(p.x - position.x, p.z - position.z)
 
 
 func _face_market() -> void:
@@ -1187,6 +1257,15 @@ func _process_working(dt: float) -> void:
 		Goal.VISIT:
 			_wait(0.5)
 			return
+		Goal.WELL:
+			_draw_water()
+			return
+		Goal.DOUSE:
+			if colony.fire.is_active():
+				colony.fire.douse(cargo_amount)
+				_clear_cargo()
+			_wait(0.1)
+			return
 		Goal.WORKSHOP:
 			_finish_craft()
 		Goal.PEN:
@@ -1265,6 +1344,18 @@ func _process_working(dt: float) -> void:
 			cargo_amount = berries
 	_update_pack()
 	_go_storage()
+
+
+## Chelaklar to'ldi (quduq quruq bo'lib chiqsa, bo'sh qaytadi).
+func _draw_water() -> void:
+	var want := GameConfig.FIRE_BUCKET if fighting_fire else colony.water.carry_amount(data)
+	var n := _well.draw_water(want) if is_instance_valid(_well) else 0
+	_well = null
+	if n > 0:
+		cargo = Cargo.WATER
+		cargo_amount = n
+		_update_pack()
+	_wait(0.1 if n > 0 else 1.0)
 
 
 func _enter_home() -> void:
@@ -1381,6 +1472,17 @@ func control_pen(pen: AnimalPen) -> bool:
 	return true
 
 
+func control_well(w: Well) -> void:
+	_well = w
+	goal = Goal.WELL
+	_arrived()
+
+
+func control_douse() -> void:
+	goal = Goal.DOUSE
+	_arrived()
+
+
 func control_hay() -> void:
 	goal = Goal.HAY
 	_arrived()
@@ -1440,6 +1542,10 @@ func describe_state() -> String:
 					return "Molxonada ishlayapti"
 				Goal.HAY:
 					return "Pichan o'ryapti"
+				Goal.WELL:
+					return "Quduqdan suv olyapti"
+				Goal.DOUSE:
+					return "Yong'inni o'chiryapti"
 				Goal.HERB:
 					return "Dorivor o't teryapti"
 				Goal.PATIENT:
@@ -1484,6 +1590,12 @@ func describe_state() -> String:
 					return "Molxonaga ketyapti"
 				Goal.HAY:
 					return "Pichan o'rgani ketyapti"
+				Goal.WELL:
+					return "Yong'inga suv olgani ketyapti" if fighting_fire else "Suvga ketyapti"
+				Goal.POUR:
+					return "Uyiga suv olib ketyapti"
+				Goal.DOUSE:
+					return "Yong'inga suv olib ketyapti"
 				Goal.HERB:
 					return "Dorivor o't tergani ketyapti"
 				Goal.PATIENT:

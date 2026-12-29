@@ -57,6 +57,7 @@ func _process(delta: float) -> void:
 	if _last_hour >= 0.0:
 		if _crossed(_last_hour, h, GameConfig.MEAL_HOUR):
 			_feed_all()
+			colony.water.drink_all()
 		if _crossed(_last_hour, h, GameConfig.HEAT_HOUR):
 			_stoke_all()
 			_give_coats()

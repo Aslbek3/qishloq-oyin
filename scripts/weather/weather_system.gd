@@ -2,6 +2,7 @@ class_name WeatherSystem
 extends Node
 ## Ob-havo: har kuni yarim tunda shu kunning yog'ini (yomg'ir yoki qor) tanlanadi.
 ## Faqat ko'rinish va tovush uchun: hosil, sovuq va ishga ta'sir qilmaydi.
+## Istisno: yomg'ir yong'inni pasaytiradi (FireSystem), qurg'oqchilikda quduqlar sekin to'ladi (WaterSystem).
 ## Ko'rsatadi: Precipitation (tomchilar), atmosphere.gd (bulut), SeasonVisuals (ho'l yer), Ambience (tovush).
 
 const HOURS := 24.0

@@ -6,7 +6,7 @@
 		"effects": [
 			{"type": "crop_loss", "share": "EVENT_DROUGHT_CROP_LOSS"},
 			{"type": "dry", "days": "DROUGHT_DRY_DAYS"},
-			{"type": "message", "text": "Qurg'oqchilik: daladagi hosilning bir qismi qurib qoldi (-{loss} bug'doy)"}
+			{"type": "message", "text": "Qurg'oqchilik: hosilning bir qismi quridi (-{loss} bug'doy), quduqlar sekin to'lyapti"}
 		]
 	},
 	{
@@ -14,8 +14,7 @@
 		"weight": "EVENT_FIRE_WEIGHT",
 		"cond": {"seasons": ["SUMMER", "AUTUMN"], "min": {"wood": "EVENT_FIRE_MIN_WOOD"}},
 		"effects": [
-			{"type": "stock_loss", "kind": "wood", "share": "EVENT_FIRE_WOOD_LOSS"},
-			{"type": "message", "text": "Yong'in: omborda o'tin yondi (-{loss} o'tin)"}
+			{"type": "ignite"}
 		]
 	},
 	{

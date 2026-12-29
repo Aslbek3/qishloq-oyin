@@ -207,6 +207,7 @@ const BUILD_DEFS := {
 	"barn": {"name": "Ombor", "wood": 40, "stone": 0, "time": 55.0},
 	"hunter": {"name": "Ovchi kulbasi", "wood": 30, "stone": 0, "time": 45.0},
 	"market": {"name": "Bozor", "wood": 25, "stone": 5, "time": 45.0},
+	"well": {"name": "Quduq", "wood": 8, "stone": 14, "time": 40.0},
 	"mill": {"name": "Tegirmon", "wood": 35, "stone": 12, "time": 60.0},
 	"bakery": {"name": "Novvoyxona", "wood": 20, "stone": 18, "time": 50.0},
 	"smithy": {"name": "Temirchilik", "wood": 25, "stone": 16, "time": 50.0},
@@ -216,7 +217,7 @@ const BUILD_DEFS := {
 	"healer": {"name": "Tabib uyi", "wood": 25, "stone": 6, "time": 45.0},
 }
 # Qurilish paneli qatorlari ("field" = dala)
-const BUILD_ROWS := [["hut", "stone", "barn", "market", "field"], ["hunter", "mill", "bakery", "smithy", "healer"], ["coop", "sheepfold", "cowshed"]]
+const BUILD_ROWS := [["hut", "stone", "barn", "market", "well", "field"], ["hunter", "mill", "bakery", "smithy", "healer"], ["coop", "sheepfold", "cowshed"]]
 const BUILD_CARRY := 10               # quruvchi bir safarda ko'taradigan material
 const BUILD_MAX_WORKERS := 3          # bitta qurilishda bir vaqtda ishlovchilar
 const BUILD_MAX_HEIGHT_DIFF := 0.8    # poydevor ostida ruxsat etilgan balandlik farqi
@@ -629,7 +630,8 @@ const CLOTHES_BAKER := Color("c98f5a")
 const CLOTHES_SMITH := Color("3a3436")
 const CARGO_COLORS := {"wood": WOOD_WALL_COLOR, "stone": STONE_WALL_COLOR, "food": Color("7a2f3a"),
 	"wheat": Color("c9a640"), "flour": Color("ddd6c4"), "bread": Color("a8692f"), "tools": Color("4b5057"),
-	"milk": Color("e6e2d6"), "eggs": Color("d8bd94"), "wool": Color("cfc8b8"), "hay": HAY_COLOR, "herbs": HERB_LEAF_COLOR}
+	"milk": Color("e6e2d6"), "eggs": Color("d8bd94"), "wool": Color("cfc8b8"), "hay": HAY_COLOR,
+	"water": Color("3f7f9c"), "herbs": HERB_LEAF_COLOR}
 const EMBER_COLOR := Color("ff7a2a")  # o'choq va qo'ra olovi
 
 # ============================================================
@@ -680,7 +682,49 @@ const COW_SPOT_COLOR := Color("d9d0c0")
 const COW_UDDER_COLOR := Color("c99a8c")
 
 # ============================================================
-# 10-BOSQICH: ISITMA, DORIVOR O'TLAR VA TABIB
+# 10-BOSQICH: QUDUQ, SUV VA YONG'INNI O'CHIRISH
+# ============================================================
+const WELL_CAPACITY := 80.0           # bitta quduqdagi eng ko'p suv
+const WELL_REFILL_PER_DAY := [60.0, 40.0, 50.0, 50.0]   # kuniga to'ladi (bahor, yoz, kuz, qish)
+const DROUGHT_WELL_FACTOR := 0.4      # qurg'oqchilikda to'lish shuncha baravar
+const WELL_SPOT_RADIUS := 2.6         # odam quduq markazidan shuncha narida turadi
+const WATER_TIME := 2.5               # chelaklarni to'ldirish (sekund)
+
+const WATER_PER_PERSON := 1           # bir odam kuniga
+const WATER_CARRY_ADULT := 12         # bir safarda (yo'l uzoq, shuning uchun bir necha kunlik)
+const WATER_CARRY_CHILD := 6
+const WATER_CHILD_AGE := 8            # shu yoshdan bolalar ham suv tashiydi
+const WATER_HOME_START := 8           # yangi oila uyidagi suv
+const WATER_HOME_DAYS := 4            # uydagi idishlarga shuncha kunlik suv sig'adi
+const WATER_KEEP_DAYS := 2            # bola va bo'sh odam shundan kam qolsa boradi
+const WATER_WORKERS_FROM_HOUR := 11.0 # oilada bo'sh odam bo'lsa, ishchi shu soatgacha kutadi
+const WATER_TO_HOUR := 17.0
+const THIRST_SPEED := 0.8             # chanqagan odam tezligi
+
+# --- Yong'in: ombordagi o'tin yonadi ---
+const FIRE_SEED_OFFSET := 2525
+const FIRE_HOUR := 10.0               # olov shu soatda chiqadi
+const FIRE_START := 30.0              # boshlang'ich kuchi (0..100)
+const FIRE_GROW_PER_HOUR := 6.0
+const FIRE_RAIN_PER_HOUR := 14.0      # kuchli yomg'ir olovni soatiga shuncha pasaytiradi
+const FIRE_LOSS_PER_HOUR := 0.07      # olov 100 bo'lganda soatiga yonadigan o'tin ulushi
+const FIRE_MAX_LOSS := 0.4            # hech kim o'chirmasa jami shuncha ulush yonadi
+const FIRE_BUCKET := 10               # o'chiruvchi bir safarda olib keladigan suv
+const FIRE_DOUSE_PER_WATER := 2.5     # 1 suv olovni shuncha pasaytiradi
+const FIRE_DOUSE_TIME := 1.5          # sepish (sekund)
+const FIRE_MAX_HELPERS := 10
+const FIRE_CALL_RADIUS := 45.0        # shu masofadagi kattalar yordamga yuguradi
+const FIRE_HEIGHT := 4.0              # olov boshlanadigan balandlik
+const FIRE_FLAME_AMOUNT := 36
+const FIRE_SMOKE_AMOUNT := 24
+const FIRE_COLOR_LOW := Color("ffb02e")
+const FIRE_COLOR_HIGH := Color("c8320f")
+const FIRE_SMOKE_COLOR := Color(0.16, 0.15, 0.15, 0.6)
+const FIRE_LIGHT_ENERGY := 4.0
+const FIRE_LIGHT_RADIUS := 16.0
+
+# ============================================================
+# 11-BOSQICH: ISITMA, DORIVOR O'TLAR VA TABIB
 # ============================================================
 const HEALTH_SEED_OFFSET := 4141
 
@@ -723,6 +767,8 @@ const HERB_FLOWER_COLOR := Color("8f6fb8")
 const CONTROL_TREE_REACH := 2.4       # daraxtni shu masofadan kesish mumkin (metr)
 const CONTROL_HERB_REACH := 2.2       # dorivor o'tgacha masofa
 const CONTROL_STORAGE_REACH := 3.0    # ombor eshigigacha masofa (yukni topshirish)
+const CONTROL_WELL_REACH := 4.0       # quduq markazigacha masofa
+const CONTROL_FIRE_REACH := 7.0       # yonayotgan bino markazigacha masofa
 const CONTROL_NAV_TOLERANCE := 0.15   # yurish chegarasidan shuncha chiqishga ruxsat (sirpanish silliq bo'lishi uchun)
 const CONTROL_CAM_DISTANCE := 13.0
 const CONTROL_CAM_MIN_DISTANCE := 6.0
@@ -750,7 +796,6 @@ const EVENT_DROUGHT_MIN_FIELDS := 1   # kamida shuncha ekilgan dala bo'lsa
 const EVENT_DROUGHT_CROP_LOSS := 0.25 # hosilning nobud bo'ladigan ulushi
 const EVENT_FIRE_WEIGHT := 1.0
 const EVENT_FIRE_MIN_WOOD := 30       # shundan kam o'tin bo'lsa yong'in chiqmaydi
-const EVENT_FIRE_WOOD_LOSS := 0.2
 const EVENT_WOLVES_WEIGHT := 1.0
 const EVENT_WOLVES_MIN_FOOD := 30
 const EVENT_WOLVES_FOOD_LOSS := 0.15

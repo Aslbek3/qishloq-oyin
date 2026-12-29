@@ -32,6 +32,8 @@ var events: EventSystem
 var livestock: LivestockSystem
 var elder: ElderSystem
 var family_life: FamilyLifeSystem
+var water: WaterSystem
+var fire: FireSystem
 var health: HealthSystem
 var weather: WeatherSystem
 var road_segments: Array = []             # [Vector2 a, Vector2 b] — qurilish tekshiruvi uchun
@@ -133,6 +135,14 @@ func setup(p_clock: GameClock, p_nature: VillageNature, p_terrain: VillageTerrai
 	family_life.name = "FamilyLife"
 	add_child(family_life)
 	family_life.setup(self)
+	water = WaterSystem.new()
+	water.name = "Water"
+	add_child(water)
+	water.setup(self)
+	fire = FireSystem.new()
+	fire.name = "Fire"
+	add_child(fire)
+	fire.setup(self)
 	health = HealthSystem.new()
 	health.name = "Health"
 	add_child(health)
@@ -523,6 +533,8 @@ func find_build_job() -> Dictionary:
 
 func _update_warning() -> void:
 	var texts: Array[String] = []
+	if fire.is_active():
+		texts.append(fire.warning())
 	var active := 0
 	var builders := 0
 	for v in villagers:
@@ -548,6 +560,7 @@ func _update_warning() -> void:
 		notes.append("Uy yetishmayapti: yangi oila va bolalarga joy yo'q")
 	notes.append_array(_craft_notes())
 	notes.append_array(livestock.warnings())
+	notes.append_array(water.warnings())
 	notes.append_array(health.warnings())
 	forecast_warning = "\n".join(notes)
 
