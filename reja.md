@@ -6,7 +6,7 @@ Belgilar: `[x]` tayyor va repoda, `[ ]` hali repoda yo'q.
 
 ## Qilingan
 
-- [x] **Qishloq va tabiat:** yer, o'rmon, toshlar, yo'llar, uylar, ombor, quduq
+- [x] **Qishloq va tabiat:** yer, o'rmon, soy, toshlar, yo'llar, uylar, ombor, quduq
 - [x] **Aholi:** 5 oila, 18 kishi; har birining ismi, yoshi, oilasi va uyi bor
 - [x] **Kasblar:** o'tinchi, teruvchi, quruvchi, toshkesar, dehqon, ovchi, tegirmonchi, novvoy, temirchi, chorvador, tabib, tuzlovchi, muallim
 - [x] **Resurslar:** o'tin, tosh, rezavor va go'sht, bug'doy, un, non, asbob, sut, tuxum, jun, pichan, dorivor o't, tuz, tuzlangan ovqat
@@ -35,7 +35,8 @@ Belgilar: `[x]` tayyor va repoda, `[ ]` hali repoda yo'q.
 - [x] **Maktab va shogirdlik:** 10 yoshdan bola ustaga ergashib kasbini o'rganadi, 14 yoshda shu kasbni oladi; maktabda savod chiqaradi; tajribali usta 30% gacha tez ishlaydi
 - [x] **Ob-havo va tovushlar:** yomg'ir, qor, bulut va ho'l yer; qushlar, shamol, yomg'ir va bozor shovqini (hammasi kodda hosil qilinadi); balandligi menyuda
 - [x] **Odamlar ko'rinishi:** yaxlit gavda, yuz, soch-soqol, har kasbning kiyimi va asbobi, orqada yuk; yurish, ish, o'yin tushish harakati
-- [x] **Interfeys ko'rinishi:** menyu, tepa taxta, xabarlar va oynalar o'rta asr uslubida (yog'och, pergament, mum muhr, belgilar), hammasi kodda chiziladi
+- [x] **Interfeys ko'rinishi:** qoramtir, yupqa uslub: ingichka tepa qator, nomli zaxira ro'yxati, bo'limli qurilish paneli, yirik yozuvli menyu; hammasi kodda chiziladi
+- [x] **Xarita ko'rinishi:** o'rta asr Yevropa qishlog'i: egri ko'cha va so'qmoqlar, sinchli uylar, tomorqa va devorlar, soy va ko'prik, uzoq tepalar; xarita 280×280 m, daraxt qurilishga xalaqit bermaydi
 - [x] **Ssenariylarga tayyorgarlik:** nikoh qoidasi, ko'payish va voqealar alohida ulanadigan qilindi (variantlarning o'zi hali yo'q)
 
 ## G'oyalar (hali tasdiqlanmagan)

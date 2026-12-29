@@ -21,6 +21,7 @@ var _clock: GameClock
 var _soil_mat: StandardMaterial3D
 var _crop_mat: StandardMaterial3D
 var _mm: MultiMesh
+static var _wheat: ArrayMesh
 var _count: int = 0
 var _base_y: float = 0.0
 var _last_vis_key: int = -1
@@ -32,46 +33,40 @@ func setup(center: Vector2, p_size: Vector2, y: float, clock: GameClock) -> void
 	size = p_size
 	_clock = clock
 	position = Vector3(center.x, y, center.y)
-	_base_y = 0.06
+	_base_y = GameConfig.FURROW_HEIGHT * 0.5
 	_rng.seed = int(center.x * 100.0) + int(center.y * 13.0)
 
 	_soil_mat = StandardMaterial3D.new()
 	_soil_mat.albedo_color = GameConfig.FIELD_SOIL_COLOR
 	_soil_mat.roughness = 1.0
+	_soil_mat.vertex_color_use_as_albedo = true
 	var soil := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(size.x, 0.1, size.y)
-	soil.mesh = box
+	soil.mesh = _furrow_mesh()
 	soil.material_override = _soil_mat
-	soil.position = Vector3(0, 0.0, 0)
 	soil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(soil)
 
 	# ekinlar: qatorlar bo'ylab
-	var cone := CylinderMesh.new()
-	cone.top_radius = 0.0
-	cone.bottom_radius = 0.17
-	cone.height = 0.8
-	cone.radial_segments = 5
-	cone.rings = 1
 	_crop_mat = StandardMaterial3D.new()
 	_crop_mat.albedo_color = GameConfig.FIELD_CROP_YOUNG
 	_crop_mat.roughness = 1.0
+	_crop_mat.vertex_color_use_as_albedo = true
+	_crop_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mm = MultiMesh.new()
 	_mm.transform_format = MultiMesh.TRANSFORM_3D
-	_mm.mesh = cone
-	var nx := int(floor((size.x - 1.0) / 1.1)) + 1
-	var nz := int(floor((size.y - 1.0) / 0.8)) + 1
+	_mm.mesh = _wheat_mesh()
+	var nx := int(floor((size.x - 0.6) / GameConfig.CROP_ROW)) + 1
+	var nz := int(floor((size.y - 0.6) / GameConfig.CROP_STEP)) + 1
 	_count = nx * nz
 	_mm.instance_count = _count
 	var i := 0
 	for ix in range(nx):
 		for iz in range(nz):
-			var x := -size.x * 0.5 + 0.5 + ix * 1.1
-			var z := -size.y * 0.5 + 0.5 + iz * 0.8
+			var x := -size.x * 0.5 + 0.3 + ix * GameConfig.CROP_ROW
+			var z := -size.y * 0.5 + 0.3 + iz * GameConfig.CROP_STEP
 			x += _rng.randf_range(-0.08, 0.08)
 			z += _rng.randf_range(-0.08, 0.08)
-			_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(1, 0.001, 1)), Vector3(x, _base_y, z)))
+			_mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, _rng.randf() * TAU), Vector3(x, _base_y, z)))
 			i += 1
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = _mm
@@ -83,6 +78,60 @@ func setup(center: Vector2, p_size: Vector2, y: float, clock: GameClock) -> void
 	if _clock.season == 0:
 		plant_left = area()
 	_update_visual(true)
+
+
+## Jo'yaklar: qator-qator marza, cheti yerga tushib ketadi.
+func _furrow_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rows := maxi(2, roundi(size.x / GameConfig.CROP_ROW))
+	var step := size.x / rows
+	var parts := maxi(2, ceili(size.y / 2.0))
+	var h := GameConfig.FURROW_HEIGHT
+	for j in range(parts + 1):
+		var z := -size.y * 0.5 + size.y * j / parts
+		var edge := -0.12 if j == 0 or j == parts else 0.0
+		for i in range(rows * 2 + 1):
+			var up := i % 2 == 1
+			var y := (h if up else 0.02) + edge + _rng.randf_range(-0.02, 0.02)
+			if i == 0 or i == rows * 2:
+				y = -0.12
+			var k := (1.15 if up else 0.62) * _rng.randf_range(0.88, 1.12)
+			st.set_color(Color(k, k, k))
+			st.add_vertex(Vector3(-size.x * 0.5 + i * step * 0.5 + _rng.randf_range(-0.05, 0.05), y, z))
+	var n := rows * 2 + 1
+	for j in range(parts):
+		for i in range(n - 1):
+			var v := j * n + i
+			for q in [v, v + 1, v + n, v + 1, v + n + 1, v + n]:
+				st.add_index(q)
+	st.generate_normals()
+	return st.commit()
+
+
+## Bir tup bug'doy: ingichka poyalar va boshoqlar; y = 0 dan 0.85 gacha.
+static func _wheat_mesh() -> ArrayMesh:
+	if _wheat != null:
+		return _wheat
+	var own := RandomNumberGenerator.new()
+	own.seed = 3
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(12):
+		var a := i * 2.4
+		var o := Vector3(cos(a), 0, sin(a)) * (0.06 + 0.034 * i)
+		var side := Vector3(-sin(a), 0, cos(a))
+		var lean := Vector3(cos(a), 0, sin(a)) * 0.13
+		var h := own.randf_range(0.62, 0.8)
+		var top := o + lean + Vector3(0, h, 0)
+		var ear := top + lean * 0.5 + Vector3(0, 0.13, 0)
+		for v: Array in [[o - side * 0.022, 0.45], [top, 0.95], [o + side * 0.022, 0.45],
+				[top - side * 0.026 - Vector3(0, 0.12, 0), 1.0], [ear, 1.3], [top + side * 0.026 - Vector3(0, 0.12, 0), 1.0]]:
+			st.set_color(Color(v[1], v[1], v[1]))
+			st.set_normal((Vector3.UP + lean * 2.0).normalized())
+			st.add_vertex(v[0])
+	_wheat = st.commit()
+	return _wheat
 
 
 ## Dehqonlar yuklangach bo'lakni yangidan band qiladi; qolganlari ko'rinish uchun.
@@ -226,8 +275,7 @@ func _update_visual(force: bool) -> void:
 			_crop_mat.albedo_color = GameConfig.FIELD_CROP_RIPE
 	for i in range(_count):
 		var t := _mm.get_instance_transform(i)
-		t.basis = Basis.from_scale(Vector3(1.0, s, 1.0))
-		t.origin.y = _base_y + 0.4 * s
+		t.basis = Basis(t.basis.x.normalized(), Vector3.UP * s, t.basis.z.normalized())
 		_mm.set_instance_transform(i, t)
 	# o'rim davomida ekinlar oxiridan kamayib boradi
 	if state == State.EMPTY and not stubble:

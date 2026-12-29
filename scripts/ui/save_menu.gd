@@ -8,6 +8,12 @@ var rig: CameraRig
 var player: PlayerControl
 
 var _title: Label
+var _subtitle: Label
+var _page: PanelContainer
+var _kind: String = ""             # ochiq sahifa
+var _page_items: Dictionary = {}   # sahifa -> ro'yxatdagi tugma
+var _save_item: Button
+var _volume: Control
 var _rows: VBoxContainer
 var _note: Label
 var _resume: Button
@@ -50,10 +56,13 @@ func _notification(what: int) -> void:
 
 func open() -> void:
 	_note.text = ""
-	_title.text = "Qishloq" if _at_start else "Menyu"
-	_resume.text = "Oxirgi o'yinni davom ettirish" if _at_start else "O'yinga qaytish (Esc)"
+	_subtitle.text = "O'rta asr qishlog'i" if _at_start else "%d-yil, %s. %d kishi" % [colony.clock.year, colony.clock.season_name(), colony.alive_count()]
+	_resume.text = "Davom ettirish" if _at_start else "O'yinga qaytish"
+	_save_item.visible = not _at_start
+	_kind = ""
 	_refresh()
 	visible = true
+	_show_game_ui.call_deferred(false)
 	get_tree().paused = true
 
 
@@ -61,7 +70,17 @@ func close() -> void:
 	_disarm()
 	visible = false
 	_at_start = false
+	_show_game_ui(true)
 	get_tree().paused = false
+
+
+## Menyu ochiqligida o'yin yozuvlari yashirinadi (FPS ko'rsatkichi menyudan ustida, u qoladi).
+func _show_game_ui(on: bool) -> void:
+	if on == visible:
+		return                     # kechiktirilgan chaqiruvgacha menyu yopilgan yoki qayta ochilgan
+	for n in get_parent().get_children():
+		if n is CanvasLayer and n.layer < layer:
+			n.visible = on
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -85,68 +104,86 @@ func _unhandled_input(event: InputEvent) -> void:
 # ------------------------------------------------------------
 func _build() -> void:
 	var dim := ColorRect.new()
-	dim.color = UiTheme.pal("dim")
+	dim.color = GameConfig.UI_MENU_DIM
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-	var frames := UiTheme.framed_paper(center)
-	var panel := frames[1]
-	if UiTheme.style == "sokin":            # chap chetda, ekran bo'yi
-		frames[0].reparent(self, false)
-		frames[0].set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
-		var sb: StyleBoxFlat = frames[0].get_theme_stylebox("panel")
-		sb.border_width_top = 0
-		sb.border_width_right = 1
-		sb.content_margin_left = 56
-		sb.content_margin_right = 40
-		sb.bg_color.a = 0.9
-	elif UiTheme.style == "bayroq":         # osilgan bayroq
-		frames[0].add_child(BannerTail.new())
-		center.offset_bottom = -70
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 10)
-	col.custom_minimum_size = Vector2(GameConfig.UI_MENU_WIDTH, 0)
-	panel.add_child(col)
-	var quiet := UiTheme.style == "sokin"
-	if quiet:
-		col.alignment = BoxContainer.ALIGNMENT_CENTER
-		col.custom_minimum_size = Vector2(500, 0)
-		col.add_theme_constant_override("separation", 14)
+	# chapdan qorayib keladigan soya: qishloq o'ngda ko'rinib turadi
+	var shade := Gradient.new()
+	shade.set_color(0, GameConfig.UI_MENU_SHADE)
+	shade.set_color(1, Color(GameConfig.UI_MENU_SHADE, 0.0))
+	shade.add_point(0.35, Color(GameConfig.UI_MENU_SHADE, 0.85))
+	var tex := GradientTexture2D.new()
+	tex.gradient = shade
+	var rect := TextureRect.new()
+	rect.texture = tex
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(rect)
 
-	_title = UiTheme.title("", GameConfig.UI_FONT_MENU_TITLE)
-	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if quiet or UiTheme.style == "ochiq" else HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(_title)
-	if not quiet and UiTheme.style != "ochiq": col.add_child(UiTheme.divider())
-	_resume = UiTheme.button("", _on_resume)
-	_resume.add_theme_font_size_override("font_size", GameConfig.UI_FONT_TITLE)
-	col.add_child(_resume)
-	if quiet:
-		_resume.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	elif UiTheme.style == "ochiq":
-		var green := UiTheme.btn("normal") as StyleBoxFlat
-		green.bg_color = Color("4f8a54")
-		_resume.add_theme_stylebox_override("normal", green)
-		_resume.add_theme_color_override("font_color", Color.WHITE)
-	_rows = VBoxContainer.new()
-	_rows.add_theme_constant_override("separation", 8)
-	col.add_child(_rows)
-	_note = UiTheme.label("", 15)
-	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(_note)
-	col.add_child(UiTheme.divider())
-	col.add_child(_volume_row())
-	var bottom := HBoxContainer.new()
-	bottom.add_theme_constant_override("separation", 10)
-	col.add_child(bottom)
-	var fresh := UiTheme.button("Yangi qishloq", Callable())
+	var margin := MarginContainer.new()
+	margin.theme = UiTheme.theme()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", int(GameConfig.UI_MENU_LEFT))
+	margin.add_theme_constant_override("margin_right", int(GameConfig.UI_MENU_LEFT))
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(margin)
+	var row := UiTheme.hbox(margin, 0)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var col := UiTheme.vbox(row, 4)
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_child(UiTheme.title("Qishloq", GameConfig.UI_FONT_MENU_TITLE))
+	_subtitle = UiTheme.dim_label("", 16)
+	col.add_child(_subtitle)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 22)
+	col.add_child(gap)
+	_resume = _item(col, "", _on_resume)
+	_save_item = _item(col, "Saqlash", _show_page.bind("save"))
+	_page_items["save"] = _save_item
+	_page_items["load"] = _item(col, "Yuklash", _show_page.bind("load"))
+	var fresh := _item(col, "Yangi qishloq", Callable())
 	fresh.pressed.connect(_on_new.bind(fresh))
-	var quit := UiTheme.button("O'yindan chiqish", _on_quit)
-	for b: Button in [fresh, quit]:
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if quiet: b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		bottom.add_child(b)
+	_page_items["sound"] = _item(col, "Tovush", _show_page.bind("sound"))
+	_item(col, "O'yindan chiqish", _on_quit)
+	for key in _page_items:
+		(_page_items[key] as Button).toggle_mode = true
+
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(spacer)
+	_page = UiTheme.window(row)
+	_page.custom_minimum_size = Vector2(GameConfig.UI_MENU_PAGE_WIDTH, 0)
+	_page.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var body := UiTheme.vbox(_page, 9)
+	var head := UiTheme.hbox(body, 0)
+	_title = UiTheme.title("")
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(_title)
+	head.add_child(UiTheme.close_button(_show_page.bind("")))
+	_rows = UiTheme.vbox(body, 7)
+	_volume = _volume_row()
+	body.add_child(_volume)
+	_note = UiTheme.label("")
+	_note.add_theme_color_override("font_color", GameConfig.UI_GOLD)
+	body.add_child(_note)
+
+
+func _item(col: VBoxContainer, text: String, action: Callable) -> Button:
+	var b := UiTheme.button(text, action)
+	b.theme_type_variation = "MenuItem"
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	col.add_child(b)
+	return b
+
+
+## O'ngdagi sahifa: "save", "load", "sound" yoki "" (yopiq). Ochiq sahifa yana bosilsa yopiladi.
+func _show_page(kind: String) -> void:
+	_kind = "" if kind == _kind else kind
+	_note.text = ""
+	_refresh()
 
 
 func _volume_row() -> HBoxContainer:
@@ -168,34 +205,37 @@ func _volume_row() -> HBoxContainer:
 
 func _refresh() -> void:
 	_disarm()
+	_page.visible = _kind != ""
+	for key in _page_items:
+		(_page_items[key] as Button).set_pressed_no_signal(key == _kind)
+	_title.text = {"": "", "save": "Saqlash", "load": "Yuklash", "sound": "Tovush"}[_kind]
+	_volume.visible = _kind == "sound"
+	_rows.visible = _kind == "save" or _kind == "load"
 	for c in _rows.get_children():
 		_rows.remove_child(c)
 		c.queue_free()
 	for slot in SaveGame.slot_names():
 		var h := SaveGame.read_header(slot)
 		var manual := slot != SaveGame.AUTO and slot != SaveGame.PREVIOUS
-		if h.is_empty() and not manual:
+		if not manual and (h.is_empty() or _kind == "save"):
 			continue
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		var strip := PanelContainer.new()
-		strip.theme_type_variation = "Row"
-		_rows.add_child(strip)
-		strip.add_child(row)
-		var slot_name := UiTheme.label(_slot_title(slot))
-		slot_name.theme_type_variation = "Bold"
-		row.add_child(slot_name)
-		var info := UiTheme.dim_label(_describe(h))
-		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(info)
-		if manual and not _at_start:
-			var save := UiTheme.button("Saqlash", Callable())
-			save.pressed.connect(_on_save.bind(save, slot, not h.is_empty()))
-			row.add_child(save)
-		var load_btn := UiTheme.button("Yuklash", Callable())
-		load_btn.disabled = h.is_empty()
-		load_btn.pressed.connect(_on_load.bind(load_btn, slot))
-		row.add_child(load_btn)
+		var card := PanelContainer.new()
+		card.theme_type_variation = "Row"
+		_rows.add_child(card)
+		var row := UiTheme.hbox(card, 10)
+		var text := UiTheme.vbox(row, 0)
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		text.add_child(UiTheme.bold(_slot_title(slot), 16))
+		text.add_child(UiTheme.dim_label(_describe(h)))
+		var b := UiTheme.button("Saqlash" if _kind == "save" else "Yuklash")
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		b.theme_type_variation = "Main"
+		if _kind == "save":
+			b.pressed.connect(_on_save.bind(b, slot, not h.is_empty()))
+		else:
+			b.disabled = h.is_empty()
+			b.pressed.connect(_on_load.bind(b, slot))
+		row.add_child(b)
 
 
 func _slot_title(slot: String) -> String:
@@ -212,7 +252,7 @@ func _describe(h: Dictionary) -> String:
 		return "bo'sh"
 	var bias: int = Time.get_time_zone_from_system()["bias"]
 	var t := Time.get_datetime_dict_from_unix_time(int(h["saved_at"]) + bias * 60)
-	return "%d-yil, %s (%d-kun), %d kishi   [%02d.%02d.%d %02d:%02d]" % [h["year"], GameConfig.SEASON_NAMES[h["season"]],
+	return "%d-yil, %s (%d-kun), %d kishi    [%02d.%02d.%d %02d:%02d]" % [h["year"], GameConfig.SEASON_NAMES[h["season"]],
 		int(h["season_day"]) + 1, h["people"], t["day"], t["month"], t["year"], t["hour"], t["minute"]]
 
 
@@ -260,6 +300,8 @@ func _on_load(b: Button, slot: String) -> void:
 func _load(slot: String) -> void:
 	var err := SaveGame.load_slot(slot, get_tree())
 	if err != "":
+		_kind = "load"             # xato yozuvi shu sahifada ko'rinadi
+		_refresh()
 		_note.text = "Yuklanmadi: %s" % err
 
 

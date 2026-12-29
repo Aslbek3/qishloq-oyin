@@ -13,9 +13,9 @@ func build() -> void:
 	var w := GameConfig.MARKET_SIZE.x
 	var h := GameConfig.MARKET_SIZE.y
 	var d := GameConfig.MARKET_SIZE.z
-	var wood_mat := make_material(GameConfig.WOOD_WALL_COLOR)
+	var wood_mat := make_surface(GameConfig.WOOD_WALL_COLOR, Surfaces.Kind.PLANK)
 	var dark_mat := make_material(GameConfig.WOOD_DARK_COLOR)
-	var floor_mat := make_material(GameConfig.STONE_DARK_COLOR)
+	var floor_mat := make_surface(GameConfig.STONE_DARK_COLOR, Surfaces.Kind.STONE)
 	var goods := [make_material(GameConfig.HAY_COLOR), make_material(Color("7a2f3a")), make_material(Color("6d7a35"))]
 
 	add_box(Vector3(w, 0.16, d), Vector3(0, 0.08, 0), floor_mat)

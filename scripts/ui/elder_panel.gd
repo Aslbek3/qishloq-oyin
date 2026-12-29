@@ -136,7 +136,7 @@ func _clear_mark() -> void:
 # Ko'rinish
 # ------------------------------------------------------------
 func _build_notice() -> void:
-	_notice = UiTheme.paper_panel(self)
+	_notice = UiTheme.panel(self)
 	_notice.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_notice.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_notice.offset_left = -GameConfig.UI_GAP
@@ -165,23 +165,22 @@ func _build_window() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
-	var frame := UiTheme.framed_paper(center)
-	_window = frame[0]
+	_window = UiTheme.window(center)
 	_window.visible = false
 	_window.custom_minimum_size = Vector2(GameConfig.ELDER_WINDOW_WIDTH, 0)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
-	frame[1].add_child(col)
+	_window.add_child(col)
 	var head := HBoxContainer.new()
 	col.add_child(head)
 	_title = UiTheme.title("")
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(_title)
 	head.add_child(UiTheme.button("Keyinroq", _on_later))
-	col.add_child(UiTheme.divider())
-	_text = UiTheme.label("", 18)
+	col.add_child(HSeparator.new())
+	_text = UiTheme.label("", 17)
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_text.custom_minimum_size = Vector2(GameConfig.ELDER_WINDOW_WIDTH - 90.0, 0)
+	_text.custom_minimum_size = Vector2(GameConfig.ELDER_WINDOW_WIDTH - 60.0, 0)
 	col.add_child(_text)
 	_choices = VBoxContainer.new()
 	_choices.add_theme_constant_override("separation", 6)

@@ -21,22 +21,20 @@ func build() -> void:
 	var rise := GameConfig.BARN_ROOF_HEIGHT
 	var foot_h := 0.3
 
-	var wall_mat := make_material(GameConfig.WOOD_BARN_COLOR)
+	var wall_mat := make_surface(GameConfig.WOOD_BARN_COLOR, Surfaces.Kind.PLANK)
 	var dark_mat := make_material(GameConfig.WOOD_DARK_COLOR)
-	var gate_mat := make_material(GameConfig.WOOD_DOOR_COLOR)
-	var stone_mat := make_material(GameConfig.STONE_DARK_COLOR)
-	var roof_mat := make_material(GameConfig.ROOF_BARN_COLOR)
-	var hay_mat := make_material(GameConfig.HAY_COLOR)
+	var gate_mat := make_surface(GameConfig.WOOD_DOOR_COLOR, Surfaces.Kind.PLANK)
+	var stone_mat := make_surface(GameConfig.STONE_DARK_COLOR, Surfaces.Kind.STONE)
+	var roof_mat := make_surface(GameConfig.THATCH_OLD_COLOR, Surfaces.Kind.THATCH)
+	var hay_mat := make_surface(GameConfig.HAY_COLOR, Surfaces.Kind.THATCH)
 
 	add_box(Vector3(w + 0.2, foot_h, d + 0.2), Vector3(0, foot_h * 0.5, 0), stone_mat)
 	add_box(Vector3(w, h, d), Vector3(0, foot_h + h * 0.5, 0), wall_mat)
 
-	# vertikal taxta chiziqlari (old va orqa)
-	var count := int(w)
-	for i in range(count + 1):
-		var x := -w * 0.5 + i * (w / count)
+	for i in range(6):                             # tirgak ustunlar
+		var x := -w * 0.5 + i * w / 5.0
 		for sz in [-1.0, 1.0]:
-			add_box(Vector3(0.12, h, 0.06), Vector3(x, foot_h + h * 0.5, sz * (d * 0.5 + 0.02)), dark_mat)
+			add_box(Vector3(0.2, h, 0.16), Vector3(x, foot_h + h * 0.5, sz * (d * 0.5 + 0.04)), dark_mat)
 
 	add_gabled_roof(w, d, rise, foot_h + h, 0.5, roof_mat, wall_mat, true)
 

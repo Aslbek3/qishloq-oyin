@@ -375,7 +375,7 @@ func _flat_distance(a: Vector3, b: Vector3) -> float:
 # Izoh paneli
 # ------------------------------------------------------------
 func _build_hint() -> void:
-	_hint_panel = UiTheme.paper_panel(self)
+	_hint_panel = UiTheme.panel(self)
 	_hint_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_hint_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_hint_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN

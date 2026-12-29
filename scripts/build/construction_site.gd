@@ -152,6 +152,8 @@ func _update_visual() -> void:
 		building.scale = Vector3.ONE
 		for part in _parts:
 			(part["mi"] as MeshInstance3D).visible = true
+		_parts.clear()
+		building.merge_baked()
 		return
 	building.scale = Vector3(1.0, lerpf(0.12, 1.0, smoothstep(0.0, 1.0, p)), 1.0)
 	for part in _parts:

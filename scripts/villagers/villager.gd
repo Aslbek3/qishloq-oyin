@@ -359,8 +359,9 @@ func _should_be_home() -> bool:
 	var dist := Vector2(position.x - door.x, position.z - door.z).length() * 1.4
 	var hour_seconds := GameConfig.DAY_LENGTH_SECONDS / 24.0
 	var lead := dist / (GameConfig.WALK_SPEED * maxf(data.speed_factor(), 0.3)) / hour_seconds
-	# bayram va dam olish kuni maydonda kechroq qolishadi
-	return h + lead >= (GameConfig.GATHER_UNTIL if colony.events.is_gathering() else _home_hour)
+	# bayram, dam olish kuni va o'zi chaqirilgan to'yda kechroq qolishadi
+	var late := colony.events.is_gathering() or not colony.family_life.gathering_of(data).is_empty()
+	return h + lead >= (GameConfig.GATHER_UNTIL if late else _home_hour)
 
 
 func _process(delta: float) -> void:

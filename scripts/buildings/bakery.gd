@@ -18,23 +18,19 @@ func build() -> void:
 	var h := 2.4
 	var foot_h := 0.3
 	var x0 := -0.9                    # uy chaproqda, tandir o'ngda
-	var wall_mat := make_material(Color("a5967a"))
-	var stone_mat := make_material(GameConfig.STONE_DARK_COLOR)
+	var wall_mat := make_surface(GameConfig.DAUB_COLOR, Surfaces.Kind.PLASTER)
+	var stone_mat := make_surface(GameConfig.STONE_DARK_COLOR, Surfaces.Kind.STONE)
 	var clay_mat := make_material(Color("8f5f42"))
 	var wood_mat := make_material(GameConfig.WOOD_DARK_COLOR)
 	var door_mat := make_material(GameConfig.WOOD_DOOR_COLOR)
 	var glass_mat := make_material(GameConfig.GLASS_COLOR, 0.3)
-	var roof_mat := make_material(GameConfig.THATCH_COLOR)
+	var roof_mat := make_surface(GameConfig.THATCH_COLOR, Surfaces.Kind.THATCH)
 	var bread_mat := make_material(GameConfig.CARGO_COLORS["bread"])
 
 	add_box(Vector3(footprint.x, foot_h, d + 0.1), Vector3(0, foot_h * 0.5, 0), stone_mat)
 	add_box(Vector3(w, h, d - 0.3), Vector3(x0, foot_h + h * 0.5, 0), wall_mat)
-	for sx in [-1.0, 1.0]:
-		for sz in [-1.0, 1.0]:
-			add_box(Vector3(0.18, h, 0.18), Vector3(x0 + sx * w * 0.5, foot_h + h * 0.5, sz * (d - 0.3) * 0.5), wood_mat)
-	var roof := add_prism(Vector3(w + 0.8, 1.7, d + 0.5), Vector3(x0, foot_h + h + 0.85, 0), roof_mat)
-	roof.name = "Roof"
-	add_snow_prism(Vector3(w + 0.8, 1.7, d + 0.5), Vector3(x0, foot_h + h + 0.85, 0))
+	add_timber_frame(w, d - 0.3, h, foot_h, wood_mat, Vector3(x0, 0, 0))
+	add_gabled_roof(w, d - 0.3, 2.4, foot_h + h, 0.4, roof_mat, wall_mat, false, Vector3(x0, 0, 0))
 
 	var front := (d - 0.3) * 0.5
 	add_door(Vector3(x0 + 0.9, foot_h, front), 0.0, Vector2(1.0, 1.75), wood_mat, door_mat)
@@ -55,7 +51,7 @@ func build() -> void:
 	_add_mesh(dome, Vector3(ox, foot_h + 0.7, 0.2), clay_mat)
 	_ember = make_ember_material()
 	add_box(Vector3(0.6, 0.45, 0.2), Vector3(ox, foot_h + 0.95, 1.02), _ember)
-	var top := 3.6
+	var top := 4.2
 	add_box(Vector3(0.6, top - foot_h, 0.6), Vector3(ox, foot_h + (top - foot_h) * 0.5, -0.9), stone_mat)
 	chimney_top = Vector3(ox, top + 0.15, -0.9)
 

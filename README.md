@@ -18,7 +18,9 @@ Tashqi asset ishlatilmagan: hamma narsa kod orqali primitiv shakllardan (Box, Pr
 Terminaldan: `godot --path .`
 Xatolarni tekshirish (oynasiz): `godot --headless --path . --quit-after 120`
 
-**Interfeys ko'rinishi.** Yog'och taxta, pergament va belgilar rasm faylisiz, kodda chiziladi: `scripts/ui/ui_theme.gd` (to'qima, tugma, yozuv) va `scripts/ui/ui_icons.gd` (belgilar). Ranglar va o'lchamlar `data/config.gd` dagi `UI_*` da. Yangi oyna uchun `UiTheme.wood_panel()` yoki `UiTheme.paper_panel()` ni chaqiring. Shrift kompyuterdagidan olinadi (Windows'da Palatino Linotype).
+**Interfeys ko'rinishi.** Qoramtir, yupqa oynalar va belgilar rasm faylisiz, kodda chiziladi: `scripts/ui/ui_theme.gd` (oyna, tugma, yozuv) va `scripts/ui/ui_icons.gd` (belgilar). Ranglar va o'lchamlar `data/config.gd` dagi `UI_*` da. Yangi oyna uchun `UiTheme.panel()` yoki `UiTheme.window()` ni chaqiring. Shrift kompyuterdagidan olinadi (Windows'da Segoe UI, sarlavhalar Palatino Linotype).
+
+Tepa qatorda aholi, ovqat, xazina, hurmat, fasl va tezlik; chapda ombordagi narsalar (yo'g'i yozilmaydi); pastda qurilish uch bo'limda, ochiq bo'lim yana bosilsa yopiladi. Menyu (`M`) ochilganda o'yin yozuvlari yashirinadi.
 
 **FPS va grafika.** O'ng pastki chetda FPS doim ko'rinib turadi. Grafika sifati `data/config.gd` dagi `GFX_*` da va o'rnatilgan videokartaga (Intel Iris Xe) moslangan: katta oynada 3D qism ko'pi bilan `GFX_MAX_3D_PIXELS` pikselda chiziladi, yozuvlar to'liq aniqlikda qoladi. Kuchli kompyuterda shu qiymatlarni oshirish mumkin.
 
@@ -88,7 +90,7 @@ Odam muammo bilan kelganda o'ngda eslatma chiqadi va uning boshida sariq undov b
 | Joylashtirish | chap tugma (rejim yoqiq qoladi — ketma-ket bir nechta qo'yish mumkin) |
 | Bekor qilish / rejimdan chiqish | o'ng tugma yoki `Esc` |
 
-Arvoh bino: **yashil** = qurish mumkin, **qizil** = mumkin emas (sababi panel ustidagi xatda yoziladi: daraxt, tosh, boshqa bino, yo'l, maydon, qiya yer, xarita chegarasi). Eshik boshida markazga qaraydi.
+Arvoh bino: **yashil** = qurish mumkin, **qizil** = mumkin emas (sababi panel ustidagi xatda yoziladi: tosh, boshqa bino, yo'l, maydon, soy bo'yi, qiya yer, xarita chegarasi). Joy band bo'lsa, arvoh `BUILD_SNAP` metr ichidagi eng yaqin bo'sh joyga o'zi suriladi. Eshik eng yaqin yo'lga qaraydi. Daraxt xalaqit bermaydi: bino, dala yoki yo'l qo'yilganda o'sha joydagi daraxtlar olib tashlanadi (o'tin bermaydi).
 
 Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstantalarida.
 
@@ -105,8 +107,11 @@ Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstant
 ├── scenes/
 │   └── main.tscn            ← asosiy sahna: Main, WorldEnvironment, Sun, CameraRig
 └── scripts/
-    ├── village.gd           ← qishloqni yig'adi: yer, maydon, quduq, binolar, yo'llar, o'rmon
-    ├── terrain.gd           ← 200x200 yer, noise, height_at(x, z)
+    ├── village.gd           ← qishloqni yig'adi: yer, ko'cha, quduq, binolar, o'rmon
+    ├── terrain.gd           ← WORLD_SIZE (280x280) yer, soy, ko'prik, height_at(x, z)
+    ├── looks/               ← ko'rinish: surfaces.gd + surface.gdshader (bino sirtlari),
+    │                          ground_map.gd (yo'l va maydon yerga chiziladi), scenery.gd (tomorqa,
+    │                          devor, o't, soy, ko'prik, uzoq tepalar), tree_meshes.gd (daraxt shakllari)
     ├── nature.gd            ← daraxt/tosh/buta (MultiMeshInstance3D)
     ├── atmosphere.gd        ← osmon, tuman, ambient, quyosh sozlamalari
     ├── camera_rig.gd        ← strategiya kamerasi
@@ -174,7 +179,7 @@ Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstant
     ├── player/
     │   └── player_control.gd ← odamni o'yinchi boshqarishi: WASD, F ish, izoh paneli
     ├── ui/
-    │   ├── ui_theme.gd      ← umumiy ko'rinish: yog'och, pergament, tugmalar
+    │   ├── ui_theme.gd      ← umumiy ko'rinish: oyna, tugma, yozuv
     │   ├── ui_icons.gd      ← kodda chizilgan belgilar
     │   ├── hud.gd           ← yuqori panel va odam oynasi
     │   ├── elder_panel.gd   ← murojaat eslatmasi va qaror oynasi
@@ -197,9 +202,9 @@ Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstant
 ## Nimani qayerda o'zgartirish
 
 - **Rang / o'lcham / miqdor** → `data/config.gd` (bino o'lchamlari `*_SIZE`, daraxt soni `TREE_COUNT`, ranglar, quyosh, tuman).
-- **Qishloq tartibi** → `VILLAGE_PLAN` (bino turlari ketma-ketligi) va `RING_RADIUS` (`config.gd`).
-- **Boshqa tartibsizlik** → `WORLD_SEED` ni o'zgartiring, qishloq boshqacha joylashadi.
-- **Yangi bino turi** → `scripts/buildings/` ichida `extends Building` qiling, `build()` ni yozing, `village.gd` dagi `_make_building()` ga qo'shing.
+- **Qishloq tartibi** → `VILLAGE_LOTS` (bino turi va joyi), `STREET_POINTS` (asosiy ko'cha) va `LANES` (so'qmoqlar), `STREAM_*` (soy). Boshqa ko'rinish sonlari `config.gd` dagi "XARITA KO'RINISHI" bo'limida.
+- **Boshqa tartibsizlik** → `WORLD_SEED` ni o'zgartiring, o'rmon va yer boshqacha bo'ladi (ko'cha va uylar joyida qoladi).
+- **Yangi bino turi** → `scripts/buildings/` ichida `extends Building` qiling, `build()` ni yozing, `village.gd` dagi `_make_building()` ga qo'shing. Sirtlar uchun `make_surface()`, `add_gabled_roof()` va `add_timber_frame()` tayyor: bino qismlari oxirida bitta mesh'ga birlashadi.
 
 ## Odamlar va ish qanday ishlaydi
 
@@ -222,7 +227,7 @@ Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstant
 
 **Navigatsiya:** daraxt kesilganda, tosh tugaganda, bino qo'yilganda yoki qurilish bekor qilinganda navigatsiya mesh'i FONDA qayta yasaladi (`NAV_REBAKE_DELAY` soniya kutib, bir nechta o'zgarish birlashadi, o'yin qotmaydi). Tugagach yurayotgan odamlar yo'lini yangidan topadi; kesilgan daraxt o'rnida to'siq qolmaydi.
 
-**Cheklovlar:** tayyor binoni buzish hali yo'q (faqat tugallanmagan qurilishni `Colony.demolish_site()` bilan bekor qilish mumkin, interfeysda tugma yo'q). Daraxt ustiga qurib bo'lmaydi ("joyni tozalash" keyingi bosqichda).
+**Cheklovlar:** tayyor binoni buzish hali yo'q (faqat tugallanmagan qurilishni `Colony.demolish_site()` bilan bekor qilish mumkin, interfeysda tugma yo'q).
 
 ## Kun-tun va yorug'lik (4-bosqich)
 
@@ -495,4 +500,3 @@ Yangi holat qo'shganda:
 - **Ovqat iste'moli, ob-havo, fasllar:** `Colony.food` / `wood` hisobi va `atmosphere.gd` dagi `_apply_time` tayyor.
 - **Yangi kasblar (quruvchi, dehqon...):** `VillagerData.Profession` ga qo'shing, `villager.gd` dagi `_decide()` va `update_clothes()` ni kengaytiring, `hud.gd` dagi ro'yxatga qo'shing.
 - **Tayyor binoni buzish:** `building_list` indekslari `home_id` bilan bog'langan — buzishda indekslarni saqlash yo'lini tanlash kerak (masalan, bo'sh joy qoldirish).
-- **Joyni tozalash:** daraxtlarni qurilishdan oldin kesish buyrug'i (`VillageNature.cut_tree` tayyor).

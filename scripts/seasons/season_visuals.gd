@@ -21,10 +21,7 @@ var _last_phase: float = -100.0
 var _terrain_mat: ShaderMaterial
 var _conifer_mat: ShaderMaterial
 var _round_mat: ShaderMaterial
-var _skirt: MeshInstance3D
-var _plaza: MeshInstance3D
-var _road_mat: StandardMaterial3D
-var _skirt_base: Color
+var _scenery: Scenery
 var _autumn_pick := PackedInt32Array()     # har bir bargli daraxt uchun kuz rangi indeksi
 var weather: WeatherSystem                  # village.gd o'rnatadi
 var _wet: float = 0.0                      # materiallarga qo'yilgan ho'llik
@@ -40,7 +37,15 @@ func setup(p_clock: GameClock, p_terrain: VillageTerrain, p_nature: VillageNatur
 	_terrain_mat = ShaderMaterial.new()
 	_terrain_mat.shader = TERRAIN_SHADER
 	_terrain_mat.set_shader_parameter("snow_col", GameConfig.SNOW_COLOR)
-	terrain.material_override = _terrain_mat
+	_scenery = village_root.get("scenery")
+	_terrain_mat.set_shader_parameter("noise_tex", Surfaces.noise())
+	_terrain_mat.set_shader_parameter("ground_tex", _scenery.ground.texture)
+	_terrain_mat.set_shader_parameter("ground_size", GameConfig.LOOK_TERRAIN_SIZE)
+	_terrain_mat.set_shader_parameter("dirt_col", GameConfig.ROAD_COLOR)
+	_terrain_mat.set_shader_parameter("cobble_col", GameConfig.PLAZA_COLOR)
+	_terrain_mat.set_shader_parameter("litter_col", GameConfig.LITTER_COLOR)
+	_terrain_mat.set_shader_parameter("sand_col", GameConfig.SAND_COLOR)
+	terrain.material = _terrain_mat
 
 	# daraxt bargi: ikkita material (bargli: barg to'kilishi, ignabargli: qor)
 	_round_mat = ShaderMaterial.new()
@@ -50,10 +55,15 @@ func setup(p_clock: GameClock, p_terrain: VillageTerrain, p_nature: VillageNatur
 	_conifer_mat = ShaderMaterial.new()
 	_conifer_mat.shader = FOLIAGE_SHADER
 	_conifer_mat.set_shader_parameter("snow_col", GameConfig.SNOW_COLOR)
-	if nature.round_node != null:
-		nature.round_node.material_override = _round_mat
-	if nature.conifer_node != null:
-		nature.conifer_node.material_override = _conifer_mat
+	for m: ShaderMaterial in [_round_mat, _conifer_mat]:
+		m.set_shader_parameter("bark_col", GameConfig.TRUNK_COLOR)
+	nature.orchard_material = _round_mat
+	for root: Node in [nature, _scenery, _scenery._yard_root]:
+		for c in root.get_children():
+			if c.has_meta("tree"):
+				(c as MultiMeshInstance3D).material_override = _conifer_mat if c.get_meta("tree") == "conifer" else _round_mat
+			elif c.has_meta("ground"):
+				(c as MeshInstance3D).material_override = _terrain_mat
 
 	# bargli daraxtlar uchun deterministik kuz rangi
 	var n := nature.round_base_colors.size()
@@ -63,15 +73,6 @@ func setup(p_clock: GameClock, p_terrain: VillageTerrain, p_nature: VillageNatur
 	var palette_size: int = (GameConfig.SEASON_LEAF_AUTUMN as Array).size()
 	for i in range(n):
 		_autumn_pick[i] = prng.randi() % palette_size
-
-	# yer taglik, maydon va yo'llar
-	_skirt = village_root.get_node_or_null("GroundSkirt") as MeshInstance3D
-	if _skirt != null and _skirt.material_override is StandardMaterial3D:
-		_skirt_base = (_skirt.material_override as StandardMaterial3D).albedo_color
-	_plaza = village_root.get_node_or_null("Plaza") as MeshInstance3D
-	var rm = village_root.get("_road_mat")
-	if rm is StandardMaterial3D:
-		_road_mat = rm
 
 	_refresh(clock.season_phase)
 
@@ -139,7 +140,6 @@ func _refresh(phase: float) -> void:
 	_update_ground(phase)
 	_update_trees(phase)
 	_update_small_nature(phase)
-	_update_roofs()
 
 
 func _update_ground(phase: float) -> void:
@@ -150,38 +150,32 @@ func _update_ground(phase: float) -> void:
 	var dark := 1.0 - _wet * GameConfig.WET_DARKEN
 	_terrain_mat.set_shader_parameter("wet_mul", dark)
 
-	if _skirt != null and _skirt.material_override is StandardMaterial3D:
-		var c := _skirt_base.lerp(gcol, mix_float(GameConfig.SEASON_SKIRT_K, phase))
-		c = c.lerp(GameConfig.SNOW_COLOR * 0.97, clampf(snow_amount * 1.1, 0.0, 1.0))
-		(_skirt.material_override as StandardMaterial3D).albedo_color = _wet_color(c, dark)
-	if _plaza != null and _plaza.material_override is StandardMaterial3D:
-		(_plaza.material_override as StandardMaterial3D).albedo_color = \
-			_wet_color(GameConfig.PLAZA_COLOR, dark).lerp(GameConfig.SNOW_COLOR, snow_amount * GameConfig.SNOW_PLAZA_AMOUNT)
-	if _road_mat != null:
-		_road_mat.albedo_color = _wet_color(GameConfig.ROAD_COLOR, dark).lerp(GameConfig.SNOW_COLOR, snow_amount * GameConfig.SNOW_ROAD_AMOUNT)
-
-
-func _wet_color(c: Color, dark: float) -> Color:
-	return Color(c.r * dark, c.g * dark, c.b * dark)
+	Surfaces.set_season(snow_amount, dark)
+	_scenery.water_mat.set_shader_parameter("snow", snow_amount)
+	var grass := _scenery.grass_mat
+	grass.set_shader_parameter("season_col", gcol)
+	grass.set_shader_parameter("season_k", mix_float(GameConfig.SEASON_GROUND_K, phase))
+	grass.set_shader_parameter("snow", snow_amount)
+	grass.set_shader_parameter("wet_mul", dark)
 
 
 func _update_trees(phase: float) -> void:
 	_conifer_mat.set_shader_parameter("snow", snow_amount)
 	_round_mat.set_shader_parameter("leaf_amount", leaf_amount)
-	if nature.round_node == null:
+	if leaf_amount <= 0.005:
 		return
-	# barg yo'q bo'lsa butun tugunni yashiramiz (kesilgan daraxt transformiga tegmaymiz)
-	nature.round_node.visible = leaf_amount > 0.005
-	if not nature.round_node.visible:
-		return
-	var mm := nature.round_node.multimesh
 	var pr := _pair(phase)
 	var i0 := int(pr.x)
 	var i1 := int(pr.y)
 	var f := pr.z
-	for i in range(nature.round_base_colors.size()):
+	for r in nature.tree_records:
+		if r["conifer"]:
+			continue
+		var i: int = r["round_idx"]
 		var base: Color = nature.round_base_colors[i]
-		mm.set_instance_color(i, _leaf_color(i0, base, i).lerp(_leaf_color(i1, base, i), f))
+		nature.set_round_color(r, _leaf_color(i0, base, i).lerp(_leaf_color(i1, base, i), f))
+	var fruit := GameConfig.LEAF_ALT_COLOR
+	nature.set_orchard_color(_leaf_color(i0, fruit, 1).lerp(_leaf_color(i1, fruit, 1), f))
 
 
 ## Fasl (0 bahor, 1 yoz, 2 kuz, 3 qish = kuz rangi) uchun bargli daraxt rangi.
@@ -211,10 +205,3 @@ func _update_small_nature(phase: float) -> void:
 		var mm2 := nature.rock_node.multimesh
 		for i in range(nature.rock_base_colors.size()):
 			mm2.set_instance_color(i, (nature.rock_base_colors[i] as Color).lerp(GameConfig.SNOW_COLOR, snow_amount * GameConfig.SNOW_ROCK_AMOUNT))
-
-
-## Barcha binolarning tom qorini yangilaydi; keyin qurilganlar Building.season_snow dan oladi.
-func _update_roofs() -> void:
-	Building.season_snow = snow_amount
-	for n in get_tree().get_nodes_in_group(Building.SNOW_GROUP):
-		Building.apply_snow(n as Node3D, snow_amount)

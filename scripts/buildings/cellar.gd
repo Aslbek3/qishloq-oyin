@@ -13,9 +13,9 @@ func build() -> void:
 	var w := footprint.x
 	var d := footprint.y
 	var front := d * 0.5
-	var earth_mat := make_material(GameConfig.CELLAR_EARTH_COLOR)
-	var stone_mat := make_material(GameConfig.STONE_WALL_COLOR)
-	var dark_mat := make_material(GameConfig.STONE_DARK_COLOR)
+	var earth_mat := make_surface(GameConfig.CELLAR_EARTH_COLOR, Surfaces.Kind.TURF)
+	var stone_mat := make_surface(GameConfig.STONE_WALL_COLOR, Surfaces.Kind.STONE)
+	var dark_mat := make_surface(GameConfig.STONE_DARK_COLOR, Surfaces.Kind.STONE)
 	var wood_mat := make_material(GameConfig.WOOD_DARK_COLOR)
 	var door_mat := make_material(GameConfig.WOOD_DOOR_COLOR)
 

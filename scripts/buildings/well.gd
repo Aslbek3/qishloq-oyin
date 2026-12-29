@@ -25,11 +25,11 @@ func draw_water(amount: int) -> int:
 
 
 func build() -> void:
-	var stone_mat := make_material(GameConfig.STONE_WALL_COLOR)
+	var stone_mat := make_surface(GameConfig.STONE_WALL_COLOR, Surfaces.Kind.STONE)
 	var rim_mat := make_material(GameConfig.STONE_LIGHT_COLOR)
 	var wood_mat := make_material(GameConfig.WOOD_WALL_COLOR)
 	var dark_mat := make_material(GameConfig.WOOD_DARK_COLOR)
-	var roof_mat := make_material(GameConfig.ROOF_WOOD_COLOR)
+	var roof_mat := make_surface(GameConfig.ROOF_WOOD_COLOR, Surfaces.Kind.SHINGLE)
 	var water_mat := make_material(GameConfig.WATER_COLOR, 0.15)
 
 	var drum_h := 1.0
@@ -49,8 +49,7 @@ func build() -> void:
 	for sx in [-1.0, 1.0]:
 		add_box(Vector3(0.18, post_h, 0.18), Vector3(sx * 1.15, drum_h + post_h * 0.5, 0), wood_mat)
 	var rise := 0.95
-	add_prism(Vector3(3.1, rise, 2.3), Vector3(0, drum_h + post_h + rise * 0.5, 0), roof_mat)
-	add_snow_prism(Vector3(3.1, rise, 2.3), Vector3(0, drum_h + post_h + rise * 0.5, 0))
+	add_gabled_roof(2.4, 1.5, rise, drum_h + post_h, 0.35, roof_mat, wood_mat, false)
 
 	# val va chelak
 	var beam := add_cylinder(0.08, 0.08, 2.4, Vector3(0, drum_h + 1.3, 0), dark_mat, 8)

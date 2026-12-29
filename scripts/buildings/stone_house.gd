@@ -16,27 +16,29 @@ func build() -> void:
 	var rise := GameConfig.STONE_ROOF_HEIGHT
 	var plinth_h := 0.6
 
-	var wall_mat := make_material(GameConfig.STONE_WALL_COLOR)
-	var dark_mat := make_material(GameConfig.STONE_DARK_COLOR)
-	var light_mat := make_material(GameConfig.STONE_LIGHT_COLOR)
+	var wall_mat := make_surface(GameConfig.STONE_WALL_COLOR, Surfaces.Kind.STONE)
+	var dark_mat := make_surface(GameConfig.STONE_DARK_COLOR, Surfaces.Kind.STONE)
+	var light_mat := make_surface(GameConfig.STONE_LIGHT_COLOR, Surfaces.Kind.STONE)
 	var wood_mat := make_material(GameConfig.WOOD_DARK_COLOR)
-	var door_mat := make_material(GameConfig.WOOD_DOOR_COLOR)
+	var door_mat := make_surface(GameConfig.WOOD_DOOR_COLOR, Surfaces.Kind.PLANK)
 	var glass_mat := make_material(GameConfig.GLASS_COLOR, 0.3)
-	var roof_mat := make_material(GameConfig.ROOF_RED_COLOR)
+	var roof_mat := make_surface(GameConfig.ROOF_RED_COLOR, Surfaces.Kind.SHINGLE)
+	var daub_mat := make_surface(GameConfig.DAUB_COLOR, Surfaces.Kind.PLASTER)
 
 	# poydevor + devor
 	add_box(Vector3(w + 0.3, plinth_h, d + 0.3), Vector3(0, plinth_h * 0.5, 0), dark_mat)
-	add_box(Vector3(w, h, d), Vector3(0, plinth_h + h * 0.5, 0), wall_mat)
-	# tosh qatorlari (chok chiziqlari)
-	for k in range(1, 5):
-		add_box(Vector3(w + 0.05, 0.05, d + 0.05), Vector3(0, plinth_h + k * h / 5.0, 0), dark_mat)
+	# pasti tosh, ustki qismi suvoqli sinch
+	var low := h * 0.62
+	add_box(Vector3(w, low, d), Vector3(0, plinth_h + low * 0.5, 0), wall_mat)
+	add_box(Vector3(w - 0.06, h - low, d - 0.06), Vector3(0, plinth_h + low + (h - low) * 0.5, 0), daub_mat)
+	add_timber_frame(w - 0.06, d - 0.06, h - low, plinth_h + low, wood_mat)
 	# burchak toshlari (och rangli ustunlar)
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
-			add_box(Vector3(0.3, h, 0.3), Vector3(sx * w * 0.5, plinth_h + h * 0.5, sz * d * 0.5), light_mat)
+			add_box(Vector3(0.34, low, 0.34), Vector3(sx * w * 0.5, plinth_h + low * 0.5, sz * d * 0.5), light_mat)
 
 	# tom (cho'qqi X o'qi bo'ylab)
-	add_gabled_roof(w, d, rise, plinth_h + h, 0.55, roof_mat, wall_mat, true)
+	add_gabled_roof(w, d, rise, plinth_h + h, 0.55, roof_mat, daub_mat, true)
 
 	# old tomon: eshik o'rtada, ikki chetda deraza
 	var front := d * 0.5

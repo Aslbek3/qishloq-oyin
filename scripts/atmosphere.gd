@@ -13,6 +13,7 @@ var _moon: DirectionalLight3D
 
 func _ready() -> void:
 	_sky_mat = ProceduralSkyMaterial.new()
+	_sky_mat.sky_cover = _cloud_texture()
 	var sky := Sky.new()
 	sky.sky_material = _sky_mat
 	sky.radiance_size = GameConfig.GFX_SKY_RADIANCE
@@ -39,8 +40,8 @@ func _ready() -> void:
 	if _sun != null:
 		_sun.shadow_enabled = true
 		_sun.shadow_blur = GameConfig.SUN_SHADOW_BLUR
-		_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-		_sun.directional_shadow_max_distance = 220.0
+		_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if GameConfig.GFX_SHADOW_SPLITS == 2 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+		_sun.directional_shadow_max_distance = GameConfig.GFX_SHADOW_DISTANCE
 
 	_moon = DirectionalLight3D.new()
 	_moon.name = "Moon"
@@ -115,6 +116,7 @@ func _apply_hour(hour: float) -> void:
 	_sky_mat.ground_horizon_color = k["sky_hor"]
 	_sky_mat.ground_bottom_color = (k["fog"] as Color).darkened(0.25)
 	_env.fog_light_color = k["fog"]
+	_sky_mat.sky_cover_modulate = Color((k["sky_hor"] as Color).lightened(0.35), GameConfig.CLOUD_COVER)
 	_env.ambient_light_color = k["amb_c"]
 	_env.ambient_light_energy = k["amb_e"]
 
@@ -140,6 +142,27 @@ func _apply_hour(hour: float) -> void:
 	_moon.light_energy = moon_energy
 	_moon.visible = moon_energy > 0.005
 	_moon.shadow_enabled = moon_energy > 0.03
+
+
+## Bulutlar: shovqindan hisoblangan osmon qoplamasi (rasm fayl emas).
+func _cloud_texture() -> ImageTexture:
+	var f := FastNoiseLite.new()
+	f.seed = GameConfig.WORLD_SEED + 70
+	f.frequency = 0.012
+	f.fractal_octaves = 5
+	var w := 512
+	var h := 256
+	var src := f.get_seamless_image(w, h)
+	var data := PackedByteArray()
+	data.resize(w * h * 4)
+	for y in range(h):
+		var fade := smoothstep(0.02, 0.2, 0.5 - absf(float(y) / h - 0.0)) if y < h / 2 else 0.0
+		for x in range(w):
+			var v := smoothstep(0.48, 0.74, src.get_pixel(x, y).r) * fade
+			for k in range(3):
+				data[(y * w + x) * 4 + k] = 255
+			data[(y * w + x) * 4 + 3] = int(v * 255.0)
+	return ImageTexture.create_from_image(Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, data))
 
 
 func _overcast(c: Color, cloud: float) -> Color:

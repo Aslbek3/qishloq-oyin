@@ -37,7 +37,7 @@ const SHAPES := {
 	"hut": "<path d='M4 11h16v11H4z' fill='#8f5d33'/><path d='M1 12.500L12 2l11 10.500z' fill='#b98d45'/><path d='M10 22v-7h4v7z' fill='#3a2413'/><path d='M4 15h6M14 15h6M4 18.500h6M14 18.500h6' fill='none'/>",
 	"stone_house": "<path d='M4 11h16v11H4z' fill='#b3aea0'/><path d='M16 2.500h3v6h-3z' fill='#8b877b'/><path d='M1 12.500L12 2.500l11 10z' fill='#a5432f'/><path d='M10 22v-5.500a2 2 0 0 1 4 0V22z' fill='#3a2413'/><path d='M5.500 14.500h3v3h-3zM15.500 14.500h3v3h-3z' fill='#f2c65e'/>",
 	"barn": "<path d='M3 22V10l4-6 5-2.500L17 4l4 6v12z' fill='#9c4a30'/><path d='M7 22v-9h10v9z' fill='#d8b98a'/><path d='M7 13l10 9M17 13L7 22' fill='none'/>",
-	"market": "<path d='M4 10v12M20 10v12' stroke='#8f5d33' stroke-width='2.400' fill='none'/><path d='M3 15h18v4H3z' fill='#a56c3b'/><path d='M2 9l3-6h14l3 6c0 3-4 3-4 0 0 3-4 3-4 0 0 3-4 3-4 0 0 3-4 3-4 0 0 3-4 3-4 0z' fill='#c2412f'/><path d='M9 3L6 9c0 3 4 3 4 0l1-6zM15 3h-2l1 6c0 3 4 3 4 0z' fill='#f0e2c0' stroke-width='.8'/>",
+	"market": "<path d='M4 10v12M20 10v12' stroke='#8f5d33' stroke-width='2.400' fill='none'/><path d='M3 15h18v4H3z' fill='#a56c3b'/><path d='M2 9l3-6h14l3 6c0 3-4 3-4 0 0 3-4 3-4 0 0 3-4 3-4 0 0 3-4 3-4 0 0 3-4 3-4 0z' fill='#c2412f'/><path d='M9 3L6 9c0 3 4 3 4 0l1-6zM15 3h-2l1 6c0 3 4 3 4 0z' fill='#ece7db' stroke-width='.8'/>",
 	"well": "<path d='M5 7v9M19 7v9' stroke='#8f5d33' stroke-width='2.200' fill='none'/><path d='M2 8L12 2l10 6z' fill='#a5432f'/><path d='M12 8v5' fill='none'/><path d='M4 15h16v7H4z' fill='#a8a498'/><path d='M4 18.500h16M9 15v3.500M15 15v3.500M12 18.500V22' fill='none'/>",
 	"road": "<path d='M9 2h5l7 20H2z' fill='#c9a56b'/><path d='M11.500 4v3M11.500 10v4M11.500 17v4' stroke='#7d5a2e' stroke-width='1.800' fill='none'/>",
 	"bow": "<path d='M6 2c9 1 14 8 14 18' stroke='#a56c3b' stroke-width='2.800' fill='none'/><path d='M6 2l14 18' stroke='#efe2c4' fill='none'/><path d='M3 21L18 6' stroke='#d8c39a' stroke-width='1.700' fill='none'/><path d='M20.500 3.500l-1.500 6L14.500 5z' fill='#b9bcbd'/>",
@@ -54,18 +54,16 @@ const SHAPES := {
 	"speed1": "<path d='M8 4l11 8-11 8z' fill='#f0e2c0'/>",
 	"speed2": "<path d='M4 5l8 7-8 7zM12.500 5l8 7-8 7z' fill='#f0e2c0'/>",
 	"speed3": "<path d='M1.500 6l6.500 6-6.500 6zM8.500 6l6.500 6-6.500 6zM15.500 6l6.500 6-6.500 6z' fill='#f0e2c0'/>",
-	"menu": "<path d='M4 6h16M4 12h16M4 18h16' stroke='#f0e2c0' stroke-width='2.600' fill='none'/>",
-	"close": "<path d='M5 5l14 14M19 5L5 19' stroke='#8f2a1c' stroke-width='3.400' fill='none'/>",
-	"plus": "<path d='M12 4v16M4 12h16' stroke='#f0e2c0' stroke-width='3.400' fill='none'/>",
-	"minus": "<path d='M4 12h16' stroke='#f0e2c0' stroke-width='3.400' fill='none'/>",
-	"arrow_down": "<path d='M3 8l9 9 9-9' stroke='#f2c65e' stroke-width='3.400' fill='none'/>",
+	"menu": "<path d='M4 6h16M4 12h16M4 18h16' stroke='#ece7db' stroke-width='2.600' fill='none'/>",
+	"close": "<path d='M5 5l14 14M19 5L5 19' stroke='#b3aea0' stroke-width='2.600' fill='none'/>",
+	"plus": "<path d='M12 4v16M4 12h16' stroke='#ece7db' stroke-width='3.400' fill='none'/>",
+	"minus": "<path d='M4 12h16' stroke='#ece7db' stroke-width='3.400' fill='none'/>",
+	"arrow_down": "<path d='M3 8l9 9 9-9' stroke='#b3aea0' stroke-width='3.400' fill='none'/>",
 	"knob": "<circle cx='12' cy='12' r='9.500' fill='#d0a050'/><circle cx='10' cy='9.500' r='3.500' fill='#f2d99a' stroke='none'/>",
 	# --- xabarlar ---
-	"seal": "<path d='M12 1.500l3 1.700 3.500.300 1.200 3.300L22.500 9l-.700 3.500.700 3.500-2.800 2.200-1.200 3.300-3.500.300-3 1.200-3-1.200-3.500-.300-1.200-3.300L1.500 16l.700-3.500L1.500 9l2.800-2.200 1.200-3.300L9 3.200z' fill='#a32c1d'/><circle cx='12' cy='12.200' r='6.300' fill='#bf3d2b' stroke='#70190f'/><path d='M8.500 14.500l3.500-6 3.500 6z' fill='#8f2418' stroke='none'/>",
+	"dot": "<circle cx='12' cy='12' r='5' fill='#dfbd79' stroke='none'/>",
 	"quill": "<path d='M4 21C6 12 11 4 21.500 2c0 8-5 14-13.500 14.500z' fill='#f7f0df'/><path d='M3 22.500C7 15 12 9 18 5.500' fill='none'/>",
 	"warning": "<path d='M12 2L23 21.500H1z' fill='#c2412f'/><path d='M12 9v6' stroke='#fbeccd' stroke-width='2.600' fill='none'/><circle cx='12' cy='18.300' r='1.500' fill='#fbeccd' stroke='none'/>",
-	"frost": "<path d='M12 1.500v21M3 6.700l18 10.600M21 6.700L3 17.300M9 3l3 3 3-3M9 21l3-3 3 3M3.500 10.500l4-1-1-4M20.500 10.500l-4-1 1-4M3.500 13.500l4 1-1 4M20.500 13.500l-4 1 1 4' stroke='#2f6f99' stroke-width='1.900' fill='none'/>",
-	"ornament": "<path d='M12 3l4 9-4 9-4-9z' fill='#a5432f'/><path d='M1 12l5-3 1 3-1 3zM23 12l-5-3-1 3 1 3z' fill='#b98d45'/>",
 }
 
 const BUILDINGS := {
@@ -94,7 +92,6 @@ static func get_icon(kind: String, size: int) -> Texture2D:
 		var img := Image.new()
 		if kind == "empty" or img.load_svg_from_string(svg, size / 24.0) != OK:
 			img = Image.create_empty(size, size, false, Image.FORMAT_RGBA8)
-		_restyle(img, kind)
 		_cache[key] = ImageTexture.create_from_image(img)
 	return _cache[key]
 
@@ -105,19 +102,3 @@ static func building(kind: String) -> String:
 
 static func profession(prof: int) -> String:
 	return PROFESSIONS.get(prof, "people")
-
-
-## SINOV: "sokin" uslubida belgilar bir rangli; "ochiq"da boshqaruv belgilari to'q.
-static func _restyle(img: Image, kind: String) -> void:
-	var control := kind in ["pause", "speed1", "speed2", "speed3", "menu", "plus", "minus", "close", "arrow_down"]
-	if UiTheme.style == "bayroq" or (UiTheme.style == "ochiq" and not control) or kind in ["warning", "frost", "knob"]:
-		return
-	for y in range(img.get_height()):
-		for x in range(img.get_width()):
-			var c := img.get_pixel(x, y)
-			if c.a <= 0.0: continue
-			var lum := c.get_luminance()
-			if UiTheme.style == "ochiq":
-				img.set_pixel(x, y, Color(Color("3d4347"), c.a * smoothstep(0.03, 0.3, lum)))
-			else:
-				img.set_pixel(x, y, Color(Color("dcd6c6").darkened(clampf(0.75 - lum, 0.0, 0.45)), c.a * smoothstep(0.02, 0.16, lum)))

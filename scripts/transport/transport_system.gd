@@ -15,7 +15,6 @@ var _size: int = int(GameConfig.WORLD_SIZE)
 var _graph := AStar2D.new()
 var _nodes := PackedVector2Array()    # graf nuqtalari (indeks = id)
 var _clear := PackedByteArray()       # nuqta to'siqsizmi (_nodes bilan bir tartibda)
-var _meshes: Dictionary = {}          # built dagi yo'l -> MeshInstance3D
 var _shed_t: float = 0.0
 
 
@@ -109,9 +108,6 @@ func validate_road(a: Vector2, b: Vector2) -> String:
 	for f in colony.fields:
 		if not Geometry2D.intersect_polygons(poly, colony._rect_polygon(Vector2(f.position.x, f.position.z), f.size * 0.5)).is_empty():
 			return "Dala ustida"
-	for r in colony.nature.tree_records:
-		if r["alive"] and _near(r["pos"], a, b, GameConfig.TREE_NAV_RADIUS):
-			return "Daraxt"
 	for r in colony.nature.rock_records:
 		if r["alive"] and _near(r["pos"], a, b, r["radius"]):
 			return "Tosh"
@@ -130,6 +126,17 @@ func validate_road(a: Vector2, b: Vector2) -> String:
 	return ""
 
 
+## Eng yaqin yo'l nuqtasi (Vector2.INF = yo'l yo'q).
+func nearest_road(p: Vector2) -> Vector2:
+	var best := Vector2.INF
+	for line in _lines():
+		for i in range(line.size() - 1):
+			var q := Geometry2D.get_closest_point_to_segment(p, line[i], line[i + 1])
+			if q.distance_squared_to(p) < best.distance_squared_to(p):
+				best = q
+	return best
+
+
 func _near(pos: Vector3, a: Vector2, b: Vector2, r: float) -> bool:
 	var p := Vector2(pos.x, pos.z)
 	return p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) < r + GameConfig.ROAD_CORE_HALF
@@ -145,6 +152,8 @@ func blocks_tree(pos: Vector3) -> bool:
 
 func add_road(a: Vector2, b: Vector2) -> void:
 	colony.add_stock("stone", -road_cost(a, b))
+	var d := b - a
+	colony.nature.clear_trees(Building.oriented_rect(a, atan2(d.x, d.y), GameConfig.ROAD_WIDTH * 0.5 + GameConfig.TREE_NAV_RADIUS, 0.5, d.length() + 0.5))
 	_register(a, b)
 	_rebuild()
 
@@ -153,12 +162,6 @@ func _register(a: Vector2, b: Vector2) -> void:
 	var r := [a, b]
 	built.append(r)
 	colony.road_segments.append(r)     # ustiga bino va dala qo'yilmasin
-	var mi := MeshInstance3D.new()
-	mi.mesh = _ribbon(a, b)
-	mi.material_override = colony.world_root.get("_road_mat")    # fasl va ho'llik rangi umumiy
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	colony.world_root.add_child(mi)
-	_meshes[r] = mi
 
 
 ## Nuqta ostidagi, o'yinchi qurgan yo'l (indeks); yo'q bo'lsa -1.
@@ -173,42 +176,19 @@ func remove_road(i: int) -> void:
 	var r: Array = built[i]
 	built.remove_at(i)
 	colony.road_segments.erase(r)
-	(_meshes[r] as Node).queue_free()
-	_meshes.erase(r)
 	colony.add_stock("stone", int(road_cost(r[0], r[1]) * GameConfig.DEMOLISH_REFUND))
 	_rebuild()
 
 
-## Yer bo'ylab yotadigan tasma: har metrda balandlik olinadi, uchlari yumaloq.
-func _ribbon(a: Vector2, b: Vector2) -> ArrayMesh:
-	var length := a.distance_to(b)
-	var dir := (b - a) / length
-	var side := Vector2(-dir.y, dir.x)
-	var half := GameConfig.ROAD_WIDTH * 0.5
-	var n := maxi(1, ceili(length))
-	var caps := [Vector2(1.0, 0.05), Vector2(0.87, 0.5), Vector2(0.5, 0.87)]     # yarim doira: (uzoqlik, kenglik)
-	var rows: Array = []                          # [markaz, yarim kenglik]
-	for c: Vector2 in caps:
-		rows.append([a - dir * half * c.x, half * c.y])
+## Yo'l rasmi uchun biroz egri chiziq (yer xaritasiga chiziladi): chizg'ichdan chiqqandek turmasin.
+static func wavy(a: Vector2, b: Vector2) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var n := maxi(1, ceili(a.distance_to(b) / 1.5))
+	var side := (b - a).normalized().orthogonal()
 	for i in range(n + 1):
-		rows.append([a.lerp(b, float(i) / n), half])
-	caps.reverse()
-	for c: Vector2 in caps:
-		rows.append([b + dir * half * c.x, half * c.y])
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	const COLS := 3
-	for row: Array in rows:
-		for c in range(COLS):
-			var p: Vector2 = row[0] + side * float(row[1]) * (float(c) - 1.0)
-			st.set_normal(Vector3.UP)
-			st.add_vertex(Vector3(p.x, colony.terrain.height_at(p.x, p.y) + GameConfig.ROAD_LIFT, p.y))
-	for i in range(rows.size() - 1):
-		for c in range(COLS - 1):
-			var v := i * COLS + c
-			for k in [v, v + COLS, v + 1, v + 1, v + COLS, v + COLS + 1]:
-				st.add_index(k)
-	return st.commit()
+		var t := float(i) / n
+		out.append(a.lerp(b, t) + side * sin(t * PI * 2.0 + a.x) * GameConfig.ROAD_WAVE * sin(t * PI))
+	return out
 
 
 # ------------------------------------------------------------

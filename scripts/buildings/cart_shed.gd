@@ -15,9 +15,9 @@ func build() -> void:
 	var w := GameConfig.CART_SHED_SIZE.x
 	var h := GameConfig.CART_SHED_SIZE.y
 	var d := GameConfig.CART_SHED_SIZE.z
-	var wall_mat := make_material(GameConfig.WOOD_BARN_COLOR)
+	var wall_mat := make_surface(GameConfig.WOOD_BARN_COLOR, Surfaces.Kind.PLANK)
 	var dark_mat := make_material(GameConfig.WOOD_DARK_COLOR)
-	var roof_mat := make_material(GameConfig.THATCH_COLOR)
+	var roof_mat := make_surface(GameConfig.THATCH_COLOR, Surfaces.Kind.THATCH)
 
 	add_box(Vector3(w, 0.1, d), Vector3(0, 0.05, 0), make_material(GameConfig.DIRT_COLOR))
 	add_box(Vector3(w, h, 0.14), Vector3(0, h * 0.5, -d * 0.5), wall_mat)

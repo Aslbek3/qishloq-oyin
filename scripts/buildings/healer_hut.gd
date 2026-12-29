@@ -15,13 +15,13 @@ func build() -> void:
 	var h := 2.3
 	var foot_h := 0.25
 	var off := -(footprint.x - w) * 0.5
-	var wall_mat := make_material(GameConfig.HEALER_WALL_COLOR)
+	var wall_mat := make_surface(GameConfig.HEALER_WALL_COLOR, Surfaces.Kind.PLASTER)
 	var dark_mat := make_material(GameConfig.WOOD_DARK_COLOR)
-	var stone_mat := make_material(GameConfig.STONE_DARK_COLOR)
+	var stone_mat := make_surface(GameConfig.STONE_DARK_COLOR, Surfaces.Kind.STONE)
 	var light_stone := make_material(GameConfig.STONE_LIGHT_COLOR)
 	var door_mat := make_material(GameConfig.WOOD_DOOR_COLOR)
 	var glass_mat := make_material(GameConfig.GLASS_COLOR, 0.3)
-	var roof_mat := make_material(GameConfig.THATCH_COLOR)
+	var roof_mat := make_surface(GameConfig.THATCH_COLOR, Surfaces.Kind.THATCH)
 	var soil_mat := make_material(GameConfig.FIELD_SOIL_COLOR)
 	var leaf_mat := make_material(GameConfig.HERB_LEAF_COLOR)
 	var flower_mat := make_material(GameConfig.HERB_FLOWER_COLOR)
@@ -29,16 +29,8 @@ func build() -> void:
 
 	add_box(Vector3(w + 0.2, foot_h, d + 0.2), Vector3(off, foot_h * 0.5, 0), stone_mat)
 	add_box(Vector3(w, h, d), Vector3(off, foot_h + h * 0.5, 0), wall_mat)
-	for sx in [-1.0, 1.0]:
-		for sz in [-1.0, 1.0]:
-			add_box(Vector3(0.18, h, 0.18), Vector3(off + sx * w * 0.5, foot_h + h * 0.5, sz * front), dark_mat)
-	# tom (add_gabled_roof markazda quradi, bu uy esa chetda turadi)
-	var rise := 1.6
-	var roof_y := foot_h + h + rise * 0.5
-	add_prism(Vector3(w + 0.9, rise, d + 0.9), Vector3(off, roof_y, 0), roof_mat)
-	for sz in [-1.0, 1.0]:
-		add_prism(Vector3(w + 0.9, rise, 0.06), Vector3(off, roof_y, sz * (front + 0.48)), dark_mat)
-	add_snow_prism(Vector3(w + 0.9, rise, d + 0.9), Vector3(off, roof_y, 0))
+	add_timber_frame(w, d, h, foot_h, dark_mat, Vector3(off, 0, 0))
+	add_gabled_roof(w, d, 2.4, foot_h + h, 0.45, roof_mat, wall_mat, false, Vector3(off, 0, 0))
 	add_door(Vector3(off - 0.6, foot_h, front), 0.0, Vector2(0.95, 1.75), dark_mat, door_mat)
 	add_window(Vector3(off + 1.0, foot_h + 1.35, front), 0.0, Vector2(0.6, 0.6), dark_mat, glass_mat)
 
