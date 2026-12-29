@@ -57,7 +57,10 @@ func _process(delta: float) -> void:
 
 
 func _burn(hours: float) -> void:
-	strength = minf(100.0, strength + GameConfig.FIRE_GROW_PER_HOUR * hours)
+	strength = minf(100.0, strength + (GameConfig.FIRE_GROW_PER_HOUR - GameConfig.FIRE_RAIN_PER_HOUR * colony.weather.rain()) * hours)
+	if strength <= 0.0:
+		_finish("Yomg'ir yong'inni o'chirdi! %d o'tin yondi" % _taken)
+		return
 	lost = minf(stock_before * GameConfig.FIRE_MAX_LOSS,
 		lost + stock_before * GameConfig.FIRE_LOSS_PER_HOUR * strength / 100.0 * hours)
 	var n := mini(int(lost) - _taken, colony.wood)

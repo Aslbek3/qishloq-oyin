@@ -3,6 +3,7 @@ extends WorldEnvironment
 ## kalit nuqtalar orasida hamma narsa (rang va kuch) silliq interpolatsiya qilinadi.
 
 var clock: GameClock          # village.gd o'rnatadi
+var weather: WeatherSystem    # bulutli kunda osmon kulrang, quyosh xira
 
 var _sky_mat: ProceduralSkyMaterial
 var _env: Environment
@@ -103,6 +104,11 @@ func _apply_hour(hour: float) -> void:
 	k["amb_c"] = (k["amb_c"] as Color) * tint
 	k["sun_c"] = (k["sun_c"] as Color) * tint
 	_env.fog_density = GameConfig.FOG_DENSITY * SeasonVisuals.mix_float(GameConfig.SEASON_FOG_DENSITY_MUL, ph)
+	var cloud := weather.intensity if weather != null else 0.0
+	if cloud > 0.0:
+		for key in ["sky_top", "sky_hor", "fog"]:
+			k[key] = _overcast(k[key], cloud)
+		_env.fog_density *= lerpf(1.0, GameConfig.CLOUD_FOG_MUL, cloud)
 	_sky_mat.sky_top_color = k["sky_top"]
 	_sky_mat.sky_horizon_color = k["sky_hor"]
 	_sky_mat.ground_horizon_color = k["sky_hor"]
@@ -112,7 +118,7 @@ func _apply_hour(hour: float) -> void:
 	_env.ambient_light_energy = k["amb_e"]
 
 	if _sun != null:
-		var energy := GameConfig.SUN_ENERGY * float(k["sun"]) * sun_mul
+		var energy := GameConfig.SUN_ENERGY * float(k["sun"]) * sun_mul * lerpf(1.0, GameConfig.CLOUD_SUN_MUL, cloud)
 		var day_len := GameConfig.SUNSET_HOUR - GameConfig.SUNRISE_HOUR
 		var elev := -10.0
 		if hour >= GameConfig.SUNRISE_HOUR and hour <= GameConfig.SUNSET_HOUR:
@@ -126,10 +132,20 @@ func _apply_hour(hour: float) -> void:
 		_sun.shadow_enabled = energy > 0.03
 
 	var mf := _moon_factor(hour)
-	var moon_energy := GameConfig.MOON_ENERGY * mf
+	var moon_energy := GameConfig.MOON_ENERGY * mf * lerpf(1.0, GameConfig.CLOUD_MOON_MUL, cloud)
 	var hh := hour if hour >= 12.0 else hour + 24.0
 	var phase := clampf((hh - 22.0) / 9.0, 0.0, 1.0)
 	_moon.rotation_degrees = Vector3(-(5.0 + sin(phase * PI) * GameConfig.MOON_MAX_ELEVATION), GameConfig.MOON_YAW_DEG + phase * 80.0, 0.0)
 	_moon.light_energy = moon_energy
 	_moon.visible = moon_energy > 0.005
 	_moon.shadow_enabled = moon_energy > 0.03
+
+
+func _overcast(c: Color, cloud: float) -> Color:
+	var g := c.get_luminance()
+	return c.lerp(Color(g, g, g), GameConfig.CLOUD_GREY * cloud) * lerpf(1.0, GameConfig.CLOUD_SKY_MUL, cloud)
+
+
+## Tomchi va qor parchalari shu rangga moslashadi (kechasi yarqirab turmasin).
+func air_color() -> Color:
+	return _env.fog_light_color

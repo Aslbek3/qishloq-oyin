@@ -6,7 +6,6 @@ extends Node
 
 var colony: Colony
 var center_well: Well                 # maydondagi quduq (building_list da yo'q, buzilmaydi)
-var dry_until: int = 0                # qurg'oqchilik shu kungacha: quduqlar sekin to'ladi
 
 
 func setup(c: Colony) -> void:
@@ -42,10 +41,10 @@ func wells() -> Array[Well]:
 	return out
 
 
-## Bitta quduqqa bir kunda qo'shiladigan suv.
+## Bitta quduqqa bir kunda qo'shiladigan suv (qurg'oqchilikda kam).
 func refill_per_day() -> float:
 	var n: float = GameConfig.WELL_REFILL_PER_DAY[colony.clock.season]
-	return n * GameConfig.DROUGHT_WELL_FACTOR if colony.clock.day < dry_until else n
+	return n * GameConfig.DROUGHT_WELL_FACTOR if colony.clock.day <= colony.weather.dry_until else n
 
 
 func total() -> int:

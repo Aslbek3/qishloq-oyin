@@ -144,6 +144,33 @@ const WOOD_PER_TREE := 5              # bitta daraxtdan o'tin
 const FOOD_PER_TRIP := 4              # bir safar terilgan ovqat
 const TREE_NAV_RADIUS := 0.7          # daraxt atrofida yurib bo'lmaydigan doira
 
+# Odam ko'rinishi (shakli: scripts/villagers/villager_model.gd)
+const PEOPLE_STEP_LENGTH := 1.0       # bir qadam (metr): kichik = qadam tezroq
+const PEOPLE_STRIDE := 0.52           # oyoq ochilishi (radian)
+const PEOPLE_SKIRT_STEP := 0.7          # uzun ko'ylakda qadam shuncha marta kichik
+const PEOPLE_WORK_TEMPO := 4.2        # ish harakati tezligi (radian/sekund)
+const PEOPLE_BLEND := 7.0             # turishdan yurishga o'tish silliqligi (1/sekund)
+const PEOPLE_LOD_EDGE := 0.015         # uzoqda sodda shaklga o'tish (kichik = yaqinroqdan soddalashadi, tezroq)
+const PEOPLE_CLOTH_VARIATION := 0.14  # bir kasbdagilar kiyimi rangi qancha farq qiladi
+const PEOPLE_BUILD_VARIATION := 0.05  # bo'y va yelka farqi (ulush)
+const CHILD_HEAD_SCALE := 1.45        # eng kichik bolaning boshi (kattada 1)
+const CHILD_MIN_SCALE := 0.48         # chaqaloq bo'yi (kattaga nisbatan)
+const ELDER_STOOP := 0.2              # qariyaning bukchayishi (radian)
+const SKIN_COLORS := [Color("d0a584"), Color("c4a07e"), Color("b58a66"), Color("dcb596")]
+const HAIR_COLORS := [Color("2b2019"), Color("4a3220"), Color("6b4a2a"), Color("8a6238"), Color("3a2b20")]
+const HAIR_ELDER_COLOR := Color("b9b6b0")
+const CLOTHES_HOSE_COLOR := Color("4b4238")
+const LEATHER_COLOR := Color("4d3422")
+const LINEN_COLOR := Color("cfc6b0")
+const FELT_COLOR := Color("4a4136")
+const SCARF_COLOR := Color("8f5a4c")   # ayollar ro'moli
+const STRAW_COLOR := Color("b89a56")
+const METAL_COLOR := Color("80868c")
+const TOOL_WOOD_COLOR := Color("7d5d3c")
+const EYE_WHITE_COLOR := Color("e6e0d6")
+const EYE_COLOR := Color("2a2220")
+const LIP_TINT := Color(0.86, 0.68, 0.66)     # lab: teri rangiga ko'paytiriladi
+
 # Vaqt (0..1: 0 = yarim tun, 0.25 = tong, 0.5 = tush, 0.75 = shom)
 const DAY_LENGTH_SECONDS := 120.0     # 1 o'yin kuni = 2 daqiqa (1x tezlikda)
 const START_TIME := 0.30
@@ -152,13 +179,10 @@ const NIGHT_END := 0.24
 const SUN_MAX_ELEVATION := 62.0
 
 # Kasb kiyim ranglari
-const SKIN_COLOR := Color("c4a07e")
 const CLOTHES_IDLE := Color("66707a")
 const CLOTHES_WOODCUTTER := Color("7a4a2a")
 const CLOTHES_GATHERER := Color("5d6e38")
 const CLOTHES_CHILD := Color("93743e")
-const HAIR_MALE_COLOR := Color("3a2b20")
-const HEAD_COVER_FEMALE_COLOR := Color("b3a690")
 const SELECTION_COLOR := Color("e8c14a")
 
 # Kechasi osmon/yorug'lik
@@ -350,10 +374,83 @@ const SEASON_FOG_DENSITY_MUL := [1.0, 0.85, 1.15, 1.7]
 const SEASON_SUN_ENERGY_MUL := [1.0, 1.05, 0.88, 0.7]
 const SEASON_SUN_ELEVATION_MUL := [0.92, 1.0, 0.8, 0.62]
 
-# --- Qor yog'ishi (ixtiyoriy) ---
-const SNOWFALL_ENABLED := true
-const SNOWFALL_MIN_SNOW := 0.5        # shu qor miqdoridan oshganda yog'adi (faqat qish)
-const SNOWFALL_AMOUNT := 900          # zarralar soni (<= 1000)
+# ============================================================
+# OB-HAVO (yomg'ir, qor) - faqat ko'rinish va tovush, hosil va sovuqqa ta'sir qilmaydi
+# ============================================================
+# Massivlar [bahor, yoz, kuz, qish] tartibida
+const WEATHER_SEED_OFFSET := 3131
+const WEATHER_CHANCE := [0.4, 0.25, 0.5, 0.65]    # kuniga yog'in bo'lish ehtimoli
+const WEATHER_HOURS_MIN := 4.0        # yog'in davomi (o'yin soati; 1 soat = 5 sekund)
+const WEATHER_HOURS_MAX := 11.0
+const WEATHER_STRENGTH_MIN := 0.45    # yog'in kuchi (0..1)
+const WEATHER_RAMP_HOURS := 1.0       # bulut yig'ilishi va tarqalishi
+const WEATHER_WET_HOURS := 1.5        # yer shuncha soatda ho'l bo'ladi
+const WEATHER_DRY_HOURS := 5.0        # yomg'irdan keyin shuncha soatda quriydi
+const WEATHER_LABEL_MIN := 0.15       # shundan kuchli yog'in yuqori panelda yoziladi
+const DROUGHT_DRY_DAYS := 4.0         # qurg'oqchilikdan keyin shuncha kun yomg'ir yog'maydi
+
+# --- Bulutli kun ko'rinishi (yog'in kuchi 1 bo'lganda) ---
+const CLOUD_SUN_MUL := 0.4            # quyosh kuchi
+const CLOUD_MOON_MUL := 0.55          # oy kuchi (kecha qop-qorong'i bo'lib qolmasin)
+const CLOUD_GREY := 0.75              # osmon rangi kulrangga shu ulushda o'tadi
+const CLOUD_SKY_MUL := 0.8
+const CLOUD_FOG_MUL := 1.8
+const CLOUD_UPDATE_STEP := 0.02       # yer ho'lligi shuncha o'zgarsagina material yangilanadi
+const WET_DARKEN := 0.22              # ho'l yer, yo'l va maydon shuncha qorayadi
+
+# --- Tomchi va parchalar: joyini shader hisoblaydi, protsessorga yuk tushmaydi ---
+const FALL_AMOUNT := 1400             # eng ko'p tomchi soni
+const FALL_BOX := Vector3(46, 28, 46) # kamera oldidagi hajm (metr)
+const FALL_AHEAD := 19.0              # hajm markazi kameradan shuncha oldinda
+const FALL_NEAR_FADE := 10.0          # kameraga bundan yaqin tomchi xiralashadi
+const RAIN_DROP_SIZE := Vector3(0.028, 0.85, 0.028)
+const RAIN_SPEED := 19.0
+const RAIN_WIND := Vector2(2.6, 1.0)
+const RAIN_ALPHA := 0.4
+const RAIN_SWAY := 0.0
+const SNOW_FLAKE_SIZE := Vector3(0.12, 0.12, 0.12)
+const SNOW_SPEED := 2.4
+const SNOW_WIND := Vector2(0.7, 0.3)
+const SNOW_ALPHA := 0.9
+const SNOW_SWAY := 0.5                # qor parchasining chayqalishi (metr)
+const FALL_BRIGHT := 1.45             # tomchi havo (tuman) rangidan shuncha yorqin
+
+# ============================================================
+# TOVUSHLAR (hammasi kodda hosil qilinadi, audio fayl yo'q)
+# ============================================================
+const SOUND_RATE := 22050             # namuna chastotasi (Hz)
+const SOUND_SEED_OFFSET := 4141
+const SOUND_VOLUME_START := 0.7       # menyudagi balandlik (0..1)
+const SOUND_SETTINGS_FILE := "user://sozlamalar.cfg"
+const SOUND_FADE_SPEED := 0.8         # doimiy tovushlar balandligi o'zgarishi (1/sekund)
+const SOUND_SILENT := 0.004           # shundan past tovush to'xtatiladi
+
+const RAIN_SOUND_SECONDS := 5.0       # takrorlanadigan bo'lak uzunligi
+const RAIN_SOUND_VOLUME := 0.5
+const WIND_SOUND_SECONDS := 9.0
+const WIND_SOUND_VOLUME := [0.1, 0.07, 0.17, 0.26]    # fasl bo'yicha doimiy shamol
+const WIND_STORM_VOLUME := 0.16       # yog'inda qo'shiladi
+
+const BIRD_KINDS := 4                 # qush sayrashi turlari
+const BIRD_VOLUME := 0.9
+const BIRD_PAUSE := [2.0, 3.5, 7.0, 22.0]             # sayrashlar orasi (sekund), fasl bo'yicha
+const BIRD_HOURS := [5.0, 19.5]
+const BIRD_DAWN_UNTIL := 8.5          # tongda ikki baravar ko'p sayraydi
+const BIRD_MAX_RAIN := 0.2            # bundan kuchli yog'inda qushlar jim
+const BIRD_RANGE := 60.0              # kamera qarab turgan joydan shu radiusdagi daraxtlarda
+const BIRD_HEIGHT := 4.0
+
+const CROWD_SOUND_SECONDS := 7.0
+const CROWD_VOICES := 7               # g'ovurdagi ovozlar soni
+const CROWD_VOLUME := 1.0
+const CROWD_RADIUS := 11.0            # bozor yoki maydon atrofida shu radiusdagi odamlar eshitiladi
+const CROWD_FULL := 10                # shuncha odamda g'ovur to'liq kuchda
+const CROWD_MIN := 2                  # bundan kam odamda jim
+const CROWD_MARKET := 4               # ish vaqtida bozorning o'zi kamida shuncha odamdek g'ovurlaydi
+const CROWD_MARKET_HOURS := [8.0, 18.5]
+const CROWD_CHECK_SECONDS := 0.5
+const SOUND_NEAR := 28.0              # shu masofada to'liq eshitiladi (metr)
+const SOUND_FAR := 150.0              # bundan uzoqda eshitilmaydi
 
 
 
@@ -608,6 +705,7 @@ const FIRE_SEED_OFFSET := 2525
 const FIRE_HOUR := 10.0               # olov shu soatda chiqadi
 const FIRE_START := 30.0              # boshlang'ich kuchi (0..100)
 const FIRE_GROW_PER_HOUR := 6.0
+const FIRE_RAIN_PER_HOUR := 14.0      # kuchli yomg'ir olovni soatiga shuncha pasaytiradi
 const FIRE_LOSS_PER_HOUR := 0.07      # olov 100 bo'lganda soatiga yonadigan o'tin ulushi
 const FIRE_MAX_LOSS := 0.4            # hech kim o'chirmasa jami shuncha ulush yonadi
 const FIRE_BUCKET := 10               # o'chiruvchi bir safarda olib keladigan suv
@@ -656,7 +754,6 @@ const EVENT_CHANCE_PER_DAY := 0.08    # kuniga voqea bo'lish ehtimoli (sharti mo
 const EVENT_DROUGHT_WEIGHT := 1.0
 const EVENT_DROUGHT_MIN_FIELDS := 1   # kamida shuncha ekilgan dala bo'lsa
 const EVENT_DROUGHT_CROP_LOSS := 0.25 # hosilning nobud bo'ladigan ulushi
-const EVENT_DROUGHT_WELL_DAYS := 5    # quduqlar shuncha kun sekin to'ladi
 const EVENT_FIRE_WEIGHT := 1.0
 const EVENT_FIRE_MIN_WOOD := 30       # shundan kam o'tin bo'lsa yong'in chiqmaydi
 const EVENT_WOLVES_WEIGHT := 1.0

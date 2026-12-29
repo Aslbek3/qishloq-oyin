@@ -34,6 +34,7 @@ var elder: ElderSystem
 var family_life: FamilyLifeSystem
 var water: WaterSystem
 var fire: FireSystem
+var weather: WeatherSystem
 var road_segments: Array = []             # [Vector2 a, Vector2 b] — qurilish tekshiruvi uchun
 var building_list: Array[Building] = []   # barcha tayyor binolar (home_id shu ro'yxatga indeks)
 var storages: Array[Building] = []        # omborlar
@@ -140,6 +141,10 @@ func setup(p_clock: GameClock, p_nature: VillageNature, p_terrain: VillageTerrai
 	fire.name = "Fire"
 	add_child(fire)
 	fire.setup(self)
+	weather = WeatherSystem.new()
+	weather.name = "Weather"
+	add_child(weather)
+	weather.setup(self)             # voqealardan keyin: qurg'oqchilik o'sha kungi yomg'irni ham to'xtatadi
 	nature.regrow_blocked = is_spot_built
 
 	_villagers_root = Node3D.new()

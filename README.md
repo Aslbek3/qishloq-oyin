@@ -110,9 +110,14 @@ Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstant
     ├── save/
     │   └── save_game.gd     ← saqlash va yuklash (holatni yig'ish, tiklash, fayllar)
     ├── seasons/
-    │   ├── season_visuals.gd      ← faslga qarab yer, daraxt, tom qori, qor yog'ishi (5-bosqich A)
+    │   ├── season_visuals.gd      ← faslga qarab yer, daraxt, tom qori, ho'l yer (5-bosqich A)
     │   ├── terrain_season.gdshader
     │   └── foliage_season.gdshader
+    ├── weather/
+    │   ├── weather_system.gd      ← ob-havo: qaysi kuni, qachon va qancha yomg'ir yoki qor
+    │   ├── precipitation.gd       ← tomchi va qor parchalari (harakati precipitation.gdshader da)
+    │   ├── ambience.gd            ← qachon qaysi tovush eshitiladi, balandlik
+    │   └── sound_synth.gd         ← tovushlarni kodda hosil qiladi
     ├── survival/
     │   ├── survival_system.gd     ← ovqat, ochlik, sovuq, isitish, kasallik, o'lim, bashorat
     │   └── house_smoke.gd         ← isitilayotgan uylar mo'risidan tutun
@@ -150,7 +155,9 @@ Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstant
     │   ├── villager_data.gd ← odam MA'LUMOTI (ism, yosh, jins, kasb, oila, uy)
     │   ├── family_data.gd   ← oila ma'lumoti
     │   ├── population_generator.gd ← boshlang'ich oilalarni yaratadi
-    │   └── villager.gd      ← odamning vizuali + holat mashinasi (ish, yurish, uyqu)
+    │   ├── villager.gd      ← odamning holat mashinasi (ish, yurish, uyqu) va ko'rinishini tanlash
+    │   ├── villager_model.gd ← odam gavdasi, kiyim, asbob va yuk shakli (koddan yasaladi)
+    │   └── villager_body.gdshader ← yurish va ish harakati (bo'g'imlar)
     ├── player/
     │   └── player_control.gd ← odamni o'yinchi boshqarishi: WASD, F ish, izoh paneli
     ├── ui/
@@ -177,6 +184,7 @@ Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstant
 ## Odamlar va ish qanday ishlaydi
 
 - **Ma'lumot vizualdan ajratilgan:** `VillagerData` / `FamilyData` oddiy ob'ektlar (Node emas). Qarish, avlodlar, o'lim, hukmdor tizimi shularga tayanadi. Odamning Node'i (`Villager`) faqat ma'lumotga havola qiladi.
+- **Ko'rinish:** gavda `villager_model.gd` da koddan yasaladi, tashqi model yo'q. Bitta odam bitta mesh; kasb, jins, yosh, asbob va yuk shaklni, teri, soch, bo'y va kiyim rangi esa har odamda farq qiladi. Harakat `villager_body.gdshader` da, uzoqdan sodda shakl chiziladi (`PEOPLE_LOD_EDGE`). Yangi kasb kiyimi: `_headwear()` va `_job_details()`; asbob: `_tool()`; yuk: `_cargo()`; ish harakati: `Work` ro'yxati va shader. Sozlamalar: `PEOPLE_*`.
 - **Kasblar:** O'tinchi (eng yaqin daraxtni kesadi, o'tinni omborga olib boradi), Teruvchi (butalardan rezavor terib omborga olib boradi), Bekor (maydon/uy oldida yuradi), Bola (uy atrofida o'ynaydi, ishlamaydi; `CHILD_AGE` dan kichiklar).
 - **Kecha:** `NIGHT_START`..`NIGHT_END` oralig'ida hamma uyiga qaytadi (yuk ko'targanlar avval omborga topshiradi), ertalab bir vaqtda emas, navbat bilan chiqadi.
 - **Yurish:** `NavigationServer3D` yo'l topadi; binolar, quduq, toshlar va daraxtlar atrofidan aylanib o'tadi.
@@ -223,7 +231,7 @@ Eslatma: o'yin mexanikasi (odamlar uyga qaytishi) eski `NIGHT_START`/`NIGHT_END`
 
 ## Omon qolish (5-bosqich)
 
-**Fasllar.** 1 yil = 4 fasl (`SEASON_DAYS` kundan, boshlang'ich 6), bahor -> yoz -> kuz -> qish. Yuqori panelda fasl, yil va fasl ichidagi kun ko'rinadi. Yer, daraxt barglari, osmon va tuman rangi faslga qarab silliq o'zgaradi; qishda yer va tomlarda qor, bargli daraxtlar yalang'och, ignabarglilar qorli, yengil qor yog'adi. O'yin bahorning 3-kunidan boshlanadi (`START_SEASON_DAY`), qor erib bo'lishi uchun.
+**Fasllar.** 1 yil = 4 fasl (`SEASON_DAYS` kundan, boshlang'ich 6), bahor -> yoz -> kuz -> qish. Yuqori panelda fasl, yil va fasl ichidagi kun ko'rinadi. Yer, daraxt barglari, osmon va tuman rangi faslga qarab silliq o'zgaradi; qishda yer va tomlarda qor, bargli daraxtlar yalang'och, ignabarglilar qorli. O'yin bahorning 3-kunidan boshlanadi (`START_SEASON_DAY`), qor erib bo'lishi uchun.
 
 **Kun tartibi.** Har kim shomda 19:00-20:00 oralig'ida uyiga yetib boradi (uzoqdagi ertaroq yo'lga chiqadi), 21:00 dan keyin ko'chada hech kim qolmaydi, tongda 06:00-07:00 da chiqadi.
 
@@ -250,9 +258,9 @@ Eslatma: o'yin mexanikasi (odamlar uyga qaytishi) eski `NIGHT_START`/`NIGHT_END`
 
 | Holat | Kasblar | Dastlabki 18 kishidan omon qolgani |
 |---|---|---|
-| (a) yetarli | 3 o'tinchi, 4 teruvchi, 3 dehqon (3 ta 12x12 dala), 1 ovchi, 1 quruvchi | 18/18 (hammasida); 3-5 bola tug'ildi, ovqat zaxirasi eng ko'pi 370 atrofida |
+| (a) yetarli | 3 o'tinchi, 4 teruvchi, 3 dehqon (3 ta 12x12 dala), 1 ovchi, 1 quruvchi | 18/18 (hammasida); 2-5 bola tug'ildi, ovqat zaxirasi eng ko'pi 280-390 |
 | (b) dehqonsiz va ovchisiz | 5 o'tinchi, 3 teruvchi, 1 quruvchi, 1 toshkesar | 0-2/18, qolganlari ochlikdan vafot etdi |
-| (c) o'tinsiz | 9 teruvchi, o'tinchi yo'q, o'tin 0 | 2-6/18, ovqat mo'l, lekin qishda sovuq va kasallikdan vafot etdi |
+| (c) o'tinsiz | 9 teruvchi, o'tinchi yo'q, o'tin 0 | 2-7/18, ovqat mo'l, lekin qishda sovuq va kasallikdan vafot etdi |
 
 Muvozanat `data/config.gd` dagi "5-BOSQICH B" blokida (ratsion, hosildorlik, issiqlik tezliklari, narxlar).
 
@@ -316,7 +324,7 @@ Dala endi bug'doy beradi. Bug'doyni shundayligicha yesa ham bo'ladi (1 bug'doy =
 - Har odam kuniga `WATER_PER_PERSON` suv ichadi (kechki ovqat bilan, uyidagi idishdan). Suvni oila a'zolari quduqdan uyga tashiydi: avval 8 yoshdan katta bolalar va bo'sh kattalar, ishchi esa faqat uyda bugunga suv qolmaganda yoki tushga yaqin.
 - Suvsiz qolgan odam chanqaydi va `THIRST_SPEED` baravar sekin yuradi va ishlaydi. Chanqoqdan o'lmaydi.
 - Quduqda 80 suv bor, kuniga 40-60 qo'shiladi (yozda eng kam). Maydondagi bitta quduq taxminan 40 kishiga yetadi, keyin yangi **Quduq** quring (8 o'tin + 14 tosh). Yangi quduqni uylar va omborga yaqin qo'yish yo'lni qisqartiradi.
-- Qurg'oqchilikda quduqlar `EVENT_DROUGHT_WELL_DAYS` kun sekin to'ladi.
+- Qurg'oqchilikda quduqlar `DROUGHT_DRY_DAYS` kun sekin to'ladi.
 
 **Yong'in** (`scripts/events/fire_system.gd`). Voqea chiqqan kuni 10:00 da omborlardan biri yona boshlaydi. Olov o'zi kuchayadi va o'tinni asta yoqadi. Atrofdagi kattalar (`FIRE_MAX_HELPERS` tagacha) ishini qo'yib, quduqdan suv tashib o'chiradi.
 
@@ -325,7 +333,15 @@ Dala endi bug'doy beradi. Bug'doyni shundayligicha yesa ham bo'ladi (1 bug'doy =
 | Odamlar suv tashisa | odatda 10-20% |
 | Hech kim o'chirmasa | 40% |
 
-Quduq qurib qolsa yong'inni o'chirish cho'ziladi va zarar oshadi. O'zingiz boshqarganda (`G`): quduq yonida `F` suv olish, uy eshigida `F` quyish, yonayotgan ombor yonida `F` sepish.
+Yomg'ir olovni pasaytiradi. Quduq qurib qolsa yong'inni o'chirish cho'ziladi va zarar oshadi. O'zingiz boshqarganda (`G`): quduq yonida `F` suv olish, uy eshigida `F` quyish, yonayotgan ombor yonida `F` sepish.
+
+## Ob-havo va tovushlar
+
+- **Ob-havo** (`weather_system.gd`): har kuni `WEATHER_CHANCE` ehtimol bilan 4-11 soatlik yog'in bo'ladi: kuz oxiri va qishda qor, qolgan vaqtda yomg'ir. Osmon bulutlanadi, yer va yo'llar ho'l bo'lib qorayadi, keyin quriydi. Yuqori panelda fasl yonida yoziladi. Hosil, sovuq va ishga ta'sir qilmaydi, faqat yomg'ir yong'inni pasaytiradi. Qurg'oqchilikdan keyin `DROUGHT_DRY_DAYS` kun yomg'ir yog'maydi.
+- **Tezlik:** tomchilar bitta MultiMesh, joyini shader hisoblaydi, protsessor har kadr zarra hisoblamaydi. Sekinlashsa `FALL_AMOUNT` ni kamaytiring.
+- **Tovushlar:** audio fayl yo'q, hammasi o'yin ochilganda fon oqimida hosil qilinadi: yomg'ir, shamol, 4 xil qush, odamlar g'ovuri. Qushlar kunduzi daraxtlarda sayraydi (bahorda ko'p, qishda kam, yog'inda jim). G'ovur bozor yonida ish vaqtida va maydonda odam yig'ilganda eshitiladi, yaqinlashsangiz kuchayadi. Pauzada hammasi jim.
+- **Balandlik:** menyudagi (`M`) "Tovush balandligi". U `user://sozlamalar.cfg` da turadi, saqlanmalarga bog'liq emas.
+- Boshqa tizimlar uchun: `colony.weather.rain()`, `intensity`, `snowing`, `wetness`, `stay_dry(kun)`.
 
 ## Oila hayoti
 
@@ -355,13 +371,13 @@ Yangi holat qo'shganda:
 
 | Voqea | Qachon | Ta'siri |
 |---|---|---|
-| Qurg'oqchilik | yozda, ekilgan dala bo'lsa | daladagi hosilning 25% i nobud bo'ladi, quduqlar 5 kun sekin to'ladi |
+| Qurg'oqchilik | yozda, ekilgan dala bo'lsa | daladagi hosilning 25% i nobud bo'ladi, quduqlar 4 kun sekin to'ladi |
 | Yong'in | yoz va kuzda, omborda 30+ o'tin bo'lsa | 10:00 da ombor yonadi, odamlar suv bilan o'chiradi; o'tinning 40% igacha yonadi |
 | Bo'rilar | qishda, omborda 30+ rezavor va go'sht bo'lsa | shuning 15% i yo'qoladi |
 | Hosil bayrami | kuzda, hosil to'liq o'rilgach, 8+ kunlik ovqat bo'lsa | har odamga 1 qo'shimcha ovqat, to'qlik va hurmat oshadi; 13:00 dan hamma maydonda |
 
 - Jadval qatori: `{id, weight, cond, effects}`. Sonlar o'rniga `data/config.gd` dagi doimiy nomi turadi (`EVENT_*`).
-- `cond`: `seasons` (SPRING, SUMMER, AUTUMN, WINTER) va `min` (`day`, `population`, `planted_fields` yoki mahsulot nomi; to'liq ro'yxat `EventSystem.METRICS`), `yearly: true` = tasodifsiz, yiliga bir marta. `effects`: `message`, `stock_loss`, `crop_loss`, `stock_take`, `pantry_aid`, `coins`, `respect`, `heal`, `warmth`, `job`, `tax`, `regrow`, `gather`, `feast`, `ignite` (yong'in), `well_dry`; har biriga `chance` (ehtimol) qo'shsa bo'ladi.
+- `cond`: `seasons` (SPRING, SUMMER, AUTUMN, WINTER) va `min` (`day`, `population`, `planted_fields` yoki mahsulot nomi; to'liq ro'yxat `EventSystem.METRICS`), `yearly: true` = tasodifsiz, yiliga bir marta. `effects`: `message`, `stock_loss`, `crop_loss`, `stock_take`, `pantry_aid`, `coins`, `respect`, `heal`, `warmth`, `job`, `tax`, `regrow`, `dry`, `gather`, `feast`, `ignite` (yong'in); har biriga `chance` (ehtimol) qo'shsa bo'ladi.
 - Yangi turdagi ta'sir uchun `event_system.gd` ga bitta `_effect_<nom>()` funksiyasi qo'shiladi.
 
 **Qishloq oqsoqoli** (`data/decisions.json`, `scripts/elder/elder_system.gd`). Oqsoqol o'yinchining o'zi.

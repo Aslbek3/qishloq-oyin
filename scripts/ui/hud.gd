@@ -531,6 +531,9 @@ func _refresh_top() -> void:
 func _update_clock_labels() -> void:
 	var clock := colony.clock
 	_season.text = "%s, %d-yil (%d/%d)" % [clock.season_name(), clock.year, clock.season_day + 1, GameConfig.SEASON_DAYS]
+	var sky := colony.weather.label()
+	if sky != "":
+		_season.text += ", " + sky
 	_day.text = "Kun %d  %s" % [clock.day, clock.time_text()]
 
 
