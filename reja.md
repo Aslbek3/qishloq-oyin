@@ -28,6 +28,7 @@ Belgilar: `[x]` tayyor va repoda, `[ ]` hali repoda yo'q.
 - [x] **Hosil bayrami:** hosil yig'ib olingach yiliga bir marta, hamma maydonga chiqadi
 - [x] **Qishloq oqsoqoli:** odamlar 11 xil muammo bilan keladi, siz qaror qilasiz; qarorlar hurmatni, hurmat esa ish tezligini o'zgartiradi
 - [x] **Ob-havo va tovushlar:** yomg'ir, qor, bulut va ho'l yer; qushlar, shamol, yomg'ir va bozor shovqini (hammasi kodda hosil qilinadi); balandligi menyuda
+- [x] **Odamlar ko'rinishi:** yaxlit gavda, yuz, soch-soqol, har kasbning kiyimi va asbobi, orqada yuk; yurish, ish, o'yin tushish harakati
 - [x] **Ssenariylarga tayyorgarlik:** nikoh qoidasi, ko'payish va voqealar alohida ulanadigan qilindi (variantlarning o'zi hali yo'q)
 
 ## G'oyalar (hali tasdiqlanmagan)

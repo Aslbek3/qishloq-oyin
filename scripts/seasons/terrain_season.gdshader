@@ -12,6 +12,7 @@ varying vec3 v_col;
 varying vec3 v_wpos;
 
 vec3 srgb_to_lin(vec3 c) {
+	c = max(c, vec3(0.0));                        // qirrada manfiy chiqsa pow() buzilib, oq porlash berardi
 	return mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, step(c, vec3(0.04045)));
 }
 

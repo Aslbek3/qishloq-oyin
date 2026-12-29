@@ -40,8 +40,8 @@ func _ready() -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 		var flame := SphereMesh.new()
-		flame.radius = 0.045
-		flame.height = 0.09
+		flame.radius = 0.062                       # qutining to'rt tomonidan ko'rinsin
+		flame.height = 0.12
 		flame.radial_segments = 6
 		flame.rings = 3
 		_flame = _make_flame(flame, fade_begin + fade_len)
@@ -115,6 +115,8 @@ func _process(delta: float) -> void:
 	var active := _level > 0.01
 	_light.visible = active
 	_flame.visible = active
+	if is_lantern:
+		visible = active                            # kunduzi fonus ko'rinmaydi
 	if not active:
 		return
 	# sekin tasodifiy miltillash

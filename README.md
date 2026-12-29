@@ -151,7 +151,9 @@ Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstant
     │   ├── villager_data.gd ← odam MA'LUMOTI (ism, yosh, jins, kasb, oila, uy)
     │   ├── family_data.gd   ← oila ma'lumoti
     │   ├── population_generator.gd ← boshlang'ich oilalarni yaratadi
-    │   └── villager.gd      ← odamning vizuali + holat mashinasi (ish, yurish, uyqu)
+    │   ├── villager.gd      ← odamning holat mashinasi (ish, yurish, uyqu) va ko'rinishini tanlash
+    │   ├── villager_model.gd ← odam gavdasi, kiyim, asbob va yuk shakli (koddan yasaladi)
+    │   └── villager_body.gdshader ← yurish va ish harakati (bo'g'imlar)
     ├── player/
     │   └── player_control.gd ← odamni o'yinchi boshqarishi: WASD, F ish, izoh paneli
     ├── ui/
@@ -178,6 +180,7 @@ Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstant
 ## Odamlar va ish qanday ishlaydi
 
 - **Ma'lumot vizualdan ajratilgan:** `VillagerData` / `FamilyData` oddiy ob'ektlar (Node emas). Qarish, avlodlar, o'lim, hukmdor tizimi shularga tayanadi. Odamning Node'i (`Villager`) faqat ma'lumotga havola qiladi.
+- **Ko'rinish:** gavda `villager_model.gd` da koddan yasaladi, tashqi model yo'q. Bitta odam bitta mesh; kasb, jins, yosh, asbob va yuk shaklni, teri, soch, bo'y va kiyim rangi esa har odamda farq qiladi. Harakat `villager_body.gdshader` da, uzoqdan sodda shakl chiziladi (`PEOPLE_LOD_EDGE`). Yangi kasb kiyimi: `_headwear()` va `_job_details()`; asbob: `_tool()`; yuk: `_cargo()`; ish harakati: `Work` ro'yxati va shader. Sozlamalar: `PEOPLE_*`.
 - **Kasblar:** O'tinchi (eng yaqin daraxtni kesadi, o'tinni omborga olib boradi), Teruvchi (butalardan rezavor terib omborga olib boradi), Bekor (maydon/uy oldida yuradi), Bola (uy atrofida o'ynaydi, ishlamaydi; `CHILD_AGE` dan kichiklar).
 - **Kecha:** `NIGHT_START`..`NIGHT_END` oralig'ida hamma uyiga qaytadi (yuk ko'targanlar avval omborga topshiradi), ertalab bir vaqtda emas, navbat bilan chiqadi.
 - **Yurish:** `NavigationServer3D` yo'l topadi; binolar, quduq, toshlar va daraxtlar atrofidan aylanib o'tadi.
