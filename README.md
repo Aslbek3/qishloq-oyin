@@ -145,6 +145,8 @@ Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstant
     │   └── school_system.gd      ← maktab, usta va shogirdlar
     ├── health/
     │   └── health_system.gd      ← isitma, dorivor o't, tabib
+    ├── storage/
+    │   └── spoilage_system.gd    ← ovqatning buzilishi, yerto'la joyi, tuz sarfi
     ├── economy/
     │   └── economy_system.gd     ← pul, narx, ish haqi, soliq, bozor xaridi
     ├── lighting/
@@ -178,6 +180,8 @@ Zoom chegaralari, tezlik va sezgirlik `data/config.gd` ichidagi `CAM_*` konstant
         ├── barn.gd          ← ombor
         ├── workshop.gd      ← ustaxonalar bazasi; mill.gd, bakery.gd, smithy.gd undan yasalgan
         ├── cart_shed.gd     ← aravaxona
+        ├── dryhouse.gd      ← Quritxona (ustaxona)
+        ├── cellar.gd        ← Yerto'la
         ├── animal_pen.gd    ← tovuqxona, qo'yxona, sigirxona va hayvonlar ko'rinishi
         ├── healer_hut.gd    ← Tabib uyi
         ├── schoolhouse.gd   ← Maktab
@@ -268,9 +272,9 @@ Eslatma: o'yin mexanikasi (odamlar uyga qaytishi) eski `NIGHT_START`/`NIGHT_END`
 
 | Holat | Kasblar | Dastlabki 18 kishidan omon qolgani |
 |---|---|---|
-| (a) yetarli | 3 o'tinchi, 4 teruvchi, 3 dehqon (3 ta 12x12 dala), 1 ovchi, 1 quruvchi | 18/18 (hammasida); 2-5 bola tug'ildi, ovqat zaxirasi eng ko'pi 290-400 |
-| (b) dehqonsiz va ovchisiz | 5 o'tinchi, 3 teruvchi, 1 quruvchi, 1 toshkesar | 0-1/18, qolganlari ochlikdan vafot etdi |
-| (c) o'tinsiz | 9 teruvchi, o'tinchi yo'q, o'tin 0 | 2-9/18, ovqat mo'l, lekin qishda sovuq va kasallikdan vafot etdi |
+| (a) yetarli | 3 o'tinchi, 4 teruvchi, 3 dehqon (3 ta 12x12 dala), 1 ovchi, 1 quruvchi | 18/18 (hammasida); 2-5 bola tug'ildi, ovqat zaxirasi eng ko'pi 280-380 |
+| (b) dehqonsiz va ovchisiz | 5 o'tinchi, 3 teruvchi, 1 quruvchi, 1 toshkesar | 0-3/18, qolganlari ochlikdan vafot etdi |
+| (c) o'tinsiz | 9 teruvchi, o'tinchi yo'q, o'tin 0 | 3-8/18, ovqat mo'l, lekin qishda sovuq va kasallikdan vafot etdi |
 
 Muvozanat `data/config.gd` dagi "5-BOSQICH B" blokida (ratsion, hosildorlik, issiqlik tezliklari, narxlar).
 
@@ -376,9 +380,37 @@ Yomg'ir olovni pasaytiradi. Quduq qurib qolsa yong'inni o'chirish cho'ziladi va 
 
 **Sinov** ((a) holat, 4 xil tasodif). Birinchi kundan aravaxona qurilsa, 3 o'tinchi bir yilda yig'gan o'tin 310-355 dan 470-540 ga oshdi, hamma omon qoldi. Aravaxonasiz, faqat xaritadagi yo'llar bilan 3 yil o'tkazilganda (kasblar o'zgartirilmaydi) ochlikdan jami 37 kishi vafot etdi, yo'l tezligi qo'shilmasdan oldin 64 kishi edi.
 
-## Maktab va shogirdlik (13-bosqich)
+## Ovqatning buzilishi va saqlash (13-bosqich)
 
-`scripts/school/school_system.gd`, sonlar `data/config.gd` dagi "13-BOSQICH" blokida.
+Har yarim tunda ombordagi ovqatning bir qismi buziladi (`scripts/storage/spoilage_system.gd`).
+
+| Ovqat | Kuniga buziladi (bahor, kuz) |
+|---|---|
+| Sut | 20% |
+| Rezavor va go'sht, non, tuxum | 6% |
+| Un | 0.8% |
+| Tuzlangan va quritilgan ovqat | 0.5% |
+| Bug'doy | 0.4% |
+
+- Yozda 1.4 baravar tez, qishda 3 baravar sekin buziladi.
+- Yaqin 2 kunda yeyiladigan ovqat buzilmaydi. Shuning uchun zaxirasi kam qishloq hech narsa yo'qotmaydi, faqat ortiqcha ovqat buziladi. Oilalar uyidagi ovqat ham buzilmaydi.
+- **Yerto'la** (15 o'tin + 16 tosh): 200 ovqat bu yerda 3 baravar sekin buziladi, tez buziladigani birinchi joylanadi. Ishchi kerak emas.
+- **Quritxona** (25 o'tin + 6 tosh) va **Tuzlovchi** kasbi: ortiqcha rezavor va go'shtni tuzlaydi. Tuz tashqaridan kelmaydi: Tuzlovchi sho'r suvni qaynatadi, 4 o'tindan 8 tuz chiqadi, 1 tuz 10 ovqatga yetadi. Tuz bo'lmasa quruq havoda (qishda va yomg'irda emas) quritadi, unda ovqatning 80% i qoladi.
+- Novvoy 5 kunlik non to'planganda to'xtaydi: non buziladi, un va bug'doy esa turadi.
+- Ko'p ovqat buzilsa sariq ogohlantirish chiqadi. Kecha nima buzilgani ombor va yerto'la oynasida yoziladi. Qishga yetarlilik bashorati buziladigan ovqatni ham hisoblaydi.
+- O'zingiz boshqarganda (`G`): ombor eshigida `F` xomashyo olish, quritxona eshigida `F` ishlash.
+- Sonlar: `data/config.gd` dagi `SPOIL_*`, `CELLAR_*`, `DRY_*`, `SALT_STOCK`.
+
+**Sinov** (4 yil, 3x; kasb, uy va dalani skript boshqaradi, har holat 8 marta o'tkazildi). Hech bir holatda hech kim ochlikdan o'lmadi va och qolgan kun bo'lmadi.
+
+| Holat | 4 yilda buzilgan ovqat | Eng katta zaxira |
+|---|---|---|
+| Yerto'la va quritxonasiz | 1020-1360 | 1090-1320 |
+| Yerto'la va quritxona bilan | 250-340 | 1660-1860 |
+
+## Maktab va shogirdlik (14-bosqich)
+
+`scripts/school/school_system.gd`, sonlar `data/config.gd` dagi "14-BOSQICH" blokida.
 
 - **Mahorat** (0-100, har kasbga alohida, odam oynasida ko'rinadi): ishlagan sari o'sadi. 30 dan "tajribali", 70 dan "usta". To'liq usta ishni 30% tez bajaradi, yurish tezligi o'zgarmaydi. Kasb almashsa, eski mahorat unutilmaydi. `K` oynasida `+` shu kasbda eng mahoratli bo'sh odamni oladi, `-` eng tajribasizini bo'shatadi.
 - **Shogirdlik:** 10 yoshdan bola tajribali ustaga biriktiriladi (bitta ustada bitta shogird, avval ota-onasi) va unga ergashib, u ishlaganda kasbini o'rganadi (50 gacha). Qaysi kasbni o'rganishini bola oynasidagi "O'rganadi" ro'yxatidan tanlash mumkin. 14 yoshda mahorati 10 dan oshgan bo'lsa, shu kasbni o'zi oladi. Maktab shart emas.
@@ -389,8 +421,8 @@ Yomg'ir olovni pasaytiradi. Quduq qurib qolsa yong'inni o'chirish cho'ziladi va 
 
 | | Maktabsiz | Maktab bilan |
 |---|---|---|
-| Birinchi yil teruvchi bo'lgan ikki shogirdning yil oxiridagi mahorati | 24-65 | 63-71 |
-| Yil oxirida ovqat zaxirasi | 135-197 | 1-83 |
+| Birinchi yil teruvchi bo'lgan ikki shogirdning yil oxiridagi mahorati | 24-66 | 63-73 |
+| Yil oxirida ovqat zaxirasi | 136-180 | 5-77 |
 
 Hech kim vafot etmadi, lekin muallim ovqat topmaydi: maktabni birinchi hosildan keyin, zaxira bo'lganda qurgan ma'qul.
 

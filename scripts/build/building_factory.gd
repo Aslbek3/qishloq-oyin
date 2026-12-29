@@ -30,6 +30,10 @@ static func create(kind: String, seed_value: int) -> Building:
 			b = AnimalPen.new(kind)
 		"healer":
 			b = HealerHut.new()
+		"cellar":
+			b = Cellar.new()
+		"dryhouse":
+			b = Dryhouse.new()
 		"school":
 			b = Schoolhouse.new()
 		_:

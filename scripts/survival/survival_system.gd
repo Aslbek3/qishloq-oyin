@@ -200,9 +200,9 @@ func forecast_warnings() -> Array[String]:
 	if phase >= GameConfig.FORECAST_START_PHASE:
 		var days_left := (4.0 - phase) * sd            # qish oxirigacha
 		# hali o'rilmagan hosil ham hisobga olinadi
-		var expected := float(total_food) + colony.expected_harvest()
-		if expected < daily_food * days_left:
-			out.append("Qishga ovqat yetmaydi (zaxira ~%d kunga, qish oxirigacha %d kun)" % [int(expected / maxf(1.0, daily_food)), int(ceil(days_left))])
+		var lasts := colony.spoilage.food_days(ceili(days_left))      # yo'l-yo'lakay buziladigani ham hisobda
+		if lasts < ceili(days_left):
+			out.append("Qishga ovqat yetmaydi (zaxira ~%d kunga, qish oxirigacha %d kun)" % [lasts, ceili(days_left)])
 		var autumn_days := maxf(0.0, 3.0 - maxf(phase, 2.0)) * sd
 		var winter_days := (4.0 - maxf(phase, 3.0)) * sd
 		var need_wood := float(houses) * (autumn_days * float(GameConfig.HEAT_WOOD_PER_DAY[2]) + winter_days * float(GameConfig.HEAT_WOOD_PER_DAY[3]))

@@ -3,7 +3,7 @@ extends RefCounted
 ## Odam MA'LUMOTI — vizualdan to'liq ajratilgan (Node emas).
 ## Keyingi bosqichlarda avlodlar, qarish, o'lim va hukmdor tizimi shu ma'lumotga tayanadi.
 
-enum Profession { IDLE, WOODCUTTER, GATHERER, CHILD, BUILDER, STONECUTTER, FARMER, HUNTER, MILLER, BAKER, SMITH, HERDER, HEALER, TEACHER }
+enum Profession { IDLE, WOODCUTTER, GATHERER, CHILD, BUILDER, STONECUTTER, FARMER, HUNTER, MILLER, BAKER, SMITH, HERDER, HEALER, PRESERVER, TEACHER }
 
 var id: int = -1
 var given_name: String = ""
@@ -47,7 +47,7 @@ var fever_days: float = 0.0           # isitma yana necha kun davom etadi (0 = i
 var immune_days: float = 0.0          # shuncha kun isitma yuqmaydi
 var remedy_days: float = 0.0          # dori ta'siri: shuncha kun sovuqdan kasal bo'lmaydi
 
-# --- Mahorat, maktab va shogirdlik (13-bosqich) ---
+# --- Mahorat, maktab va shogirdlik (14-bosqich) ---
 var skills: Dictionary = {}           # kasb -> mahorat 0..100; kasb almashsa ham unutilmaydi
 var schooling: float = 0.0            # savod 0..100
 var trade_wish: int = Profession.CHILD   # bola o'rganadigan kasb (CHILD = ustani o'zi tanlaydi)
@@ -107,7 +107,7 @@ static func uses_tool(p: int) -> bool:
 	return p in [Profession.WOODCUTTER, Profession.STONECUTTER, Profession.FARMER, Profession.BUILDER]
 
 
-## Hunarmandning ustaxona turi (GameConfig.CRAFTS kaliti); hunarmand bo'lmasa "".
+## Hunarmandning ustaxona turi (GameConfig.WORKSHOP_RECIPES kaliti); hunarmand bo'lmasa "".
 static func craft_of(p: int) -> String:
 	match p:
 		Profession.MILLER:
@@ -116,6 +116,8 @@ static func craft_of(p: int) -> String:
 			return "bakery"
 		Profession.SMITH:
 			return "smithy"
+		Profession.PRESERVER:
+			return "dryhouse"
 	return ""
 
 
@@ -145,6 +147,8 @@ static func profession_text(p: int) -> String:
 			return "Chorvador"
 		Profession.HEALER:
 			return "Tabib"
+		Profession.PRESERVER:
+			return "Tuzlovchi"
 		Profession.TEACHER:
 			return "Muallim"
 		_:
