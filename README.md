@@ -18,6 +18,8 @@ Tashqi asset ishlatilmagan: hamma narsa kod orqali primitiv shakllardan (Box, Pr
 Terminaldan: `godot --path .`
 Xatolarni tekshirish (oynasiz): `godot --headless --path . --quit-after 120`
 
+**FPS va grafika.** O'ng pastki chetda FPS doim ko'rinib turadi. Grafika sifati `data/config.gd` dagi `GFX_*` da va o'rnatilgan videokartaga (Intel Iris Xe) moslangan: katta oynada 3D qism ko'pi bilan `GFX_MAX_3D_PIXELS` pikselda chiziladi, yozuvlar to'liq aniqlikda qoladi. Kuchli kompyuterda shu qiymatlarni oshirish mumkin.
+
 ## Kamera boshqaruvi
 
 | Amal | Tugma |

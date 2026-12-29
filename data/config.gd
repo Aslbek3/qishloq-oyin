@@ -108,6 +108,28 @@ const SATURATION := 0.88
 const CONTRAST := 1.06
 
 # ============================================================
+# GRAFIKA SIFATI (o'rnatilgan videokartali noutbukda 60 FPS uchun: Intel Iris Xe)
+# Kuchli kompyuterda: MSAA_4X, SOFT_HIGH, SSAO true, GFX_MAX_3D_PIXELS ni kattaroq qiling.
+# ============================================================
+const GFX_MSAA := Viewport.MSAA_2X                                      # qirralar silliqligi
+const GFX_SHADOW_QUALITY := RenderingServer.SHADOW_QUALITY_SOFT_LOW     # soya chetining silliqligi
+const GFX_SSAO := false                  # burchaklardagi mayin soya (eng qimmat effektlardan biri)
+const GFX_GLOW_SMOOTH := false           # yarqirashni silliqroq kattalashtirish
+const GFX_SKY_RADIANCE := Sky.RADIANCE_SIZE_32    # osmon aksi har kadrda qayta chiziladi, shuning uchun kichik
+const GFX_MAX_3D_PIXELS := 1000000.0     # 3D qism shundan ko'p pikselda chizilmaydi (1280x720 to'liq sig'adi)
+const GFX_MIN_3D_SCALE := 0.5
+
+# --- FPS ko'rsatkichi (o'ng pastki chet) ---
+const FPS_FONT_SIZE := 16
+const FPS_MARGIN := 10.0                 # ekran chetidan (piksel)
+const FPS_REFRESH := 0.5                 # necha sekundda yangilanadi
+const FPS_GOOD_FROM := 55                # shundan yuqori yashil
+const FPS_BAD_BELOW := 30                # shundan past qizil, orasi sariq
+const FPS_COLOR_GOOD := Color("9fe08a")
+const FPS_COLOR_MID := Color("f0d060")
+const FPS_COLOR_BAD := Color("ff7a66")
+
+# ============================================================
 # KAMERA
 # ============================================================
 const CAM_START_DISTANCE := 75.0

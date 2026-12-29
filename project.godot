@@ -26,6 +26,4 @@ window/size/viewport_height=720
 
 [rendering]
 
-lights_and_shadows/directional_shadow/soft_shadow_filter_quality=4
-anti_aliasing/quality/msaa_3d=2
 environment/defaults/default_clear_color=Color(0.55, 0.6, 0.64, 1)

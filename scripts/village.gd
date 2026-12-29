@@ -29,6 +29,12 @@ var _save: Dictionary = {}            # yuklanayotgan holat (bo'sh = yangi qishl
 
 
 func _ready() -> void:
+	var graphics := GraphicsSetup.new()
+	graphics.name = "Graphics"
+	add_child(graphics)
+	var fps := FpsCounter.new()
+	fps.name = "FpsCounter"
+	add_child(fps)
 	_save = SaveGame.take_pending()
 	rng.seed = GameConfig.WORLD_SEED
 	clock = GameClock.new()

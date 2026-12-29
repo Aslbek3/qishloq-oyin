@@ -15,6 +15,7 @@ func _ready() -> void:
 	_sky_mat = ProceduralSkyMaterial.new()
 	var sky := Sky.new()
 	sky.sky_material = _sky_mat
+	sky.radiance_size = GameConfig.GFX_SKY_RADIANCE
 
 	_env = Environment.new()
 	_env.background_mode = Environment.BG_SKY
@@ -24,7 +25,7 @@ func _ready() -> void:
 	_env.fog_enabled = true
 	_env.fog_density = GameConfig.FOG_DENSITY
 	_env.fog_sky_affect = 0.6
-	_env.ssao_enabled = true
+	_env.ssao_enabled = GameConfig.GFX_SSAO
 	_env.ssao_intensity = 1.5
 	_env.adjustment_enabled = true
 	_env.adjustment_saturation = GameConfig.SATURATION
