@@ -5,6 +5,7 @@
 		"cond": {"seasons": ["SUMMER"], "min": {"planted_fields": "EVENT_DROUGHT_MIN_FIELDS"}},
 		"effects": [
 			{"type": "crop_loss", "share": "EVENT_DROUGHT_CROP_LOSS"},
+			{"type": "dry", "days": "DROUGHT_DRY_DAYS"},
 			{"type": "message", "text": "Qurg'oqchilik: daladagi hosilning bir qismi qurib qoldi (-{loss} bug'doy)"}
 		]
 	},

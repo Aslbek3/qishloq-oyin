@@ -118,6 +118,7 @@ func _build() -> void:
 	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_note)
 	col.add_child(HSeparator.new())
+	col.add_child(_volume_row())
 	var bottom := HBoxContainer.new()
 	bottom.add_theme_constant_override("separation", 10)
 	col.add_child(bottom)
@@ -127,6 +128,23 @@ func _build() -> void:
 	for b: Button in [fresh, quit]:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		bottom.add_child(b)
+
+
+func _volume_row() -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	row.add_child(_label("Tovush balandligi", 15))
+	var slider := HSlider.new()
+	slider.focus_mode = Control.FOCUS_NONE
+	slider.max_value = 1.0
+	slider.step = 0.05
+	slider.value = Ambience.volume
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	slider.value_changed.connect(Ambience.set_volume)
+	slider.drag_ended.connect(func(_changed: bool) -> void: Ambience.save_volume())
+	row.add_child(slider)
+	return row
 
 
 func _label(text: String, size: int) -> Label:
